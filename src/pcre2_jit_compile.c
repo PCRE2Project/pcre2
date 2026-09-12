@@ -5444,7 +5444,7 @@ if (last)
 static int scan_prefix(compiler_common *common, PCRE2_SPTR cc, fast_forward_char_data *chars, int max_chars, sljit_u32 *rec_count)
 {
 /* Recursive function, which scans prefix literals. */
-BOOL last, any, class, caseless;
+BOOL last, any, class, caseless, accept_above;
 int len, repeat, len_save, consumed = 0;
 sljit_u32 chr; /* Any unicode character. */
 sljit_u8 *bytes, *bytes_end, byte;
@@ -5687,6 +5687,14 @@ while (TRUE)
   if (class)
     {
     bytes = (sljit_u8*) (cc + 1);
+    /* The bitmap covers the first 256 code units. Whatever it says about 255,
+    a negated class accepts every code unit above them and a positive class
+    none, and the 8-bit library has none to accept. */
+#if PCRE2_CODE_UNIT_WIDTH != 8
+    accept_above = (*cc == OP_NCLASS);
+#else
+    accept_above = FALSE;
+#endif
     cc += 1 + 32 / sizeof(PCRE2_UCHAR);
 
     switch (*cc)
@@ -5719,7 +5727,7 @@ while (TRUE)
 
     do
       {
-      if (bytes[31] & 0x80)
+      if (accept_above)
         chars->count = 255;
       else if (chars->count != 255)
         {
