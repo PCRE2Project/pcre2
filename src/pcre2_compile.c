@@ -8240,6 +8240,7 @@ for (;; pptr++)
 
     groupsetfirstcu = FALSE;
     cb->had_recurse = TRUE;
+    if (meta_arg == 0) cb->had_whole_pattern_recurse = TRUE;
     if (firstcuflags == REQ_UNSET) firstcuflags = REQ_NONE;
     zerofirstcu = firstcu;
     zerofirstcuflags = firstcuflags;
@@ -10465,6 +10466,7 @@ cb.external_flags = 0;
 cb.external_options = options;
 cb.groupinfo = stack_groupinfo;
 cb.had_recurse = FALSE;
+cb.had_whole_pattern_recurse = FALSE;
 cb.lastcapture = 0;
 cb.max_lookbehind = 0;                               /* Max encountered */
 cb.max_varlookbehind = ccontext->max_varlookbehind;  /* Limit */
