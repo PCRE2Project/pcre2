@@ -131,6 +131,56 @@ RunBenchmark
   A script that compiles pcre2bench.c against an existing build tree and runs
   it, writing TSV to stdout.
 
+RunUtf8Benchmark.py
+  Builds and runs the standalone utf8-bench.c with GCC and Clang at -O2, -O3,
+  and -Os. Pins execution to one logical CPU, verifies every build, saves raw
+  JSON Lines and aggregate results.json, and plots results with matplotlib.
+  See --help for compiler, affinity, sample duration, and output options.
+  --variants enables ten additional scalar optimization candidates, measuring
+  all 318 eligible cases per build with baselines and candidates interleaved.
+  The default remains the original four decoders (96 cases). Candidate plots
+  retain regressions; best-vs-best plots select the best measured variant for
+  each family/contract/consumer/corpus, including the baseline. Results also
+  include paired candidate speedups, best-family validation comparisons and
+  CSV tables. Use a fresh --output directory to preserve earlier measurements.
+  Requires Python 3.10+; install matplotlib in a local virtual environment.
+  Run the result-processing tests with:
+    python3 -m unittest discover -s maint -p test_utf8_benchmark.py
+
+utf8-bench.c
+  Standalone scalar UTF-8 decoder benchmark; does not link PCRE2. Compares
+  explicit and table-DFA decoding, each with and without validation, across
+  eleven corpora and sum/count/out-of-line consumers. The count consumer
+  counts successful scalars, rather than testing boolean validity. No
+  validate-once/reuse ratio is assumed. Compile with a C99 GCC or Clang;
+  --self-test checks all Unicode scalars and their truncations, all one- and
+  two-byte strings, and deterministic malformed strings against an independent
+  oracle. RunUtf8Benchmark.py automates compilation, measurement and plotting.
+  -DUTF8_BENCH_VARIANTS enables the optimization candidates when compiling
+  directly. All candidates retain the same maximal-prefix recovery contract,
+  require no input padding, and remain scalar next-character decoders.
+  --profile WORKLOAD IMPLEMENTATION CONSUMER PASSES [BYTES] verifies the input
+  and then repeatedly scans only one case, without timing calibration, for
+  perf/Callgrind profiling. For example:
+    ./utf8-bench --profile four explicit_valid_scalar sum 100
+  That implementation requires a variants build. Callgrind can exclude setup
+  using --collect-atstart=no --toggle-collect=explicit_checked_scalar_sum.
+
+utf8-bench-report.md
+  Measured observations from the UTF-8 benchmark, including compiler/consumer
+  interactions, matched checking overheads, and links to complete raw data
+  and plots in the local build-utf8-bench/combined directory.
+
+utf8-bench-optimization.md
+  Profiling-guided follow-up: combined validation checks, trusted pointer
+  advancement, expanded DFA tables and unrolling. Includes rejected changes,
+  best-vs-best results and a different-seed confirmation.
+
+utf8-decoder-survey.md
+  Source-backed survey of UTF-8 primitives in ICU, Go, musl, .NET, Rust,
+  utf8proc, GLib and simdutf. Identifies unmeasured candidates and contract
+  differences relevant to pre-validation versus checked interpreter matching.
+
 RunCoverage
   A script used to generate the coverage report using Clang. It is called by
   the GitHub CI actions, and can also be run by a developer locally.
