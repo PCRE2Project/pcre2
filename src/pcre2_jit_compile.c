@@ -2186,6 +2186,7 @@ if (ccend == NULL)
     possessive = length = (common->capture_last_ptr != 0) ? 5 : 3;
     /* This is correct regardless of common->capture_last_ptr. */
     capture_last_found = TRUE;
+    is_cbracket_processed(common, GET2(cc, 1 + LINK_SIZE));
     }
   cc = next_opcode(common, cc);
   }
