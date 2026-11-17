@@ -475,15 +475,31 @@ pcre2_substring_list_get(pcre2_match_data *match_data, PCRE2_UCHAR ***listptr,
 
   int count2 = 2 * count;
   PCRE2_SIZE *ovector = match_data->ovector;
+
+  /* The size of the header and lengths cannot overflow as the count is read
+  from a uint16_t. */
+
   PCRE2_SIZE size = sizeof(pcre2_memctl) + sizeof(PCRE2_UCHAR *); // For final NULL
   if (lengthsptr != NULL)
     size += sizeof(PCRE2_SIZE) * count; // For lengths
 
+  /* The substrings may overlap (for example, nested captures, captures in
+  lookarounds, or multiple DFA matches), so their total length is not bounded by
+  the subject length, and can overflow PCRE2_SIZE. */
+
   for (int i = 0; i < count2; i += 2)
   {
+    if (size > PCRE2_SIZE_MAX - (sizeof(PCRE2_UCHAR *) + CU2BYTES(1)))
+      return PCRE2_ERROR_NOMEMORY;
     size += sizeof(PCRE2_UCHAR *) + CU2BYTES(1);
+
     if (ovector[i + 1] > ovector[i])
-      size += CU2BYTES(ovector[i + 1] - ovector[i]);
+    {
+      PCRE2_SIZE length = ovector[i + 1] - ovector[i];
+      if (length > (PCRE2_SIZE_MAX - size) / CU2BYTES(1))
+        return PCRE2_ERROR_NOMEMORY;
+      size += CU2BYTES(length);
+    }
   }
 
   pcre2_memctl *memp = PRIV(memctl_malloc)(size, (pcre2_memctl *)match_data);
