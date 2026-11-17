@@ -3748,4 +3748,28 @@
     ---\x{10428}\x{10429}\x{1042a}z
     ---\x{10428}\x{10429}\x{1042a}z\=dfa
 
+# Caseless back references use one more JIT local in UTF or UCP mode. See the
+# possessive range repeat tests in testinput2; without the start optimization,
+# the missing local overlapped the start of the match.
+
+/(?i)(a+)\1{2,}+\x00a/utf,no_start_optimize
+    aaa\x00a
+    xyzaaaaaa\x00a
+
+/(?i)(a+)\1{2,}+\x{1e}a/utf,no_start_optimize
+    aaa\x{1e}a
+    xyzaaaaaa\x{1e}a
+
+/(?i)(a+)\1{2,}+\x00a/ucp,no_start_optimize
+    aaa\x00a
+
+/(?i)(a+)\1{2,}+\x1ea/ucp,no_start_optimize
+    aaa\x1ea
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/utf,dupnames,no_start_optimize
+    bbb\x00a
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x{1e}a/utf,dupnames,no_start_optimize
+    bbb\x{1e}a
+
 # End of testinput5
