@@ -378,6 +378,7 @@ static struct regression_test_case regression_test_cases[] = {
 	{ MU, A, 0, 0, "(?:(ab){1,4}){1,3}abababababababababababM", "ababababababababababababM" },
 	{ MU, A, 0, 0 | F_NOMATCH, "(?:(ab){1,4}){1,3}abababababababababababM", "abababababababababababM" },
 	{ MU, A, 0, 0, "(ab){4,6}?M", "abababababababM" },
+	{ MU, A, 0, 0, "(?:ab|b)\\D{2}", "baa" },
 
 	/* Basic character sets. */
 	{ MU, A, 0, 0, "(?:\\s)+(?:\\S)+", "ab \t\xc3\xa9\xe6\x92\xad " },

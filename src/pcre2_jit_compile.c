@@ -5919,6 +5919,7 @@ while (TRUE)
     --stack_ptr;
     cc = cc_stack[stack_ptr];
     chars = chars_stack[stack_ptr];
+    repeat = 1;
 
     if (chars >= chars_end)
       continue;
