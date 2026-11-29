@@ -555,7 +555,7 @@ for bmode in (test8, test16, test32):
 
     if do[3]:
         selected_locale = ""
-        locales = ("french", "fr_FR", "fr", "fr_CA")
+        locales = ("french", "fr_FR", "fr_FR.ISO8859-1", "fr", "fr_CA")
         if shutil.which("locale") is None:
             available_locales = []
         else:
@@ -581,7 +581,8 @@ for bmode in (test8, test16, test32):
             for name_in, name_out in (("testinput3", "test3input"), ("testoutput3", "test3output"),
                                       ("testoutput3A", "test3outputA"), ("testoutput3B", "test3outputB"),
                                       ("testoutput3C", "test3outputC"), ("testoutput3D", "test3outputD"),
-                                      ("testoutput3E", "test3outputE"), ("testoutput3F", "test3outputF")):
+                                      ("testoutput3E", "test3outputE"), ("testoutput3F", "test3outputF"),
+                                      ("testoutput3G", "test3outputG")):
                 Path(name_out).write_bytes((testdata / name_in).read_bytes().replace(b"fr_FR", loc.encode("latin-1")))
             break
         if selected_locale:
@@ -604,6 +605,7 @@ for bmode in (test8, test16, test32):
                     Path("test3outputD"),
                     Path("test3outputE"),
                     Path("test3outputF"),
+                    Path("test3outputG"),
                 )
                 if returncode != 0:
                     print(f"** pcre2test failed - check {output}")
@@ -613,8 +615,8 @@ for bmode in (test8, test16, test32):
                 else:
                     print()
                     print(f"** Locale test did not run successfully{with_message}. The output did not match")
-                    print("   testoutput3, testoutput3A, testoutput3B, testoutput3C, testoutput3D, testoutput3E,")
-                    print("   or testoutput3F.")
+                    print("   testoutput3, testoutput3A, testoutput3B, testoutput3C, testoutput3D")
+                    print("   testoutput3E, testoutput3F or testoutput3G.")
                     print("   This may mean that there is a problem with the locale settings rather")
                     print("   than a bug in PCRE2.")
                     failed = True
