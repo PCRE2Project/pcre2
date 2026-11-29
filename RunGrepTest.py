@@ -953,6 +953,12 @@ output_both([*pcre2grep_args, "--max-buffer-size=18446744073709551616M", "patter
 output_both([*pcre2grep_args, "--buffer-size=18446744073709551615", "pattern", "testdata/grepinput"], cwd=srcdir)
 output_both([*pcre2grep_args, "--om-capture=4294967295", "-m1", "-o1", "(pattern)", "testdata/grepinput"], cwd=srcdir)
 
+write_test_output(b"---------------------------- Test 163 -----------------------------\n")
+output_both([*pcre2grep_args, "-m", "", "pattern", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "--max-count=K", "pattern", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "--only-matching=M", "pattern", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "--buffer-size= ", "pattern", "testdata/grepinput"], cwd=srcdir)
+
 # Now compare the results.
 
 if not compare(srcdir / "testdata" / "grepoutput", "testtrygrep"):

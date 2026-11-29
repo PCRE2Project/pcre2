@@ -1000,6 +1000,17 @@ echo "RC=$?" >>testtrygrep
 echo "RC=$?" >>testtrygrep
 
 
+echo "---------------------------- Test 163 -----------------------------" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -m "" pattern testdata/grepinput) >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts --max-count=K pattern testdata/grepinput) >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts --only-matching=M pattern testdata/grepinput) >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts --buffer-size=" " pattern testdata/grepinput) >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+
+
 # Now compare the results.
 
 $cf "$srcdir/testdata/grepoutput" testtrygrep
