@@ -12,12 +12,9 @@ end_of_line = lf
 [Makefile.am]
 indent_style = tab
 
-[*.bat]
-end_of_line = crlf
-
 [testdata/*]
 insert_final_newline = false
 trim_trailing_whitespace = false
 
-[testdata/test{input,output}{1,2,3,3A,3B,3C,3D,3E,3F,6,28,29}]
+[testdata/test{input,output}{1,2,3,3A,3B,3C,3D,3E,3F,3G,6,28,29}]
 charset = latin1
