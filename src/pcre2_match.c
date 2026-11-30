@@ -6133,11 +6133,13 @@ NEW_FRAME:
 
         if (samelengths)
         {
-          while (Feptr >= Lstart)
+          for (;;)
           {
             RMATCH(Fecode, RM21);
             if (rrc != MATCH_NOMATCH)
               RRETURN(rrc);
+            if (Feptr == Lstart)
+              break;
             Feptr -= Llength;
           }
         }
