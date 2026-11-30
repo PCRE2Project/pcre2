@@ -789,6 +789,10 @@ write_test_output(b"---------------------------- Test 136 ----------------------
 output_both([*pcre2grep_args, "-m1MK", "-o1", "--om-capture=0", "pattern()()()()", "testdata/grepinput"], cwd=srcdir)
 output_both([*pcre2grep_args, "--max-count=1MK", "-o1", "--om-capture=0", "pattern()()()()", "testdata/grepinput"],
             cwd=srcdir)
+output_both([*pcre2grep_args, "-m", "", "pattern", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "--max-count=K", "pattern", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "--only-matching=M", "pattern", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "--buffer-size= ", "pattern", "testdata/grepinput"], cwd=srcdir)
 
 write_test_output(b"---------------------------- Test 137 -----------------------------\n")
 Path("testtemp1grep").write_bytes(b"Last line\nhas no newline")
@@ -952,12 +956,6 @@ output_both([*pcre2grep_args, "--buffer-size=18446744073709551617", "pattern", "
 output_both([*pcre2grep_args, "--max-buffer-size=18446744073709551616M", "pattern", "testdata/grepinput"], cwd=srcdir)
 output_both([*pcre2grep_args, "--buffer-size=18446744073709551615", "pattern", "testdata/grepinput"], cwd=srcdir)
 output_both([*pcre2grep_args, "--om-capture=4294967295", "-m1", "-o1", "(pattern)", "testdata/grepinput"], cwd=srcdir)
-
-write_test_output(b"---------------------------- Test 163 -----------------------------\n")
-output_both([*pcre2grep_args, "-m", "", "pattern", "testdata/grepinput"], cwd=srcdir)
-output_both([*pcre2grep_args, "--max-count=K", "pattern", "testdata/grepinput"], cwd=srcdir)
-output_both([*pcre2grep_args, "--only-matching=M", "pattern", "testdata/grepinput"], cwd=srcdir)
-output_both([*pcre2grep_args, "--buffer-size= ", "pattern", "testdata/grepinput"], cwd=srcdir)
 
 # Now compare the results.
 
