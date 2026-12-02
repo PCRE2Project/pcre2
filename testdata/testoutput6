@@ -65,6 +65,28 @@ Matched, but offsets vector is too small to show all matches
     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\=dfa_shortest
  0: 
     
+# PCRE2_DFA_SHORTEST must not return a match that does not satisfy
+# PCRE2_ENDANCHORED, whether it is set at compile time or match time.
+
+/a/endanchored
+    ab\=dfa_shortest
+No match
+    aba\=dfa_shortest,aftertext
+ 0: a
+ 0+ 
+
+/a/
+    ab\=dfa_shortest,endanchored
+No match
+    aba\=dfa_shortest,endanchored,aftertext
+ 0: a
+ 0+ 
+
+/a|ab/endanchored
+    ab\=dfa_shortest,aftertext
+ 0: ab
+ 0+ 
+
 /(a|abcd|african)/
     a
  0: a

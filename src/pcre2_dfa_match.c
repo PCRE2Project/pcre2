@@ -954,6 +954,15 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
                                         ((mb->moptions & PCRE2_NOTEMPTY_ATSTART) == 0 ||
                                          current_subject > start_subject + mb->start_offset)))
           {
+            /* A shortest match must also satisfy PCRE2_ENDANCHORED, if set,
+            before it can be reported. Otherwise, ignore it and keep looking. */
+
+            if (codevalue == OP_KET &&
+                (mb->moptions & PCRE2_DFA_SHORTEST) != 0 &&
+                ((mb->moptions | mb->poptions) & PCRE2_ENDANCHORED) != 0 &&
+                ptr < end_subject)
+              break;
+
             if (match_count < 0)
               match_count = (offsetcount >= 2) ? 1 : 0;
             else if (match_count > 0 && ++match_count * 2 > (int)offsetcount)

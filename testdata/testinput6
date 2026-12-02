@@ -27,6 +27,20 @@
     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\=ovector=10 
     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\=dfa_shortest
     
+# PCRE2_DFA_SHORTEST must not return a match that does not satisfy
+# PCRE2_ENDANCHORED, whether it is set at compile time or match time.
+
+/a/endanchored
+    ab\=dfa_shortest
+    aba\=dfa_shortest,aftertext
+
+/a/
+    ab\=dfa_shortest,endanchored
+    aba\=dfa_shortest,endanchored,aftertext
+
+/a|ab/endanchored
+    ab\=dfa_shortest,aftertext
+
 /(a|abcd|african)/
     a
     abcd
