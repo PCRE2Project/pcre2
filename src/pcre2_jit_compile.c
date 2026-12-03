@@ -14610,7 +14610,7 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   void *executable_func;
   sljit_uw executable_size, private_data_length, total_length;
   struct sljit_label *mainloop_label = NULL;
-  struct sljit_label *continue_match_label;
+  struct sljit_label *continue_match_label = NULL;
   struct sljit_label *no_match_label;
   struct sljit_label *empty_match_found_label = NULL;
   struct sljit_label *empty_match_backtrack_label = NULL;
@@ -14941,8 +14941,6 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
                  CMP(SLJIT_GREATER, STR_PTR, 0, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr));
     }
   }
-  else
-    continue_match_label = LABEL();
 
   if (mode == PCRE2_JIT_COMPLETE && re->minlength > 0 &&
       (re->optimization_flags & PCRE2_OPTIM_START_OPTIMIZE) != 0)
@@ -15313,7 +15311,9 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
     if (common->match_end_ptr != 0)
       CMPTO(SLJIT_GREATER, STR_PTR, 0, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr, no_match_label);
 
-    CMPTO(SLJIT_GREATER, STR_PTR, 0, TMP1, 0, continue_match_label);
+    /* An anchored match is tried at the start position only. */
+    if ((re->overall_options & PCRE2_ANCHORED) == 0)
+      CMPTO(SLJIT_GREATER, STR_PTR, 0, TMP1, 0, continue_match_label);
     JUMPTO(SLJIT_JUMP, reset_match_label);
   }
 #ifdef SUPPORT_UNICODE

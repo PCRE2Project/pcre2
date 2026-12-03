@@ -5136,6 +5136,22 @@ B)x/alt_verbnames,mark
     aab\=offset_limit=1,ph
     aabzz\=offset_limit=3,ps
 
+# (*SKIP) must not restart an anchored match.
+
+/aa(*SKIP)x|b/anchored
+    aab
+    aab\=ps
+    aax
+
+/aa(*SKIP)x|b/anchored,no_start_optimize
+    aab
+    aab\=ps
+    aax
+
+/aa(*SKIP)(?:bc|x)|b/anchored
+    aab\=ps
+    aab\=ph
+
 /abcd/null_context
     abcd\=null_context
 \= Expect not allowed together

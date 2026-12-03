@@ -16291,6 +16291,30 @@ Partial match: aab
     aabzz\=offset_limit=3,ps
  0: zz
 
+# (*SKIP) must not restart an anchored match.
+
+/aa(*SKIP)x|b/anchored
+    aab
+No match
+    aab\=ps
+No match
+    aax
+ 0: aax
+
+/aa(*SKIP)x|b/anchored,no_start_optimize
+    aab
+No match
+    aab\=ps
+No match
+    aax
+ 0: aax
+
+/aa(*SKIP)(?:bc|x)|b/anchored
+    aab\=ps
+Partial match: aab
+    aab\=ph
+Partial match: aab
+
 /abcd/null_context
     abcd\=null_context
  0: abcd
