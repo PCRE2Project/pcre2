@@ -16261,6 +16261,36 @@ No match
     a\nb\=offset_limit=3,ps
 No match
 
+# (*SKIP) must not move the start of the match past the offset limit.
+
+/aa(*SKIP)x|b/use_offset_limit
+    aab\=offset_limit=0
+No match
+    aab\=offset_limit=1
+No match
+    aab\=offset_limit=2
+ 0: b
+
+/aa(*SKIP)x|b/use_offset_limit,no_start_optimize
+    aab\=offset_limit=0
+No match
+    aab\=offset_limit=1
+No match
+    aab\=offset_limit=2
+ 0: b
+    aab\=offset_limit=1,ps
+No match
+
+/aa(*SKIP)(?:bc|x)|zz/use_offset_limit,no_start_optimize
+    aab\=offset_limit=0,ps
+Partial match: aab
+    aab\=offset_limit=1,ps
+Partial match: aab
+    aab\=offset_limit=1,ph
+Partial match: aab
+    aabzz\=offset_limit=3,ps
+ 0: zz
+
 /abcd/null_context
     abcd\=null_context
  0: abcd

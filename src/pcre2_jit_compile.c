@@ -15309,6 +15309,10 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
       JUMPHERE(jump);
     }
 
+    /* (*SKIP) can move the start of the match past the start limit. */
+    if (common->match_end_ptr != 0)
+      CMPTO(SLJIT_GREATER, STR_PTR, 0, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr, no_match_label);
+
     CMPTO(SLJIT_GREATER, STR_PTR, 0, TMP1, 0, continue_match_label);
     JUMPTO(SLJIT_JUMP, reset_match_label);
   }

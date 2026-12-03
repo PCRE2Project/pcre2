@@ -5117,6 +5117,25 @@ B)x/alt_verbnames,mark
     ab\nb\=offset_limit=4,ph
     a\nb\=offset_limit=3,ps
 
+# (*SKIP) must not move the start of the match past the offset limit.
+
+/aa(*SKIP)x|b/use_offset_limit
+    aab\=offset_limit=0
+    aab\=offset_limit=1
+    aab\=offset_limit=2
+
+/aa(*SKIP)x|b/use_offset_limit,no_start_optimize
+    aab\=offset_limit=0
+    aab\=offset_limit=1
+    aab\=offset_limit=2
+    aab\=offset_limit=1,ps
+
+/aa(*SKIP)(?:bc|x)|zz/use_offset_limit,no_start_optimize
+    aab\=offset_limit=0,ps
+    aab\=offset_limit=1,ps
+    aab\=offset_limit=1,ph
+    aabzz\=offset_limit=3,ps
+
 /abcd/null_context
     abcd\=null_context
 \= Expect not allowed together
