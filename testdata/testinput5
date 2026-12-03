@@ -434,6 +434,15 @@
     A\x{85}Zxxxxxxxx\=offset_limit=2
     A\x{2028}Zxxxxxxxx\=offset_limit=3
 
+# (*SKIP) must not move the start of the match past the first newline. The
+# search for it must not find U+0085 inside another character.
+
+/\x{145}(*SKIP)x|b/utf,firstline,newline=any
+    \x{145}b
+
+/\x{145}\x{85}(*SKIP)x|b/utf,firstline,newline=any
+    \x{145}\x{85}b
+
 /Xa{2,4}b/utf
     X\=ps
     Xa\=ps

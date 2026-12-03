@@ -5152,6 +5152,26 @@ B)x/alt_verbnames,mark
     aab\=ps
     aab\=ph
 
+# (*SKIP) must not move the start of the match past the first newline when
+# PCRE2_FIRSTLINE is set. It may move it to the newline.
+
+/a\n(*SKIP)x|b/firstline,newline=lf
+    a\nb
+    a\nb\=ps
+
+/a\n(*SKIP)x|b/firstline,newline=lf,no_start_optimize
+    a\nb
+
+/a(*SKIP)x|\nb/firstline,newline=lf
+    a\nb
+
+/a\r(*SKIP)x|\nb/firstline,newline=crlf
+    a\r\nb
+
+/a\n(*SKIP)(?:bc|x)|zz/firstline,newline=lf
+    a\nb\=ps
+    a\nzz\=ps
+
 /abcd/null_context
     abcd\=null_context
 \= Expect not allowed together

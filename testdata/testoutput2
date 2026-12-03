@@ -16315,6 +16315,33 @@ Partial match: aab
     aab\=ph
 Partial match: aab
 
+# (*SKIP) must not move the start of the match past the first newline when
+# PCRE2_FIRSTLINE is set. It may move it to the newline.
+
+/a\n(*SKIP)x|b/firstline,newline=lf
+    a\nb
+No match
+    a\nb\=ps
+No match
+
+/a\n(*SKIP)x|b/firstline,newline=lf,no_start_optimize
+    a\nb
+No match
+
+/a(*SKIP)x|\nb/firstline,newline=lf
+    a\nb
+ 0: \x0ab
+
+/a\r(*SKIP)x|\nb/firstline,newline=crlf
+    a\r\nb
+No match
+
+/a\n(*SKIP)(?:bc|x)|zz/firstline,newline=lf
+    a\nb\=ps
+Partial match: a\x0ab
+    a\nzz\=ps
+No match
+
 /abcd/null_context
     abcd\=null_context
  0: abcd
