@@ -4828,6 +4828,19 @@
 /.*?a(*SKIP)b/
     aab
 
+# A soft partial match found before (*SKIP) moves the start of the match is
+# reported from the start of the attempt that found it.
+
+/aa(*SKIP)(?:bc|x)|zz/
+    aab\=ps
+    aab\=ph
+    aabzz\=ps
+
+/aa(*SKIP)(?:bc|x)|zz/no_start_optimize
+    aab\=ps
+    aab\=ph
+    aabzz\=ps
+
 /(?(8000000000/
 
 /((?(R8000000000)))/

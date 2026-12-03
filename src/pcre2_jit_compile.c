@@ -15289,6 +15289,16 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
     set_jumps(common->reset_match, LABEL());
     do_reset_match(common, (re->top_bracket + 1) * 2);
     /* The value of restart_match is in TMP1. */
+    if (mode == PCRE2_JIT_PARTIAL_SOFT)
+    {
+      /* Record a partial match found by the failed attempt. The jump to
+      continue_match_label below bypasses reset_match_label, which does this. */
+      jump = CMP(SLJIT_NOT_EQUAL, SLJIT_MEM1(SLJIT_SP), common->hit_start, SLJIT_IMM, 0);
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->start_used_ptr, SLJIT_IMM, -1);
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->hit_start, TMP1, 0);
+      JUMPHERE(jump);
+    }
+
     CMPTO(SLJIT_GREATER, STR_PTR, 0, TMP1, 0, continue_match_label);
     JUMPTO(SLJIT_JUMP, reset_match_label);
   }

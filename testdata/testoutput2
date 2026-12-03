@@ -15784,6 +15784,25 @@ No match
     aab
  0: ab
 
+# A soft partial match found before (*SKIP) moves the start of the match is
+# reported from the start of the attempt that found it.
+
+/aa(*SKIP)(?:bc|x)|zz/
+    aab\=ps
+Partial match: aab
+    aab\=ph
+Partial match: aab
+    aabzz\=ps
+ 0: zz
+
+/aa(*SKIP)(?:bc|x)|zz/no_start_optimize
+    aab\=ps
+Partial match: aab
+    aab\=ph
+Partial match: aab
+    aabzz\=ps
+ 0: zz
+
 /(?(8000000000/
 Failed: error 161 at offset 13: subpattern number is too big
         here: ...8000000000 |<--|
