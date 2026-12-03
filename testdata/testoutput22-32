@@ -45,7 +45,8 @@ Subject length lower bound = 5
 ------------------------------------------------------------------
 
 /\C\X*TӅ;
-{0,6}\v+F
+{0,6}\v+
+F
 /utf
 \= Expect no match
     Ӆ\x0a
@@ -177,7 +178,11 @@ No match
     [AΏBŀC]
 No match
 
+# Regression for https://github.com/PCRE2Project/pcre2/issues/1102
+# returned match is bogus.
+
 /(*ANYCRLF)(\C{1,3}(\g{1}?))+(?m:^)/utf
+\= Expected no crash
     \x{e1}\x{1f600}
 No match
 

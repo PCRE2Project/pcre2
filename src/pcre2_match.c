@@ -406,6 +406,8 @@ match_ref(PCRE2_SIZE offset, BOOL caseless, int caseopts, heapframe *F, match_bl
 
   eptr = eptr_start = Feptr;
   p = mb->start_subject + Fovector[offset];
+  if (Fovector[offset + 1] < Fovector[offset])
+    return -1; // No match
   length = Fovector[offset + 1] - Fovector[offset];
   PCRE2_ASSERT(eptr <= mb->end_subject);
 
@@ -6095,7 +6097,8 @@ NEW_FRAME:
       {
         BOOL samelengths = TRUE;
         Lstart = Feptr; // Starting position
-        Llength = Fovector[Loffset + 1] - Fovector[Loffset];
+        Llength = (Fovector[Loffset + 1] >= Fovector[Loffset]) ?
+          (Fovector[Loffset + 1] - Fovector[Loffset]) : 0;
 
         for (i = Lmin; i < Lmax; i++)
         {
