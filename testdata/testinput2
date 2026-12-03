@@ -5064,6 +5064,59 @@ B)x/alt_verbnames,mark
     a\r\n\r\=offset=3,offset_limit=3
     a\r\n\r\=offset=3,offset_limit=4
 
+# In partial matching modes, the start of match scans for a first code unit
+# or a set of starting code units can run one code unit past the first line
+# or the offset limit. No match may start there.
+
+/abc/firstline,newline=lf
+    x\nab\=ps
+    x\nabc\=ps
+    x\nabc\=ph
+    abc\nabc\=ps
+    ab\=ps
+    ab\=ph
+
+/\nab/firstline,newline=lf
+    x\nab\=ps
+    x\na\=ph
+
+/(?:a|d)bc/firstline,newline=lf
+    x\nabc\=ps
+    x\ndbc\=ph
+    x\nd\=ps
+    dbc\nabc\=ph
+
+/(?:a|d)bc/i,firstline,newline=lf
+    x\nAbc\=ps
+
+/abc/use_offset_limit
+    xyzab\=offset_limit=2,ps
+    xyzabc\=offset_limit=2,ps
+    xyzabc\=offset_limit=2,ph
+    xyabc\=offset_limit=2,ps
+    xyab\=offset_limit=2,ph
+
+/(?:a|d)bc/use_offset_limit
+    xyzabc\=offset_limit=2,ps
+    xyzdbc\=offset_limit=2,ph
+    xydb\=offset_limit=2,ps
+
+/a[^z]*z/use_offset_limit
+    abaq\=offset_limit=1,ps
+    xaq\=offset_limit=0,ps
+
+/aa(*SKIP)(?:bc|x)|zz/use_offset_limit
+    aab\=offset_limit=1,ps
+
+/^ab/m,use_offset_limit,newline=lf
+    x\nab\=offset_limit=1,ps
+    x\nab\=offset_limit=2,ps
+
+/b/firstline,use_offset_limit,newline=lf
+    ab\nb\=offset_limit=0,ps
+    ab\nb\=offset_limit=4,ph
+    a\nb\=offset_limit=3,ps
+
 /abcd/null_context
     abcd\=null_context
 \= Expect not allowed together
