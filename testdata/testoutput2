@@ -24819,6 +24819,66 @@ Callout (7): "after"
  +5   ^ ^     End of pattern
  0: BC
 
+# If the last required possessive iteration fails, the preceding copy must
+# still be able to retry its alternatives. Include an empty-match alternative
+# and a callout, which makes the JIT track the last capture.
+
+/(aa|a){2,}+b/
+    aab
+ 0: aab
+ 1: a
+    aaaaab
+ 0: aaaaab
+ 1: a
+    aa
+No match
+
+/(aa|a|(?=b)){2,}+/
+    aa
+ 0: aa
+ 1: a
+    aab
+ 0: aa
+ 1: 
+
+/(aa|a){2,}+(?C1)/
+    aa
+--->aa
+  1 ^ ^    End of pattern
+ 0: aa
+ 1: a
+
+# A nested capture or MARK makes the repeat use a full JIT backtracking frame.
+
+/(aa|a|b(c)){2,}+/
+    aa\=allcaptures
+ 0: aa
+ 1: a
+ 2: <unset>
+    bcbca
+ 0: bcbca
+ 1: a
+ 2: c
+
+/(aa(*MARK:first)|a){2,}+/
+    aa
+ 0: aa
+ 1: a
+
+/^(?:(aa|a|b(c))*+b|a)$/
+    a\=allcaptures
+ 0: a
+ 1: <unset>
+ 2: <unset>
+    b\=allcaptures
+ 0: b
+ 1: <unset>
+ 2: <unset>
+    bcb
+ 0: bcb
+ 1: bc
+ 2: c
+
 # JIT: the frame of an atomic group containing more than 16383 frame words
 # (here 5462 copies of a capture group) must not overflow when stored.
 # The preceding callout leaves a zero in the stale stack slot.
