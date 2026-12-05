@@ -103,6 +103,22 @@
 \= Expect no match
     Kk\x{ffffffff}\x{ffffffff}\x{ffffffff}Z
 
+# \b and lookbehinds do not inspect characters before the UTF-checked part of
+# the subject.
+
+/(?<=\ba)x/utf
+    \x80ax\=offset=2
+    \x{dc00}ax\=offset=2
+
+/(?<=\ba)x/utf,ucp
+    \x80ax\=offset=2
+    \x{dc00}ax\=offset=2
+
+/(?<=(?<=.)b)c/utf
+    \x80bc\=offset=2
+    \x{dc00}bc\=offset=2
+    \xf0bc\=offset=2
+
 # \X inspects regional indicators before the UTF-checked part of the subject.
 
 /\X/utf

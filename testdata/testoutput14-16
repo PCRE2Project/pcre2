@@ -162,6 +162,29 @@ Failed: error 134 at offset 12: character code point value in \x{} or \o{} is to
 ** Truncation will probably give the wrong result.
 No match
 
+# \b and lookbehinds do not inspect characters before the UTF-checked part of
+# the subject.
+
+/(?<=\ba)x/utf
+    \x80ax\=offset=2
+ 0: x
+    \x{dc00}ax\=offset=2
+ 0: x
+
+/(?<=\ba)x/utf,ucp
+    \x80ax\=offset=2
+ 0: x
+    \x{dc00}ax\=offset=2
+ 0: x
+
+/(?<=(?<=.)b)c/utf
+    \x80bc\=offset=2
+No match
+    \x{dc00}bc\=offset=2
+No match
+    \xf0bc\=offset=2
+No match
+
 # \X inspects regional indicators before the UTF-checked part of the subject.
 
 /\X/utf
