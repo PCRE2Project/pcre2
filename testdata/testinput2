@@ -4008,6 +4008,43 @@
 /(?:b(?R)a|[ac]+)/B
     baa
 
+# Auto-possessification across entered atomic groups that can match empty.
+
+/x?(?:y)?+x/B
+    x
+    xyx
+
+/^(?:x?(?:y)?+){2}x$/B
+    x
+
+/x?(?>|y)x/B
+    x
+
+/x?(?>y?|z)x/B
+    x
+
+/x?(?:(?>|y))x/B
+    x
+
+/(?>x?(?:y)?+x)/B
+    x
+
+/[xy]?(?:z)?+x/B
+    x
+
+/x?(?:y)?+z/B
+    xz
+    xyz
+    z
+
+/x?(?>|y)z/B
+    xz
+    z
+
+/(?>x?(?:y)?+)x/B
+    x
+    xx
+
 # End of special auto-possessive tests
 
 /^A\o{1239}B/
