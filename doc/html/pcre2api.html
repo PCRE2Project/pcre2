@@ -1239,10 +1239,11 @@ occurs and an alternative match may be found. Consider these two patterns:</p><d
 whereas the second matches <code class="subject rouge"><span class="pcre2-semantic">bc</span></code>. The effect of <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code> can also be
 achieved by appropriate constructs in the pattern itself, which is the only way
 to do it in Perl.</p>
-<p>For DFA matching with <code class="function pcre2-api rouge"><span class="nf">pcre2_dfa_match()</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code> applies only
-to the first (that is, the longest) matched string. Other parallel matches,
-which are necessarily substrings of the first one, must obviously end before
-the end of the subject.</p></dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_EXTENDED</span></code></span></dt><dd><p>If this bit is set, most white space characters in the pattern are totally
+<p>For DFA matching with <code class="function pcre2-api rouge"><span class="nf">pcre2_dfa_match()</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code> requires
+the longest matched string to reach the end of the subject. Other parallel
+matches can end earlier. With <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_SHORTEST</span></code>, the matcher skips
+matches that end before the end of the subject and returns the first eligible
+match.</p></dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_EXTENDED</span></code></span></dt><dd><p>If this bit is set, most white space characters in the pattern are totally
 ignored except when escaped, inside a character class, or inside a <code class="regex rouge"><span class="pcre2-semantic">\Q...\E</span></code>
 sequence. However, white space is not allowed within sequences such as <code class="regex rouge"><span class="pcre2-semantic">(?&gt;</span></code> that
 introduce various parenthesized groups, nor within numerical quantifiers such as
@@ -3029,9 +3030,14 @@ and subjects where there are a lot of potential matches.</p>
 be zero. The only bits that may be set are <code class="constant pcre2-api rouge"><span class="no">PCRE2_ANCHORED</span></code>,
 <code class="constant pcre2-api rouge"><span class="no">PCRE2_COPY_MATCHED_SUBJECT</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_NOTBOL</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_NOTEOL</span></code>,
 <code class="constant pcre2-api rouge"><span class="no">PCRE2_NOTEMPTY</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_NOTEMPTY_ATSTART</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_NO_UTF_CHECK</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_PARTIAL_HARD</span></code>,
-<code class="constant pcre2-api rouge"><span class="no">PCRE2_PARTIAL_SOFT</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_SHORTEST</span></code>, and <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_RESTART</span></code>. All but the last
-four of these are exactly the same as for <code class="function pcre2-api rouge"><span class="nf">pcre2_match()</span></code>, so their
-description is not repeated here.</p>
+<code class="constant pcre2-api rouge"><span class="no">PCRE2_PARTIAL_SOFT</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_SHORTEST</span></code>, and <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_RESTART</span></code>.
+Except as described here, these options behave as they do for
+<code class="function pcre2-api rouge"><span class="nf">pcre2_match()</span></code>. The compile-time description of <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code>
+also applies when the option is set at match time. For DFA matching,
+<code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code> cannot be combined with either partial matching option.
+The <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code>, <code class="constant pcre2-api rouge"><span class="no">PCRE2_NOTEMPTY</span></code>, and <code class="constant pcre2-api rouge"><span class="no">PCRE2_NOTEMPTY_ATSTART</span></code>
+options apply to matches of the whole pattern, not to subpatterns such as
+assertions.</p>
 <dl class="options spaced" style="--tab-width: 10"><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_PARTIAL_HARD</span></code><br><code class="constant pcre2-api rouge"><span class="no">PCRE2_PARTIAL_SOFT</span></code></span></dt><dd>These have the same general effect as they do for <code class="function pcre2-api rouge"><span class="nf">pcre2_match()</span></code>, but the
 details are slightly different. When <code class="constant pcre2-api rouge"><span class="no">PCRE2_PARTIAL_HARD</span></code> is set for
 <code class="function pcre2-api rouge"><span class="nf">pcre2_dfa_match()</span></code>, it returns <code class="constant pcre2-api rouge"><span class="no">PCRE2_ERROR_PARTIAL</span></code> if the end of the
@@ -3046,9 +3052,11 @@ both cases. There is a more detailed discussion of partial and multi-segment
 matching, with examples, in the
 <a href="./pcre2partial.html"><code>pcre2partial</code></a>
 documentation.</dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_SHORTEST</span></code></span></dt><dd>Setting the <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_SHORTEST</span></code> option causes the matching algorithm to stop as
-soon as it has found one match. Because of the way the alternative algorithm
-works, this is necessarily the shortest possible match at the first possible
-matching point in the subject string.</dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_RESTART</span></code></span></dt><dd>When <code class="function pcre2-api rouge"><span class="nf">pcre2_dfa_match()</span></code> returns a partial match, it is possible to call it
+soon as it has found an eligible match for the whole pattern. Because of the way the
+alternative algorithm works, this is the shortest eligible match at the first
+starting position that has one. If <code class="constant pcre2-api rouge"><span class="no">PCRE2_ENDANCHORED</span></code> is also set,
+matches that end before the end of the subject are skipped, and the search
+continues.</dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_RESTART</span></code></span></dt><dd>When <code class="function pcre2-api rouge"><span class="nf">pcre2_dfa_match()</span></code> returns a partial match, it is possible to call it
 again, with additional subject characters, and have it continue with the same
 match. The <code class="constant pcre2-api rouge"><span class="no">PCRE2_DFA_RESTART</span></code> option requests this action; when it is set, the
 <code class="parameter pcre2-api rouge"><span class="nv">workspace</span></code> and <code class="parameter pcre2-api rouge"><span class="nv">wscount</span></code> options must reference the same vector as

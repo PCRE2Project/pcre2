@@ -1810,8 +1810,9 @@ documentation.
 
 If the `dfa` modifier is set, the alternative matching function is used.
 This function finds all possible matches at a given point in the subject. If,
-however, the `dfa_shortest` modifier is set, processing stops after the
-first match is found. This is always the shortest possible match.
+however, the `dfa_shortest` modifier is set, processing stops at the shortest
+eligible match. If `endanchored` is also set, matches that end before the
+end of the subject are skipped rather than stopping the search.
 
 == Default output from pcre2test
 

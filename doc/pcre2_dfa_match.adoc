@@ -65,7 +65,7 @@ const:PCRE2_ANCHORED::
 const:PCRE2_COPY_MATCHED_SUBJECT::
     On success, make a private subject copy
 const:PCRE2_ENDANCHORED::
-    Pattern can match only at end of subject
+    The longest match must reach the end of the subject
 const:PCRE2_NOTBOL::
     Subject is not the beginning of a line
 const:PCRE2_NOTEOL::
@@ -73,8 +73,7 @@ const:PCRE2_NOTEOL::
 const:PCRE2_NOTEMPTY::
     An empty string is not a valid match
 const:PCRE2_NOTEMPTY_ATSTART::
-    An empty string at the start of the subject
-    is not a valid match
+    An empty match at arg:start_offset is not valid
 const:PCRE2_NO_UTF_CHECK::
     Do not check the subject for UTF
     validity (only relevant if const:PCRE2_UTF
@@ -88,7 +87,9 @@ const:PCRE2_PARTIAL_SOFT::
 const:PCRE2_DFA_RESTART::
     Restart after a partial match
 const:PCRE2_DFA_SHORTEST::
-    Return only the shortest match
+    Return only the shortest eligible match at the first
+    starting position that has one. With const:PCRE2_ENDANCHORED,
+    skip matches that end before the end of the subject.
 
 There are restrictions on what may appear in a pattern when using this matching
 function. Details are given in the

@@ -987,8 +987,9 @@ functions are described in the
 documentation.</p>
 <p>If the <code>dfa</code> modifier is set, the alternative matching function is used.
 This function finds all possible matches at a given point in the subject. If,
-however, the <code>dfa_shortest</code> modifier is set, processing stops after the
-first match is found. This is always the shortest possible match.</p></section>
+however, the <code>dfa_shortest</code> modifier is set, processing stops at the shortest
+eligible match. If <code>endanchored</code> is also set, matches that end before the
+end of the subject are skipped rather than stopping the search.</p></section>
 <section class="doc-section level-1"><h2 id="_default_output_from_pcre2test">Default output from pcre2test</h2><p>This section describes the output when the normal matching function,
 <code class="function pcre2-api rouge"><span class="nf">pcre2_match()</span></code>, is being used.</p>
 <p>When a match succeeds, <code>pcre2test</code> outputs the list of captured substrings,

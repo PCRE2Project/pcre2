@@ -41,6 +41,82 @@
 /a|ab/endanchored
     ab\=dfa_shortest,aftertext
 
+# The longest match, not the scan, must reach the end. Shorter matches
+# are still reported when the longest one qualifies.
+
+/a|ab|abcd/endanchored
+    abc
+    abc\=ovector=1
+    ab
+    ab\=ovector=1
+
+# End anchoring applies only to the whole match.
+
+/^(?=a)ab/endanchored
+    ab
+    ab\=dfa_shortest
+
+/^(?!a)ab/
+    ab\=endanchored
+    ab\=endanchored,dfa_shortest
+
+/(?<=a)b/endanchored
+    ab
+    ab\=dfa_shortest
+
+/^(?(?=a)ab|x)/
+    ab\=endanchored
+    ab\=endanchored,dfa_shortest
+
+/^(?>a)b/endanchored
+    ab
+    ab\=dfa_shortest
+
+# A nonempty match can contain an empty assertion or atomic group.
+
+/^(?=a?)b/
+    b\=notempty
+    b\=notempty_atstart
+
+/(*NOTEMPTY)^(?>a?)b/
+    b
+
+/^(?!a?)b/
+    b\=notempty
+
+# Shortest is a choice among whole matches, not subpattern matches.
+
+/^(?>a|ab)c?/no_auto_possess
+    abc\=dfa_shortest
+
+/^(a|ab)++c/endanchored
+    abc
+    abc\=dfa_shortest
+
+/^(a|ab){0}(?1)c/
+    abc\=dfa_shortest
+    abc\=dfa_shortest,endanchored
+
+# Empty-match filtering combines with both forms of end anchoring.
+# NOTEMPTY_ATSTART uses the requested offset, not the beginning of the
+# subject or a position reached by bumpalong.
+
+/|a|ab/
+    ab\=dfa_shortest,notempty
+    ab\=dfa_shortest,notempty_atstart
+    ab\=endanchored,notempty
+    ab\=endanchored,notempty_atstart
+    ab\=dfa_shortest,endanchored,notempty
+    ab\=dfa_shortest,endanchored,notempty_atstart
+    ba\=offset=1,dfa_shortest,notempty_atstart
+    b\=offset=1,dfa_shortest,endanchored,notempty_atstart
+    bb\=offset=1,dfa_shortest,endanchored,notempty_atstart
+    bb\=offset=1,dfa_shortest,endanchored,notempty,notempty_atstart
+
+/^(?=a?)b/endanchored
+    b\=dfa_shortest,notempty
+    b\=dfa_shortest,notempty_atstart
+
 /(a|abcd|african)/
     a
     abcd

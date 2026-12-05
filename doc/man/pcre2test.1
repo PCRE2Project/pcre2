@@ -2729,8 +2729,9 @@ documentation.
 .sp
 If the \f(CRdfa\fP modifier is set, the alternative matching function is used.
 This function finds all possible matches at a given point in the subject. If,
-however, the \f(CRdfa_shortest\fP modifier is set, processing stops after the
-first match is found. This is always the shortest possible match.
+however, the \f(CRdfa_shortest\fP modifier is set, processing stops at the shortest
+eligible match. If \f(CRendanchored\fP is also set, matches that end before the
+end of the subject are skipped rather than stopping the search.
 .SH "DEFAULT OUTPUT FROM pcre2test"
 .sp
 This section describes the output when the normal matching function,

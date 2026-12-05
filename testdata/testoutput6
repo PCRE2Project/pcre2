@@ -87,6 +87,121 @@ No match
  0: ab
  0+ 
 
+# The longest match, not the scan, must reach the end. Shorter matches
+# are still reported when the longest one qualifies.
+
+/a|ab|abcd/endanchored
+    abc
+No match
+    abc\=ovector=1
+No match
+    ab
+ 0: ab
+ 1: a
+    ab\=ovector=1
+Matched, but offsets vector is too small to show all matches
+ 0: ab
+
+# End anchoring applies only to the whole match.
+
+/^(?=a)ab/endanchored
+    ab
+ 0: ab
+    ab\=dfa_shortest
+ 0: ab
+
+/^(?!a)ab/
+    ab\=endanchored
+No match
+    ab\=endanchored,dfa_shortest
+No match
+
+/(?<=a)b/endanchored
+    ab
+ 0: b
+    ab\=dfa_shortest
+ 0: b
+
+/^(?(?=a)ab|x)/
+    ab\=endanchored
+ 0: ab
+    ab\=endanchored,dfa_shortest
+ 0: ab
+
+/^(?>a)b/endanchored
+    ab
+ 0: ab
+    ab\=dfa_shortest
+ 0: ab
+
+# A nonempty match can contain an empty assertion or atomic group.
+
+/^(?=a?)b/
+    b\=notempty
+ 0: b
+    b\=notempty_atstart
+ 0: b
+
+/(*NOTEMPTY)^(?>a?)b/
+    b
+ 0: b
+
+/^(?!a?)b/
+    b\=notempty
+No match
+
+# Shortest is a choice among whole matches, not subpattern matches.
+
+/^(?>a|ab)c?/no_auto_possess
+    abc\=dfa_shortest
+ 0: ab
+
+/^(a|ab)++c/endanchored
+    abc
+ 0: abc
+    abc\=dfa_shortest
+ 0: abc
+
+/^(a|ab){0}(?1)c/
+    abc\=dfa_shortest
+ 0: abc
+    abc\=dfa_shortest,endanchored
+ 0: abc
+
+# Empty-match filtering combines with both forms of end anchoring.
+# NOTEMPTY_ATSTART uses the requested offset, not the beginning of the
+# subject or a position reached by bumpalong.
+
+/|a|ab/
+    ab\=dfa_shortest,notempty
+ 0: a
+    ab\=dfa_shortest,notempty_atstart
+ 0: a
+    ab\=endanchored,notempty
+ 0: ab
+ 1: a
+    ab\=endanchored,notempty_atstart
+ 0: ab
+ 1: a
+    ab\=dfa_shortest,endanchored,notempty
+ 0: ab
+    ab\=dfa_shortest,endanchored,notempty_atstart
+ 0: ab
+    ba\=offset=1,dfa_shortest,notempty_atstart
+ 0: a
+    b\=offset=1,dfa_shortest,endanchored,notempty_atstart
+No match
+    bb\=offset=1,dfa_shortest,endanchored,notempty_atstart
+ 0: 
+    bb\=offset=1,dfa_shortest,endanchored,notempty,notempty_atstart
+No match
+
+/^(?=a?)b/endanchored
+    b\=dfa_shortest,notempty
+ 0: b
+    b\=dfa_shortest,notempty_atstart
+ 0: b
+
 /(a|abcd|african)/
     a
  0: a
