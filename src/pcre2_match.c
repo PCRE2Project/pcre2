@@ -7963,7 +7963,10 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
     subject that might be be inspected during matching - from the offset minus
     the maximum lookbehind to the given length. This saves time when a small part
     of a large subject is being matched by the use of a starting offset. Note that
-    the maximum lookbehind is a number of characters, not code units. */
+    the maximum lookbehind is a number of characters, not code units. JIT code
+    does not look back before the start of the checked part. */
+
+    PCRE2_SPTR jit_check_subject = subject;
 
 #ifdef SUPPORT_UNICODE
     if (utf && (options & PCRE2_NO_UTF_CHECK) == 0 && !allow_invalid)
@@ -8020,12 +8023,15 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
         match_data->startchar += start_match - subject;
         return match_data->rc = rc;
       }
+
+      jit_check_subject = start_match;
     }
 #endif /* SUPPORT_UNICODE */
 
     options &= ~PCRE2_COPY_MATCHED_SUBJECT;
 
-    rc = pcre2_jit_match(code, subject, length, start_offset, options, match_data, mcontext);
+    rc = PRIV(jit_match)(code, subject, length, start_offset, jit_check_subject, options,
+                         match_data, mcontext);
     /* JIT must be able to perform the match. */
     PCRE2_ASSERT(rc != PCRE2_ERROR_JIT_BADOPTION);
 
