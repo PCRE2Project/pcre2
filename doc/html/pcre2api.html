@@ -1560,7 +1560,10 @@ documentation.</p>
 <p>JIT compilation is a heavyweight optimization. It can take some time for
 patterns to be analyzed, and for one-off matches and simple patterns the
 benefit of faster execution might be offset by a much slower compilation time.
-Most (but not all) patterns can be optimized by the JIT compiler.</p></section>
+Most (but not all) patterns can be optimized by the JIT compiler.</p>
+<p><code class="function pcre2-api rouge"><span class="nf">pcre2_jit_match()</span></code> is a "fast path" that skips the argument checks made by
+<code class="function pcre2-api rouge"><span class="nf">pcre2_match()</span></code>. If <code class="function pcre2-api rouge"><span class="nf">pcre2_match()</span></code> would reject a call with an error,
+the result of making the same call to <code class="function pcre2-api rouge"><span class="nf">pcre2_jit_match()</span></code> is undefined.</p></section>
 <section class="doc-section level-1"><h2 id="locale-support">Locale support</h2><div class="listing-block prototype"><pre class="rouge highlight"><code data-lang="c"><span class="kt">const</span> <span class="kt">uint8_t</span> <span class="p">*</span><span class="nf">pcre2_maketables</span><span class="p">(</span><span class="kt">pcre2_general_context</span> <span class="p">*</span><span class="nv">gcontext</span><span class="p">);</span>
 
 <span class="kt">void</span> <span class="nf">pcre2_maketables_free</span><span class="p">(</span><span class="kt">pcre2_general_context</span> <span class="p">*</span><span class="nv">gcontext</span><span class="p">,</span>
@@ -2218,8 +2221,7 @@ undefined.</p>
 failure to match (<code class="constant pcre2-api rouge"><span class="no">PCRE2_ERROR_NOMATCH</span></code>), <code class="function pcre2-api rouge"><span class="nf">pcre2_get_subject()</span></code> returns
 the subject pointer that was passed to the matching function. For a successful
 match with <code class="constant pcre2-api rouge"><span class="no">PCRE2_COPY_MATCHED_SUBJECT</span></code>, it returns a pointer to a copy of
-the subject that is owned by the match data block instead (except for
-<code class="function pcre2-api rouge"><span class="nf">pcre2_jit_match()</span></code> which ignores <code class="constant pcre2-api rouge"><span class="no">PCRE2_COPY_MATCHED_SUBJECT</span></code>). The copy
+the subject that is owned by the match data block instead. The copy
 is exactly the same length as the subject that was passed to the matching
 function and is additionally zero-terminated. The copy is freed when the match
 data block is reused for another match or is freed. If there is any match error
