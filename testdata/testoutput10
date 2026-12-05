@@ -2213,6 +2213,42 @@ Failed: error -14: UTF-8 error: 6-byte character is not allowed (RFC 3629) at of
     \x{1f1e6}\x{1f1e7}\x{1f1e7}\x{1f1e6}
  0: \x{1f1e6}\x{1f1e7}
 
+# In valid-UTF mode, \X must not decode regional indicators before the
+# UTF-checked part of the subject.
+
+/\X/utf
+    \x80\x{1f1e6}\x{1f1e7}\=offset=1
+ 0: \x{1f1e6}\x{1f1e7}
+    \x80\x80\x{1f1e6}\x{1f1e7}\=offset=2
+ 0: \x{1f1e6}\x{1f1e7}
+
+# In valid-UTF mode, looking backwards must not decode characters before the
+# UTF-checked part of the subject.
+
+/(?<=\ba)x/utf
+    \x80ax\=offset=2
+ 0: x
+    \x80ax\=offset=2,ps
+ 0: x
+    \x80ax\=offset=2,ph
+ 0: x
+
+/(?<=\ba)x/utf,ucp
+    \x80ax\=offset=2
+ 0: x
+
+/(?<=(?<=.)b)c/utf
+    \x80bc\=offset=2
+No match
+
+/^/m,utf,newline=any
+    x\x80a\=offset=2
+No match
+
+/(?<=^a)x/m,utf,newline=any
+    x\x80ax\=offset=3
+No match
+
 # A callout's subject_length is the length of the whole subject, even when it
 # contains invalid UTF.
 
@@ -2226,21 +2262,21 @@ Failed: error -14: UTF-8 error: 6-byte character is not allowed (RFC 3629) at of
 # part of the subject.
 
 /^/m,utf,newline=any
-    \x80a\=offset=1,no_jit
+    \x80a\=offset=1
 No match
-    \x80\x80a\=offset=2,no_jit
+    \x80\x80a\=offset=2
 No match
 
 /^/m,utf,newline=anycrlf
-    \x80a\=offset=1,no_jit
+    \x80a\=offset=1
 No match
 
 /^/m,alt_circumflex,utf,newline=any
-    \xf0\=offset=1,no_jit
+    \xf0\=offset=1
 No match
 
 /(?<=^a)x/m,utf,newline=any
-    \x80ax\=offset=2,no_jit
+    \x80ax\=offset=2
 No match
 
 /^a/m,utf,newline=any,match_invalid_utf
