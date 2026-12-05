@@ -25046,6 +25046,39 @@ Callout 1: last capture = 2
  1: a
  2: a
 
+# A (*THEN) that leaves a group in a later copy of an alternative must not
+# corrupt the group's state for an earlier copy that can still backtrack.
+
+/((?>(*THEN:().)(?1)?|)* /
+    0 \x
+ 0: 0 
+ 1: 
+
+/((?>(*THEN:x).)(?1)|)*z/
+    zb
+ 0: z
+ 1: 
+
+/((?>()(*THEN).)(?1)|)*z/
+    zbc
+ 0: z
+ 1: 
+
+/(?:(?>(*THEN:x).)?|)*z/
+    zb
+ 0: z
+    zbc
+ 0: z
+
+/(?:(?:\w?)*?(?>(*THEN:x)\w\d)|d)*z/
+    ab1cd2zz
+ 0: d2z
+
+/((?=(\w))\w(?>(*THEN)\w\d)(?1)?|)*z/
+    a1b2cz
+ 0: z
+ 1: 
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

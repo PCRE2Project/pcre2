@@ -2232,10 +2232,53 @@ is_cbracket_processed(compiler_common *common, sljit_s32 capture_index)
   return (value & bit) != 0;
 }
 
-/* Returns with a frame_types (always < 0) if no need for frame. */
+/* Returns the number of private data words of a bracket opcode, which are
+saved by the bracket itself and restored when it is backtracked. */
+static int
+get_bracket_private_data_count(compiler_common *common, PCRE2_SPTR cc)
+{
+  int count;
+
+  switch (*cc)
+  {
+  case OP_ASSERT:
+  case OP_ASSERT_NOT:
+  case OP_ASSERTBACK:
+  case OP_ASSERTBACK_NOT:
+  case OP_ASSERT_NA:
+  case OP_ASSERTBACK_NA:
+  case OP_ONCE:
+  case OP_SCRIPT_RUN:
+  case OP_BRAPOS:
+  case OP_SBRA:
+  case OP_SBRAPOS:
+  case OP_SCOND:
+  case OP_CBRAPOS:
+  case OP_SCBRAPOS:
+  case OP_COND:
+    count = 1;
+    break;
+
+  case OP_ASSERT_SCS:
+    count = 2;
+    break;
+
+  default:
+    return 0;
+  }
+
+  /* An OP_COND only has private data when it is a hidden SCOND, and the
+  duplicated copies of converted repeats have none. */
+  return PRIVATE_DATA(cc) != 0 ? count : 0;
+}
+
+/* Returns with a frame_types (always < 0) if no need for frame. A frame
+created for a then trap also saves the private data of the brackets inside
+it: a (*THEN) unwinds the stack without backtracking these brackets, and an
+earlier copy of the same bracket might still read this data on backtrack. */
 static int
 get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL recursive,
-              BOOL *needs_control_head)
+              BOOL then_trap, BOOL *needs_control_head)
 {
   int length = 0;
   int possessive = 0;
@@ -2271,6 +2314,10 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
 
   SLJIT_ASSERT(cc != NULL);
   while (cc < ccend)
+  {
+    if (then_trap)
+      length += 2 * get_bracket_private_data_count(common, cc);
+
     switch (*cc)
     {
     case OP_SET_SOM:
@@ -2436,6 +2483,7 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
       SLJIT_ASSERT(cc != NULL);
       break;
     }
+  }
 
   /* Possessive quantifiers can use a special case. */
   if (SLJIT_UNLIKELY(possessive == length))
@@ -2449,7 +2497,8 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
 }
 
 static void
-init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpos, int stacktop)
+init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpos, int stacktop,
+           BOOL then_trap)
 {
   DEFINE_COMPILER;
   PCRE2_SPTR possessive = NULL;
@@ -2457,7 +2506,7 @@ init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpo
   BOOL setmark_found = FALSE;
   /* The last capture is a local variable even for recursions. */
   BOOL capture_last_found = FALSE;
-  int offset;
+  int offset, count;
 
   /* >= 1 + shortest item size (2) */
   SLJIT_UNUSED_ARG(stacktop);
@@ -2480,6 +2529,20 @@ init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpo
   still need that start to retry. */
   SLJIT_ASSERT(cc != NULL);
   while (cc < ccend)
+  {
+    if (then_trap)
+    {
+      for (count = get_bracket_private_data_count(common, cc); count > 0; count--)
+      {
+        offset = PRIVATE_DATA(cc) + (count - 1) * SSIZE_OF(sw);
+        OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), offset);
+        OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, SLJIT_IMM, -offset);
+        stackpos -= SSIZE_OF(sw);
+        OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, TMP1, 0);
+        stackpos -= SSIZE_OF(sw);
+      }
+    }
+
     switch (*cc)
     {
     case OP_SET_SOM:
@@ -2622,6 +2685,7 @@ init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpo
       SLJIT_ASSERT(cc != NULL);
       break;
     }
+  }
 
   OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, SLJIT_IMM, 0);
   SLJIT_ASSERT(stackpos == STACK(stacktop));
@@ -9478,7 +9542,8 @@ compile_recurse_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
   PUSH_BACKTRACK(sizeof(recurse_backtrack), cc, end);
 
   /* Inlining simple patterns. */
-  if (get_framesize(common, common->start + start, NULL, TRUE, &needs_control_head) == no_stack)
+  if (get_framesize(common, common->start + start, NULL, TRUE, FALSE, &needs_control_head) ==
+      no_stack)
   {
     start_cc = common->start + start;
     compile_matchingpath(common, next_opcode(common, start_cc),
@@ -9858,7 +9923,7 @@ compile_assert_matchingpath(compiler_common *common, PCRE2_SPTR cc, assert_backt
 
   private_data_ptr = PRIVATE_DATA(cc);
   SLJIT_ASSERT(private_data_ptr != 0);
-  framesize = get_framesize(common, cc, NULL, FALSE, &needs_control_head);
+  framesize = get_framesize(common, cc, NULL, FALSE, FALSE, &needs_control_head);
   backtrack->framesize = framesize;
   backtrack->private_data_ptr = private_data_ptr;
   opcode = *cc;
@@ -9932,7 +9997,7 @@ compile_assert_matchingpath(compiler_common *common, PCRE2_SPTR cc, assert_backt
       OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(end_block_size + 1), TMP1, 0);
     }
 
-    init_frame(common, ccbegin, NULL, framesize + extrasize - 1, extrasize);
+    init_frame(common, ccbegin, NULL, framesize + extrasize - 1, extrasize, FALSE);
   }
 
   if (end_block_size > 0)
@@ -10613,7 +10678,7 @@ compile_bracket_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
     BACKTRACK_AS(bracket_backtrack)->private_data_ptr = private_data_ptr;
     if (opcode == OP_ONCE)
       BACKTRACK_AS(bracket_backtrack)->u.framesize =
-          get_framesize(common, ccbegin, NULL, FALSE, &needs_control_head);
+          get_framesize(common, ccbegin, NULL, FALSE, FALSE, &needs_control_head);
   }
 
   /* Instructions before the first alternative. */
@@ -10774,7 +10839,7 @@ compile_bracket_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
       }
 
       init_frame(common, ccbegin, NULL, BACKTRACK_AS(bracket_backtrack)->u.framesize + stacksize,
-                 stacksize + 1);
+                 stacksize + 1, FALSE);
     }
   }
   else if (opcode == OP_CBRA || opcode == OP_SCBRA)
@@ -11314,7 +11379,7 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
     break;
   }
 
-  framesize = get_framesize(common, cc, NULL, FALSE, &needs_control_head);
+  framesize = get_framesize(common, cc, NULL, FALSE, FALSE, &needs_control_head);
   BACKTRACK_AS(bracketpos_backtrack)->framesize = framesize;
   if (framesize < 0)
   {
@@ -11417,7 +11482,7 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
     stack++;
 
     OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack), TMP1, 0);
-    init_frame(common, cc, NULL, stacksize - 1, stacksize - framesize);
+    init_frame(common, cc, NULL, stacksize - 1, stacksize - framesize, FALSE);
     stack -= 2;
   }
 
@@ -12641,7 +12706,7 @@ compile_then_trap_matchingpath(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPT
   BACKTRACK_AS(then_trap_backtrack)->common.cc = then_trap_opcode;
   BACKTRACK_AS(then_trap_backtrack)->start = (sljit_sw)(cc - common->start);
   BACKTRACK_AS(then_trap_backtrack)->framesize =
-      get_framesize(common, cc, ccend, FALSE, &needs_control_head);
+      get_framesize(common, cc, ccend, FALSE, TRUE, &needs_control_head);
 
   size = BACKTRACK_AS(then_trap_backtrack)->framesize;
   size = 3 + (size < 0 ? 0 : size);
@@ -12660,7 +12725,7 @@ compile_then_trap_matchingpath(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPT
 
   size = BACKTRACK_AS(then_trap_backtrack)->framesize;
   if (size >= 0)
-    init_frame(common, cc, ccend, size - 1, 0);
+    init_frame(common, cc, ccend, size - 1, 0, TRUE);
 }
 
 static void
