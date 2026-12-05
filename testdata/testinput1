@@ -7193,4 +7193,65 @@ $/x
 
 # --------------
 
+# Optional back references to enclosing groups can match empty.
+
+/(a|\1?)x/
+    x
+
+/(a|\1*)x/
+    x
+
+/(a|\1{0,2})x/
+    x
+
+/(a|\1?+)x/
+    x
+
+/(a|\1??)x/
+    x
+
+/(a|\1*?)x/
+    x
+
+/(a|\1{0,2}?)x/
+    x
+
+/(a|\1*+)x/
+    x
+
+/(a|\1{0,2}+)x/
+    x
+
+/(?<n>a|\k<n>?)x/
+    x
+
+/((a|\2?)|(b|\1?))x/
+    x
+
+/(A|\1?)x/i
+    x
+    aX
+
+/(?<n>A|\k<n>?)x/i
+    x
+    aX
+
+/((A|\2?)|(B|\1?))x/i
+    x
+    bX
+
+# A required back reference still makes its branch recursive.
+
+/(a|\1+)x/
+    x
+    ax
+
+/(a|\1++)x/
+    x
+    ax
+
+/(a|\1?\1)x/
+    x
+    ax
+
 # End of testinput1 

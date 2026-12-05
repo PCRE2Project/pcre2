@@ -24986,6 +24986,114 @@ Callout 1: last capture = 2
  1: a
  2: a
 
+# Check the subject length lower bound for optional and required back references.
+
+/(a|\1?)x/I
+Capture group count = 1
+Max back reference = 1
+Last code unit = 'x'
+Subject length lower bound = 1
+
+/((a|\2?)|(b|\1?))x/I
+Capture group count = 3
+Max back reference = 2
+Last code unit = 'x'
+Subject length lower bound = 1
+
+/(a|\1?\1)x/I
+Capture group count = 1
+Max back reference = 1
+Last code unit = 'x'
+Subject length lower bound = 2
+
+/(A|\1+?)x/iI
+Capture group count = 1
+Max back reference = 1
+Options: caseless
+Last code unit = 'x' (caseless)
+Subject length lower bound = 2
+    aX
+ 0: aX
+ 1: a
+
+# Duplicate-name references can also refer to a non-recursive group.
+
+/(?J)(?<n>a|\k<n>?)x(?<n>b)/I
+Capture group count = 2
+Max back reference = 2
+Named capture groups:
+  n   1
+  n   2
+Duplicate name status changes
+Last code unit = 'b'
+Subject length lower bound = 2
+    xb
+ 0: xb
+ 1: 
+ 2: b
+
+/(?J)(?<n>a)(?<n>bb|\k<n>)x/I
+Capture group count = 2
+Max back reference = 2
+Named capture groups:
+  n   1
+  n   2
+Duplicate name status changes
+First code unit = 'a'
+Last code unit = 'x'
+Subject length lower bound = 3
+    aax
+ 0: aax
+ 1: a
+ 2: a
+
+/(?J)(?<n>a|(?<n>b|\k<n>))x/I
+Capture group count = 2
+Max back reference = 2
+Named capture groups:
+  n   1
+  n   2
+Duplicate name status changes
+Last code unit = 'x'
+Subject length lower bound = 2
+    x
+No match
+    bx
+ 0: bx
+ 1: b
+ 2: b
+
+/(?J)(?<n>A|\k<n>?)x(?<n>B)/iI
+Capture group count = 2
+Max back reference = 2
+Named capture groups:
+  n   1
+  n   2
+Options: caseless
+Duplicate name status changes
+Last code unit = 'B' (caseless)
+Subject length lower bound = 2
+    xB
+ 0: xB
+ 1: 
+ 2: B
+
+/(?J)(?<n>A)(?<n>bb|\k<n>)x/iI
+Capture group count = 2
+Max back reference = 2
+Named capture groups:
+  n   1
+  n   2
+Options: caseless
+Duplicate name status changes
+First code unit = 'A' (caseless)
+Last code unit = 'x' (caseless)
+Subject length lower bound = 3
+    aAx
+ 0: aAx
+ 1: a
+ 2: A
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

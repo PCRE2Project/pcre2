@@ -98,6 +98,42 @@ Returns:   the minimum length
            -3 internal error (opcode not listed)
 */
 
+/* Advance past a quantifier following a back reference and return its minimum
+repeat count in *minptr. */
+
+static PCRE2_SPTR
+backref_repeat_min(PCRE2_SPTR cc, int *minptr)
+{
+  switch (*cc)
+  {
+  case OP_CRSTAR:
+  case OP_CRMINSTAR:
+  case OP_CRQUERY:
+  case OP_CRMINQUERY:
+  case OP_CRPOSSTAR:
+  case OP_CRPOSQUERY:
+    *minptr = 0;
+    return cc + 1;
+
+  case OP_CRPLUS:
+  case OP_CRMINPLUS:
+  case OP_CRPOSPLUS:
+    *minptr = 1;
+    return cc + 1;
+
+  case OP_CRRANGE:
+  case OP_CRMINRANGE:
+  case OP_CRPOSRANGE:
+    *minptr = GET2(cc, 1);
+    return cc + 1 + 2 * IMM2_SIZE;
+
+  default:
+    *minptr = 1;
+    return cc;
+  }
+}
+
+
 static int
 find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode, BOOL utf,
                recurse_check *recurses, int *countptr, int *backref_cache)
@@ -138,7 +174,7 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
   {
     int d, min, recno;
     PCRE2_UCHAR op;
-    PCRE2_SPTR cs, ce;
+    PCRE2_SPTR cs, ce, next;
 
     if (branchlength >= (int)UINT16_MAX)
     {
@@ -495,15 +531,24 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
 
     case OP_DNREF:
     case OP_DNREFI:
+      next = backref_repeat_min(cc + PRIV(OP_lengths)[op], &min);
+      if (min == 0)
+      {
+        cc = next;
+        break;
+      }
       if (!dupcapused && (re->overall_options & PCRE2_MATCH_UNSET_BACKREF) == 0)
       {
         int count = GET2(cc, 1 + IMM2_SIZE);
         PCRE2_SPTR slot = (PCRE2_SPTR)((const uint8_t *)re + sizeof(pcre2_real_code)) +
                           GET2(cc, 1) * re->name_entry_size;
+        BOOL all_recurse = TRUE;
 
         d = INT_MAX;
 
-        /* Scan all groups with the same name; find the shortest. */
+        /* Scan all groups with the same name; find the shortest. A duplicate-
+        name back reference only forces recursion if every group with that name
+        is recursive. */
 
         while (count-- > 0)
         {
@@ -513,9 +558,11 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
           if (recno <= backref_cache[0] && backref_cache[recno] >= 0)
           {
             dd = backref_cache[recno];
+            all_recurse = FALSE;
           }
           else
           {
+            BOOL ref_recurse = FALSE;
             ce = cs = PRIV(find_bracket)(startcode, utf, recno);
             if (cs == NULL)
               return -2;
@@ -528,7 +575,7 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
             {
               if (cc > cs && cc < ce) // Simple recursion
               {
-                had_recurse = TRUE;
+                ref_recurse = TRUE;
               }
               else
               {
@@ -538,7 +585,7 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
                     break;
                 if (r != NULL) // Mutual recursion
                 {
-                  had_recurse = TRUE;
+                  ref_recurse = TRUE;
                 }
                 else
                 {
@@ -552,10 +599,20 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
               }
             }
 
+            if (ref_recurse)
+            {
+              if ((*countptr)++ > 1000)
+                return -1;
+              slot += re->name_entry_size;
+              continue;
+            }
+
+            all_recurse = FALSE;
             backref_cache[recno] = dd;
             for (i = backref_cache[0] + 1; i < recno; i++)
               backref_cache[i] = -1;
-            backref_cache[0] = recno;
+            if (recno > backref_cache[0])
+              backref_cache[0] = recno;
           }
 
           if (dd < d)
@@ -564,17 +621,29 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
             break; // No point looking at any more
           slot += re->name_entry_size;
         }
+
+        if (all_recurse)
+        {
+          had_recurse = TRUE;
+          d = 0;
+        }
       }
       else
         d = 0;
-      cc += PRIV(OP_lengths)[*cc];
-      goto REPEAT_BACK_REFERENCE;
+      cc = next;
+      goto ADD_BACK_REFERENCE;
 
       /* Single back reference by number. References by name are converted to by
       number when there is no duplication. */
 
     case OP_REF:
     case OP_REFI:
+      next = backref_repeat_min(cc + PRIV(OP_lengths)[op], &min);
+      if (min == 0)
+      {
+        cc = next;
+        break;
+      }
       recno = GET2(cc, 1);
       if (recno <= backref_cache[0] && backref_cache[recno] >= 0)
       {
@@ -625,49 +694,18 @@ find_minlength(const pcre2_real_code *re, PCRE2_SPTR code, PCRE2_SPTR startcode,
         backref_cache[recno] = d;
         for (i = backref_cache[0] + 1; i < recno; i++)
           backref_cache[i] = -1;
-        backref_cache[0] = recno;
+        if (recno > backref_cache[0])
+          backref_cache[0] = recno;
       }
 
-      cc += PRIV(OP_lengths)[*cc];
+      cc = next;
 
-      /* Handle repeated back references */
+      /* Handle repeated back references. Take care not to overflow: (1) min
+      and d are ints, so check that their product is not greater than INT_MAX.
+      (2) branchlength is limited to UINT16_MAX (checked at the top of the
+      loop). */
 
-    REPEAT_BACK_REFERENCE:
-      switch (*cc)
-      {
-      case OP_CRSTAR:
-      case OP_CRMINSTAR:
-      case OP_CRQUERY:
-      case OP_CRMINQUERY:
-      case OP_CRPOSSTAR:
-      case OP_CRPOSQUERY:
-        min = 0;
-        cc++;
-        break;
-
-      case OP_CRPLUS:
-      case OP_CRMINPLUS:
-      case OP_CRPOSPLUS:
-        min = 1;
-        cc++;
-        break;
-
-      case OP_CRRANGE:
-      case OP_CRMINRANGE:
-      case OP_CRPOSRANGE:
-        min = GET2(cc, 1);
-        cc += 1 + 2 * IMM2_SIZE;
-        break;
-
-      default:
-        min = 1;
-        break;
-      }
-
-      /* Take care not to overflow: (1) min and d are ints, so check that their
-      product is not greater than INT_MAX. (2) branchlength is limited to
-      UINT16_MAX (checked at the top of the loop). */
-
+    ADD_BACK_REFERENCE:
       if ((d > 0 && (INT_MAX / d) < min) || (int)UINT16_MAX - branchlength < min * d)
         branchlength = UINT16_MAX;
       else

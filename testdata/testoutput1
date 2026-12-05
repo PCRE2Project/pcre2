@@ -11274,4 +11274,112 @@ No match
 
 # --------------
 
+# Optional back references to enclosing groups can match empty.
+
+/(a|\1?)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1*)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1{0,2})x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1?+)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1??)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1*?)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1{0,2}?)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1*+)x/
+    x
+ 0: x
+ 1: 
+
+/(a|\1{0,2}+)x/
+    x
+ 0: x
+ 1: 
+
+/(?<n>a|\k<n>?)x/
+    x
+ 0: x
+ 1: 
+
+/((a|\2?)|(b|\1?))x/
+    x
+ 0: x
+ 1: 
+ 2: 
+
+/(A|\1?)x/i
+    x
+ 0: x
+ 1: 
+    aX
+ 0: aX
+ 1: a
+
+/(?<n>A|\k<n>?)x/i
+    x
+ 0: x
+ 1: 
+    aX
+ 0: aX
+ 1: a
+
+/((A|\2?)|(B|\1?))x/i
+    x
+ 0: x
+ 1: 
+ 2: 
+    bX
+ 0: bX
+ 1: b
+ 2: <unset>
+ 3: b
+
+# A required back reference still makes its branch recursive.
+
+/(a|\1+)x/
+    x
+No match
+    ax
+ 0: ax
+ 1: a
+
+/(a|\1++)x/
+    x
+No match
+    ax
+ 0: ax
+ 1: a
+
+/(a|\1?\1)x/
+    x
+No match
+    ax
+ 0: ax
+ 1: a
+
 # End of testinput1 

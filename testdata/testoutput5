@@ -8657,4 +8657,13 @@ Failed: error 167 at offset 12: non-hex character in \x{} (closing brace missing
     ---\x{10428}\x{10429}\x{1042a}z\=dfa
  0: \x{10428}\x{10429}\x{1042a}z
 
+# Check the lower bound with a supplementary code point in the other branch.
+
+/(\x{10000}|\1?)x/I,utf
+Capture group count = 1
+Max back reference = 1
+Options: utf
+Last code unit = 'x'
+Subject length lower bound = 1
+
 # End of testinput5
