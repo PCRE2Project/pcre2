@@ -822,6 +822,33 @@
     \x{1f1e6}\x{1f1e7}\x{1f1e7}
     \x{1f1e6}\x{1f1e7}\x{1f1e7}\x{1f1e6}
 
+# In valid-UTF mode, \X must not decode regional indicators before the
+# UTF-checked part of the subject.
+
+/\X/utf
+    \x80\x{1f1e6}\x{1f1e7}\=offset=1
+    \x80\x80\x{1f1e6}\x{1f1e7}\=offset=2
+
+# In valid-UTF mode, looking backwards must not decode characters before the
+# UTF-checked part of the subject.
+
+/(?<=\ba)x/utf
+    \x80ax\=offset=2
+    \x80ax\=offset=2,ps
+    \x80ax\=offset=2,ph
+
+/(?<=\ba)x/utf,ucp
+    \x80ax\=offset=2
+
+/(?<=(?<=.)b)c/utf
+    \x80bc\=offset=2
+
+/^/m,utf,newline=any
+    x\x80a\=offset=2
+
+/(?<=^a)x/m,utf,newline=any
+    x\x80ax\=offset=3
+
 # A callout's subject_length is the length of the whole subject, even when it
 # contains invalid UTF.
 
@@ -832,17 +859,17 @@
 # part of the subject.
 
 /^/m,utf,newline=any
-    \x80a\=offset=1,no_jit
-    \x80\x80a\=offset=2,no_jit
+    \x80a\=offset=1
+    \x80\x80a\=offset=2
 
 /^/m,utf,newline=anycrlf
-    \x80a\=offset=1,no_jit
+    \x80a\=offset=1
 
 /^/m,alt_circumflex,utf,newline=any
-    \xf0\=offset=1,no_jit
+    \xf0\=offset=1
 
 /(?<=^a)x/m,utf,newline=any
-    \x80ax\=offset=2,no_jit
+    \x80ax\=offset=2
 
 /^a/m,utf,newline=any,match_invalid_utf
     \x80a
