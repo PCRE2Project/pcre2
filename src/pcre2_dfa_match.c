@@ -668,7 +668,9 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
     } while (*end_code == OP_ALT);
 
     /* If we can't go back the amount required for the longest lookbehind
-    pattern, go back as far as we can; some alternatives may still be viable. */
+    pattern, go back as far as we can; some alternatives may still be viable.
+    In UTF mode, characters before check_subject have not been UTF-checked, so
+    we cannot go back past it. */
 
 #ifdef SUPPORT_UNICODE
     /* In character mode we have to step back character by character */
@@ -677,10 +679,10 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
     {
       for (gone_back = 0; gone_back < max_back; gone_back++)
       {
-        if (current_subject <= start_subject)
+        if (current_subject <= mb->check_subject)
           break;
         current_subject--;
-        ACROSSCHAR(current_subject > start_subject, current_subject, current_subject--);
+        ACROSSCHAR(current_subject > mb->check_subject, current_subject, current_subject--);
       }
     }
     else
@@ -1252,7 +1254,9 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
         {
           int left_word, right_word;
 
-          if (ptr > start_subject)
+          /* Characters before check_subject have not been UTF-checked. */
+
+          if (ptr > mb->check_subject)
           {
             PCRE2_SPTR temp = ptr - 1;
             if (temp < mb->start_used_ptr)
