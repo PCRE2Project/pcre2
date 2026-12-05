@@ -2307,6 +2307,7 @@ is available. */
 #define _pcre2_jit_check_exec  PCRE2_SUFFIX(_pcre2_jit_check_exec_)
 #define _pcre2_jit_get_size    PCRE2_SUFFIX(_pcre2_jit_get_size_)
 #define _pcre2_jit_get_target  PCRE2_SUFFIX(_pcre2_jit_get_target_)
+#define _pcre2_jit_match       PCRE2_SUFFIX(_pcre2_jit_match_)
 #define _pcre2_memctl_malloc   PCRE2_SUFFIX(_pcre2_memctl_malloc_)
 #define _pcre2_ord2utf         PCRE2_SUFFIX(_pcre2_ord2utf_)
 #define _pcre2_script_run      PCRE2_SUFFIX(_pcre2_script_run_)
@@ -2334,6 +2335,8 @@ extern void _pcre2_jit_free(void *, pcre2_memctl *);
 extern BOOL _pcre2_jit_check_exec(void *, uint32_t);
 extern size_t _pcre2_jit_get_size(void *);
 const char *_pcre2_jit_get_target(void);
+extern int _pcre2_jit_match(const pcre2_code *, PCRE2_SPTR, PCRE2_SIZE, PCRE2_SIZE, PCRE2_SPTR,
+                            uint32_t, pcre2_match_data *, pcre2_match_context *);
 extern void *_pcre2_memctl_malloc(size_t, pcre2_memctl *);
 extern unsigned int _pcre2_ord2utf(uint32_t, PCRE2_UCHAR *);
 extern BOOL _pcre2_script_run(PCRE2_SPTR, PCRE2_SPTR, BOOL);

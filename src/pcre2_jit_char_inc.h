@@ -1569,7 +1569,7 @@ function, and those below it, must be kept in step (note by PH, June 2024). */
 static PCRE2_SPTR SLJIT_FUNC
 do_extuni_utf(jit_arguments *args, PCRE2_SPTR cc)
 {
-  PCRE2_SPTR start_subject = args->begin;
+  PCRE2_SPTR start_subject = args->check_begin;
   PCRE2_SPTR end_subject = args->end;
   int lgb = 0, rgb, ricount;
   PCRE2_SPTR prevcc, endcc, bptr;
@@ -1733,7 +1733,7 @@ function must be kept in step (note by PH, June 2024). */
 static PCRE2_SPTR SLJIT_FUNC
 do_extuni_no_utf(jit_arguments *args, PCRE2_SPTR cc)
 {
-  PCRE2_SPTR start_subject = args->begin;
+  PCRE2_SPTR start_subject = args->check_begin;
   PCRE2_SPTR end_subject = args->end;
   int lgb, rgb, ricount;
   PCRE2_SPTR bptr;

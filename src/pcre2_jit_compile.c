@@ -183,6 +183,9 @@ typedef struct jit_arguments {
   struct sljit_stack *stack;
   PCRE2_SPTR str;
   PCRE2_SPTR begin;
+  /* Start of the UTF-checked part of the subject. Code for valid UTF does not
+  look back before it. */
+  PCRE2_SPTR check_begin;
   PCRE2_SPTR end;
   pcre2_match_data *match_data;
   PCRE2_SPTR startchar_ptr;
@@ -7778,7 +7781,7 @@ check_wordboundary(compiler_common *common, BOOL ucp)
   sljit_emit_op_dst(compiler, SLJIT_FAST_ENTER, SLJIT_MEM1(SLJIT_SP), LOCAL0);
   /* Get type of the previous char, and put it to TMP3. */
   OP1(SLJIT_MOV, TMP1, 0, ARGUMENTS, 0);
-  OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, begin));
+  OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, check_begin));
   OP1(SLJIT_MOV, TMP3, 0, SLJIT_IMM, 0);
   skipread = CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, TMP2, 0);
 
@@ -8802,6 +8805,24 @@ compile_simple_assertion_matchingpath(compiler_common *common, PCRE2_UCHAR type,
     }
     else
     {
+      if (common->nltype != NLTYPE_FIXED)
+      {
+        /* As in the interpreter's WAS_NEWLINE, a newline that is not fixed is
+        not looked for before the UTF-checked part of the subject. */
+        if (HAS_VIRTUAL_REGISTERS)
+        {
+          OP1(SLJIT_MOV, TMP1, 0, ARGUMENTS, 0);
+          OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, check_begin));
+        }
+        else
+        {
+          OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(ARGUMENTS),
+              SLJIT_OFFSETOF(jit_arguments, check_begin));
+        }
+
+        add_jump(compiler, backtracks, CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, TMP2, 0));
+      }
+
       peek_char_back(common, common->nlmax, backtracks);
       check_newlinechar(common, common->nltype, backtracks, FALSE);
     }
@@ -9694,11 +9715,11 @@ compile_reverse_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
   if (HAS_VIRTUAL_REGISTERS)
   {
     OP1(SLJIT_MOV, TMP1, 0, ARGUMENTS, 0);
-    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, begin));
+    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, check_begin));
   }
   else
   {
-    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(ARGUMENTS), SLJIT_OFFSETOF(jit_arguments, begin));
+    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(ARGUMENTS), SLJIT_OFFSETOF(jit_arguments, check_begin));
   }
 
 #ifdef SUPPORT_UNICODE
