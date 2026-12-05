@@ -98,8 +98,12 @@ no more unterminated paths. At this point, terminated paths represent the
 different matching possibilities (if there are none, the match has failed).
 Thus, if there is more than one possible match, this algorithm finds all of
 them, and in particular, it finds the longest. The matches are returned in
-the output vector in decreasing order of length. There is an option to stop the
-algorithm after the first match (which is necessarily the shortest) is found.
+the output vector in decreasing order of length. The const:PCRE2_DFA_SHORTEST
+option stops the algorithm at the first eligible match, which is the shortest
+eligible match at that starting point. With const:PCRE2_ENDANCHORED, ordinary
+matching requires only the longest match to reach the end of the subject.
+With both options set, the search skips earlier endpoints and stops at the
+first eligible match that reaches the end.
 
 Note that the size of vector needed to contain all the results depends on the
 number of simultaneous matches, not on the number of capturing parentheses in

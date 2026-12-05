@@ -2264,10 +2264,16 @@ whereas the second matches \f(CIbc\fP. The effect of \f(CBPCRE2_ENDANCHORED\fP c
 achieved by appropriate constructs in the pattern itself, which is the only way
 to do it in Perl.
 .sp
-For DFA matching with \f(CBpcre2_dfa_match()\fP, \f(CBPCRE2_ENDANCHORED\fP applies only
-to the first (that is, the longest) matched string. Other parallel matches,
-which are necessarily substrings of the first one, must obviously end before
-the end of the subject.
+For DFA matching with \f(CBpcre2_dfa_match()\fP, \f(CBPCRE2_ENDANCHORED\fP requires
+the longest matched string to reach the end of the subject. Other parallel
+matches can end earlier. With \f(CBPCRE2_DFA_SHORTEST\fP, the matcher skips
+matches that end before the end of the subject and returns the first eligible
+match.
+.sp
+Partial matching is not supported when \f(CBPCRE2_ENDANCHORED\fP is set.
+\f(CBpcre2_match()\fP and \f(CBpcre2_dfa_match()\fP return \f(CBPCRE2_ERROR_BADOPTION\fP if
+a partial matching option is set, and \f(CBpcre2_jit_match()\fP returns
+\f(CBPCRE2_ERROR_JIT_BADOPTION\fP.
 .RE
 .TP 26
 \f(CBPCRE2_EXTENDED\fP
@@ -2789,6 +2795,10 @@ JIT compilation is a heavyweight optimization. It can take some time for
 patterns to be analyzed, and for one\-off matches and simple patterns the
 benefit of faster execution might be offset by a much slower compilation time.
 Most (but not all) patterns can be optimized by the JIT compiler.
+.sp
+\f(CBpcre2_jit_match()\fP is a "fast path" that skips the argument checks made by
+\f(CBpcre2_match()\fP. If \f(CBpcre2_match()\fP would reject a call with an error,
+the result of making the same call to \f(CBpcre2_jit_match()\fP is undefined.
 .SH "LOCALE SUPPORT"
 .sp
 .ss \n[.ss]
@@ -3979,8 +3989,7 @@ After a successful match, a partial match (\f(CBPCRE2_ERROR_PARTIAL\fP), or a
 failure to match (\f(CBPCRE2_ERROR_NOMATCH\fP), \f(CBpcre2_get_subject()\fP returns
 the subject pointer that was passed to the matching function. For a successful
 match with \f(CBPCRE2_COPY_MATCHED_SUBJECT\fP, it returns a pointer to a copy of
-the subject that is owned by the match data block instead (except for
-\f(CBpcre2_jit_match()\fP which ignores \f(CBPCRE2_COPY_MATCHED_SUBJECT\fP). The copy
+the subject that is owned by the match data block instead. The copy
 is exactly the same length as the subject that was passed to the matching
 function and is additionally zero\-terminated. The copy is freed when the match
 data block is reused for another match or is freed. If there is any match error
@@ -4107,7 +4116,9 @@ subject and was not \f(CBPCRE2_UNSET\fP.
 .TP 25
 \f(CBPCRE2_ERROR_BADOPTION\fP
 .ad l
-An unrecognized bit was set in the \f(CIoptions\fP argument.
+An unrecognized bit was set in the \f(CIoptions\fP argument, or a partial
+matching option was set for a match with \f(CBPCRE2_ENDANCHORED\fP (set at
+compile time or at match time).
 .TP 25
 \f(CBPCRE2_ERROR_BADUTFOFFSET\fP
 .ad l
@@ -5316,9 +5327,14 @@ The unused bits of the \f(CIoptions\fP argument for \f(CBpcre2_dfa_match()\fP mu
 be zero. The only bits that may be set are \f(CBPCRE2_ANCHORED\fP,
 \f(CBPCRE2_COPY_MATCHED_SUBJECT\fP, \f(CBPCRE2_ENDANCHORED\fP, \f(CBPCRE2_NOTBOL\fP, \f(CBPCRE2_NOTEOL\fP,
 \f(CBPCRE2_NOTEMPTY\fP, \f(CBPCRE2_NOTEMPTY_ATSTART\fP, \f(CBPCRE2_NO_UTF_CHECK\fP, \f(CBPCRE2_PARTIAL_HARD\fP,
-\f(CBPCRE2_PARTIAL_SOFT\fP, \f(CBPCRE2_DFA_SHORTEST\fP, and \f(CBPCRE2_DFA_RESTART\fP. All but the last
-four of these are exactly the same as for \f(CBpcre2_match()\fP, so their
-description is not repeated here.
+\f(CBPCRE2_PARTIAL_SOFT\fP, \f(CBPCRE2_DFA_SHORTEST\fP, and \f(CBPCRE2_DFA_RESTART\fP.
+Except as described here, these options behave as they do for
+\f(CBpcre2_match()\fP. The compile\-time description of \f(CBPCRE2_ENDANCHORED\fP
+also applies when the option is set at match time. For DFA matching,
+\f(CBPCRE2_ENDANCHORED\fP cannot be combined with either partial matching option.
+The \f(CBPCRE2_ENDANCHORED\fP, \f(CBPCRE2_NOTEMPTY\fP, and \f(CBPCRE2_NOTEMPTY_ATSTART\fP
+options apply to matches of the whole pattern, not to subpatterns such as
+assertions.
 .sp
 .RS 4
 .PD
@@ -5347,9 +5363,11 @@ documentation.
 \f(CBPCRE2_DFA_SHORTEST\fP
 .ad l
 Setting the \f(CBPCRE2_DFA_SHORTEST\fP option causes the matching algorithm to stop as
-soon as it has found one match. Because of the way the alternative algorithm
-works, this is necessarily the shortest possible match at the first possible
-matching point in the subject string.
+soon as it has found an eligible match for the whole pattern. Because of the way the
+alternative algorithm works, this is the shortest eligible match at the first
+starting position that has one. If \f(CBPCRE2_ENDANCHORED\fP is also set,
+matches that end before the end of the subject are skipped, and the search
+continues.
 .TP 19
 \f(CBPCRE2_DFA_RESTART\fP
 .ad l

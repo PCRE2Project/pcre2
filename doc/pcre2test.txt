@@ -960,7 +960,9 @@ PATTERN MODIFIERS
        "fast path" interface, pcre2_jit_match(), which skips some of the
        sanity checks that are done by pcre2_match(), and of course does not
        work when JIT is not supported. If jitfast is specified without jit,
-       jit=7 is assumed.
+       jit=7 is assumed. A subject line that sets an option that
+       pcre2_jit_match() does not support is rejected with an error, except
+       for no_jit, which causes pcre2_match() to be used instead.
 
        If the jitverify modifier is specified, information about the compiled
        pattern shows whether JIT compilation was or was not successful. If
@@ -1699,8 +1701,9 @@ THE ALTERNATIVE MATCHING FUNCTION
        If the dfa modifier is set, the alternative matching function is used.
        This function finds all possible matches at a given point in the
        subject. If, however, the dfa_shortest modifier is set, processing
-       stops after the first match is found. This is always the shortest
-       possible match.
+       stops at the shortest eligible match. If endanchored is also set,
+       matches that end before the end of the subject are skipped rather than
+       stopping the search.
 
 DEFAULT OUTPUT FROM pcre2test
        This section describes the output when the normal matching function,

@@ -810,4 +810,42 @@
     XXXX\xfc
     XXXXX\xfd\x7f
 
+# \X must count preceding regional indicators that are 3- or 4-byte characters
+# when decoding backwards.
+
+/\X/utf
+    \x{1f1e6}\x{1f1e7}\x{1f1e7}
+
+/\X/utf,match_invalid_utf
+    \x80\x{1f1e6}\x{1f1e7}
+    \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
+    \x{1f1e6}\x{1f1e7}\x{1f1e7}
+    \x{1f1e6}\x{1f1e7}\x{1f1e7}\x{1f1e6}
+
+# A callout's subject_length is the length of the whole subject, even when it
+# contains invalid UTF.
+
+/(?C1)b/match_invalid_utf
+    a\xffb
+
+# Multiline ^ must not decode a character that starts before the UTF-checked
+# part of the subject.
+
+/^/m,utf,newline=any
+    \x80a\=offset=1,no_jit
+    \x80\x80a\=offset=2,no_jit
+
+/^/m,utf,newline=anycrlf
+    \x80a\=offset=1,no_jit
+
+/^/m,alt_circumflex,utf,newline=any
+    \xf0\=offset=1,no_jit
+
+/(?<=^a)x/m,utf,newline=any
+    \x80ax\=offset=2,no_jit
+
+/^a/m,utf,newline=any,match_invalid_utf
+    \x80a
+    \x80\x80a
+
 # End of testinput10

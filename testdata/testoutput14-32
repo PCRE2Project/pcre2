@@ -154,6 +154,60 @@ No match
     Kk\x{ffffffff}\x{ffffffff}\x{ffffffff}Z
 No match
 
+# \b and lookbehinds do not inspect characters before the UTF-checked part of
+# the subject.
+
+/(?<=\ba)x/utf
+    \x80ax\=offset=2
+ 0: x
+    \x{dc00}ax\=offset=2
+ 0: x
+
+/(?<=\ba)x/utf,ucp
+    \x80ax\=offset=2
+ 0: x
+    \x{dc00}ax\=offset=2
+ 0: x
+
+/(?<=(?<=.)b)c/utf
+    \x80bc\=offset=2
+No match
+    \x{dc00}bc\=offset=2
+No match
+    \xf0bc\=offset=2
+No match
+
+# \X inspects regional indicators before the UTF-checked part of the subject.
+
+/\X/utf
+    \x80\x{1f1e6}\x{1f1e7}\=offset=1
+ 0: \x{1f1e6}\x{1f1e7}
+    \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
+ 0: \x{1f1e6}\x{1f1e7}
+    \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
+Failed: error -33: bad offset value
+
+# Multiline ^ must not decode a character that starts before the UTF-checked
+# part of the subject.
+
+/^/m,utf,newline=any
+    \x80a\=offset=1
+No match
+    \x{dc00}a\=offset=1
+No match
+
+/^/m,utf,newline=anycrlf
+    \x80a\=offset=1
+No match
+    \x{dc00}a\=offset=1
+No match
+
+/(?<=^a)x/m,utf,newline=any
+    \x80ax\=offset=2
+No match
+    \x{dc00}ax\=offset=2
+No match
+
 # ---------------------------------------------------- 
 
 # End of testinput14

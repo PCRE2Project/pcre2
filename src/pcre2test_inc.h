@@ -3679,6 +3679,19 @@ callout_function(pcre2_callout_block *cb, void *callout_data_ptr)
   BOOL callout_capture = (dat_datctl.control & CTL_CALLOUT_CAPTURE) != 0;
   BOOL callout_where = (dat_datctl.control2 & CTL2_CALLOUT_NO_WHERE) == 0;
 
+  /* A callout cannot return PR_ABEND, so a bad callout block ends the run here. */
+
+#define ASSERT(x)                                                             \
+  do                                                                          \
+  {                                                                           \
+    if (!(x))                                                                 \
+    {                                                                         \
+      cfprintf(clr_test_error, stderr, "** Invalid callout block: %s\n", #x); \
+      cfprintf(clr_test_error, stderr, "** pcre2test run abandoned\n");       \
+      exit(1);                                                                \
+    }                                                                         \
+  } while (0)
+
   if (outfile == NULL)
     goto YIELD;
 
@@ -3754,6 +3767,8 @@ callout_function(pcre2_callout_block *cb, void *callout_data_ptr)
       }
       else
       {
+        ASSERT(cb->offset_vector[i] <= cb->offset_vector[i + 1] &&
+               cb->offset_vector[i + 1] <= cb->subject_length);
         pchars(clr_none, cb->subject + cb->offset_vector[i],
                cb->offset_vector[i + 1] - cb->offset_vector[i], utf, f);
       }
@@ -3766,6 +3781,11 @@ callout_function(pcre2_callout_block *cb, void *callout_data_ptr)
   non-printing characters), the first time, or if giving full details. On
   subsequent calls in the same match, we use pchars() just to find the printed
   lengths of the substrings. */
+
+  /* Check the callout block; the arithmetic below relies on the bounds. */
+  ASSERT(cb->start_match <= cb->subject_length);
+  ASSERT(cb->current_position <= cb->subject_length);
+  ASSERT(cb->offset_vector[0] == PCRE2_UNSET && cb->offset_vector[1] == PCRE2_UNSET);
 
   if (callout_where)
   {
@@ -3892,6 +3912,8 @@ YIELD:
     return 1;
 
   return 0;
+
+#undef ASSERT
 }
 
 
@@ -4834,6 +4856,18 @@ ENDSTRING:
       cfprintf(clr_test_error, outfile, "** substitute_subject requires replacement text.\n");
       return PR_OK;
     }
+  }
+
+  /* The JIT fast path supports only some of the matching options. With no_jit,
+  pcre2_match() is called instead. */
+
+  if ((pat_patctl.control & CTL_JITFAST) != 0 && (dat_datctl.control & CTL_DFA) == 0 &&
+      (dat_datctl.options & PCRE2_NO_JIT) == 0 &&
+      (dat_datctl.options & ~PUBLIC_JIT_MATCH_OPTIONS) != 0)
+  {
+    cfprintf(clr_test_error, outfile,
+             "** Option not supported by pcre2_jit_match() with jitfast\n");
+    return PR_OK;
   }
 
   /* Warn for modifiers that are ignored for DFA. */
@@ -6807,7 +6841,7 @@ unittest(void)
     pcre2_match_data_free(test_match_data);
     test_match_data = NULL;
 
-    /* Check that fast JIT ignores PCRE2_NO_JIT */
+    /* Check that fast JIT works with a large match data block */
 
     test_match_data = pcre2_match_data_create(100000, test_gen_context);
     ASSERT(test_match_data != NULL, "pcre2_match_data_create(100000)");
@@ -6818,10 +6852,9 @@ unittest(void)
                2 * (PCRE2_SIZE)MAX_OVECTOR_COUNT * sizeof(PCRE2_SIZE),
            "pcre2_get_match_data_size(clamped count)");
 
-    rc = pcre2_jit_match(test_compiled_code, subject_abcz, 4, 0, PCRE2_NO_JIT, test_match_data,
-                         NULL);
+    rc = pcre2_jit_match(test_compiled_code, subject_abcz, 4, 0, 0, test_match_data, NULL);
     ASSERT(rc == 1 && (test_match_data->matchedby == PCRE2_MATCHEDBY_JIT),
-           "pcre2_jit_match(ignore PCRE2_NO_JIT");
+           "pcre2_jit_match(large match data)");
 
     pcre2_match_data_free(test_match_data);
     test_match_data = NULL;

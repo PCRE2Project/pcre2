@@ -63,19 +63,9 @@ information, and fields within it. */
 #define NLBLOCK mb            /* Block containing newline information */
 #define PSSTART start_subject /* Field containing processed string start */
 #define PSEND   end_subject   /* Field containing processed string end */
+#define PSCHECK check_subject /* Field containing UTF-checked string start */
 
 #define RECURSE_UNSET 0xffffffffu /* Bigger than max group number */
-
-/* Masks for identifying the public options that are permitted at match time. */
-
-#define PUBLIC_MATCH_OPTIONS                                                               \
-  (PCRE2_ANCHORED | PCRE2_ENDANCHORED | PCRE2_NOTBOL | PCRE2_NOTEOL | PCRE2_NOTEMPTY |     \
-   PCRE2_NOTEMPTY_ATSTART | PCRE2_NO_UTF_CHECK | PCRE2_PARTIAL_HARD | PCRE2_PARTIAL_SOFT | \
-   PCRE2_NO_JIT | PCRE2_COPY_MATCHED_SUBJECT | PCRE2_DISABLE_RECURSELOOP_CHECK)
-
-#define PUBLIC_JIT_MATCH_OPTIONS                                                                \
-  (PCRE2_NO_UTF_CHECK | PCRE2_NOTBOL | PCRE2_NOTEOL | PCRE2_NOTEMPTY | PCRE2_NOTEMPTY_ATSTART | \
-   PCRE2_PARTIAL_SOFT | PCRE2_PARTIAL_HARD | PCRE2_COPY_MATCHED_SUBJECT)
 
 /* Non-error returns from and within the match() function. Error returns are
 externally defined PCRE2_ERROR_xxx codes, which are all negative. */
@@ -6541,6 +6531,7 @@ NEW_FRAME:
           memcpy(Fovector, (char *)assert_accept_frame + offsetof(heapframe, ovector),
                  assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
           Foffset_top = assert_accept_frame->offset_top;
+          Fcapture_last = assert_accept_frame->capture_last;
           Fmark = assert_accept_frame->mark;
           break;
         }
@@ -6693,6 +6684,7 @@ NEW_FRAME:
           memcpy(Fovector, (char *)assert_accept_frame + offsetof(heapframe, ovector),
                  assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
           Foffset_top = assert_accept_frame->offset_top;
+          Fcapture_last = assert_accept_frame->capture_last;
           Fmark = assert_accept_frame->mark;
           mb->end_subject = Lsaved_end_subject;
           mb->true_end_subject = mb->end_subject + Ltrue_end_extra;
@@ -6872,6 +6864,7 @@ NEW_FRAME:
             memcpy(Fovector, (char *)assert_accept_frame + offsetof(heapframe, ovector),
                    assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
             Foffset_top = assert_accept_frame->offset_top;
+            Fcapture_last = assert_accept_frame->capture_last;
 
             PCRE2_FALLTHROUGH /* Fall through */
             /* In the case of a match, the captures have already been put into
@@ -7128,6 +7121,7 @@ NEW_FRAME:
           memcpy((char *)P + offsetof(heapframe, ovector), Fovector,
                  Foffset_top * sizeof(PCRE2_SIZE));
           P->offset_top = Foffset_top;
+          P->capture_last = Fcapture_last;
           P->mark = Fmark;
           Fback_frame = (char *)F - (char *)P;
           RRETURN(MATCH_MATCH);
@@ -7960,7 +7954,8 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
   at compile time for the JIT code to be usable. */
 
 #ifdef SUPPORT_JIT
-  if (re->executable_jit != NULL && (options & ~PUBLIC_JIT_MATCH_OPTIONS) == 0 &&
+  if (re->executable_jit != NULL &&
+      (options & ~(PUBLIC_JIT_MATCH_OPTIONS | PCRE2_COPY_MATCHED_SUBJECT)) == 0 &&
       PRIV(jit_check_exec)(re->executable_jit, options))
   {
     /* Prepare for JIT matching. Check a UTF string for validity unless no check
@@ -8028,12 +8023,14 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
     }
 #endif /* SUPPORT_UNICODE */
 
+    options &= ~PCRE2_COPY_MATCHED_SUBJECT;
+
     rc = pcre2_jit_match(code, subject, length, start_offset, options, match_data, mcontext);
     /* JIT must be able to perform the match. */
     PCRE2_ASSERT(rc != PCRE2_ERROR_JIT_BADOPTION);
 
     match_data->options = original_options;
-    if (rc >= 0 && (options & PCRE2_COPY_MATCHED_SUBJECT) != 0)
+    if (rc >= 0 && (original_options & PCRE2_COPY_MATCHED_SUBJECT) != 0)
     {
       match_data->subject =
           match_data->memctl.malloc(CU2BYTES(length + 1), match_data->memctl.memory_data);
@@ -8223,7 +8220,7 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
   mb->cb = &cb;
   cb.version = 2;
   cb.subject = subject;
-  cb.subject_length = (PCRE2_SIZE)(end_subject - subject);
+  cb.subject_length = length;
   cb.callout_flags = 0;
 
   /* Fill in the remaining fields in the match block, except for moptions, which
