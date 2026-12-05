@@ -1674,6 +1674,46 @@
 /\p{Xan}+\p{Nd} \P{Xan}+\p{Nd} \p{Xan}+\P{Nd} \P{Xan}+\P{Nd}/Bx,ucp
 
 /\P{So}+\P{Sm}/Bx,ucp
+    aa
+
+/\P{L}+\P{N}/Bx
+    !!
+
+/\P{So}+\P{So}/Bx
+    aa
+
+/\p{Ll}+\p{Nd}/Bx
+    a1
+
+/\p{Ll}+\p{Ll}/Bx
+    aa
+
+/\p{Nd}+\P{Nd}/Bx
+    1a
+
+/\D+\p{Nd}/Bx,ucp
+    a1
+
+/\p{Ll}+\P{Nd}/Bx
+    aa
+
+/\P{Nd}+\p{Ll}/Bx
+    aa
+
+/\D+\P{Ll}/Bx,ucp
+    !!
+
+/\P{sc=Hiragana}+\P{sc=Katakana}/utf
+    aa
+
+/\P{scx=Hiragana}+\P{scx=Katakana}/utf
+    aa
+
+/\P{sc=Hiragana}+\P{scx=Katakana}/utf
+    aa
+
+/\P{scx=Hiragana}+\P{sc=Katakana}/utf
+    aa
 
 # End auto-possessification tests
 
