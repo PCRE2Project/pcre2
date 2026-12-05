@@ -579,6 +579,12 @@ static struct regression_test_case regression_test_cases[] = {
   { MU, A, 0, 0, "(?:(?:(?:ab)*+k)++(?:n(?:cd)++)*+)*+m", "ababkkXababkkabkncXababkkabkncdcdncdXababkkabkncdcdncdkkabkncdXababkkabkncdcdncdkkabkncdm" },
   { MU, A, 0, 0, "(?:((ab)*+(k))++(n(?:c(d))++)*+)*+m", "ababkkXababkkabkncXababkkabkncdcdncdXababkkabkncdcdncdkkabkncdXababkkabkncdcdncdkkabkncdm" },
   { MU, A, 0, 0, "(aa|a){2,}+", "aa" },
+  /* An enclosing frame may discard the inner group's own backtracking path.
+     The first copy of capture 1 must still be able to retry its "a" branch. */
+  { MU, A, 0, 0, "(?|(aa|a)|(?>(a)*+)b){2}", "aa" },
+  { MU, A, 0, 0, "(?|(aa|a)|(?=((?:a|(*ACCEPT))|(b))++)b){2}", "aa" },
+  { MU, A, 0, 0, "(?|(aa|a)|(?:(a?)*+)++b){2}", "aa" },
+  { MU, A, 0, 0, "(?|(aa|a)|(?>(a?))b){2}(?(1)X)", "aaX" },
 
   /* Back references. */
   { MU, A, 0, 0, "(aa|bb)(\\1*)(ll|)(\\3*)bbbbbbc", "aaaaaabbbbbbbbc" },

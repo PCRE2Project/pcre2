@@ -2327,7 +2327,7 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
       {
         offset = GET2(cc, 1);
         if (!is_cbracket_processed(common, offset))
-          length += 3;
+          length += is_optimized_cbracket(common, offset) ? 3 : 5;
         cc += 1 + IMM2_SIZE;
       }
 
@@ -2346,7 +2346,7 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
 
       offset = GET2(cc, 1 + LINK_SIZE);
       if (!is_cbracket_processed(common, offset))
-        length += 3;
+        length += is_optimized_cbracket(common, offset) ? 3 : 5;
       cc += 1 + LINK_SIZE + IMM2_SIZE;
       break;
 
@@ -2452,6 +2452,7 @@ static void
 init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpos, int stacktop)
 {
   DEFINE_COMPILER;
+  PCRE2_SPTR possessive = NULL;
   BOOL setsom_found = FALSE;
   BOOL setmark_found = FALSE;
   /* The last capture is a local variable even for recursions. */
@@ -2468,11 +2469,15 @@ init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpo
   if (ccend == NULL)
   {
     ccend = bracketend(cc) - (1 + LINK_SIZE);
-    if (*cc != OP_CBRAPOS && *cc != OP_SCBRAPOS)
+    if (*cc == OP_CBRAPOS || *cc == OP_SCBRAPOS)
+      possessive = cc; /* Saves its own private start separately. */
+    else
       cc = next_opcode(common, cc);
   }
 
-  /* The data is restored by do_revertframes(). */
+  /* The data is restored by do_revertframes(). Discarding the inner backtracking
+  stack also discards its saved capture start. An earlier copy of the group may
+  still need that start to retry. */
   SLJIT_ASSERT(cc != NULL);
   while (cc < ccend)
     switch (*cc)
@@ -2547,6 +2552,15 @@ init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpo
         offset = GET2(cc, 1);
         if (!is_cbracket_processed(common, offset))
         {
+          if (!is_optimized_cbracket(common, offset))
+          {
+            OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), OVECTOR_PRIV(offset));
+            OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, SLJIT_IMM, -OVECTOR_PRIV(offset));
+            stackpos -= SSIZE_OF(sw);
+            OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, TMP1, 0);
+            stackpos -= SSIZE_OF(sw);
+          }
+
           offset <<= 1;
           OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, SLJIT_IMM, OVECTOR(offset));
           stackpos -= SSIZE_OF(sw);
@@ -2580,6 +2594,15 @@ init_frame(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int stackpo
       offset = GET2(cc, 1 + LINK_SIZE);
       if (!is_cbracket_processed(common, offset))
       {
+        if (cc != possessive && !is_optimized_cbracket(common, offset))
+        {
+          OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), OVECTOR_PRIV(offset));
+          OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, SLJIT_IMM, -OVECTOR_PRIV(offset));
+          stackpos -= SSIZE_OF(sw);
+          OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, TMP1, 0);
+          stackpos -= SSIZE_OF(sw);
+        }
+
         offset <<= 1;
         OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), stackpos, SLJIT_IMM, OVECTOR(offset));
         stackpos -= SSIZE_OF(sw);
