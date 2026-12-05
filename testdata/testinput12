@@ -800,4 +800,19 @@
 /(?C1)b/match_invalid_utf
     a\x{d800}b
 
+# Multiline ^ must not decode a character that starts before the UTF-checked
+# part of the subject.
+
+/^/m,utf,newline=any
+    \x{dc00}a\=offset=1,no_jit
+
+/^/m,utf,newline=anycrlf
+    \x{dc00}a\=offset=1,no_jit
+
+/(?<=^a)x/m,utf,newline=any
+    \x{dc00}ax\=offset=2,no_jit
+
+/^a/m,utf,newline=any,match_invalid_utf
+    \x{dc00}a
+
 # End of testinput12

@@ -172,6 +172,27 @@ No match
     \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
  0: \x{1f1e7}
 
+# Multiline ^ must not decode a character that starts before the UTF-checked
+# part of the subject.
+
+/^/m,utf,newline=any
+    \x80a\=offset=1
+No match
+    \x{dc00}a\=offset=1
+No match
+
+/^/m,utf,newline=anycrlf
+    \x80a\=offset=1
+No match
+    \x{dc00}a\=offset=1
+No match
+
+/(?<=^a)x/m,utf,newline=any
+    \x80ax\=offset=2
+No match
+    \x{dc00}ax\=offset=2
+No match
+
 # ---------------------------------------------------- 
 
 # End of testinput14
