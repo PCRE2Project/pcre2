@@ -624,6 +624,13 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
     return PCRE2_ERROR_DEPTHLIMIT;
   offsetcount &= (uint32_t)(-2); // Round down
 
+  BOOL shortest = rlevel == 1 && (mb->moptions & PCRE2_DFA_SHORTEST) != 0;
+  BOOL endanchored = rlevel == 1 && ((mb->moptions | mb->poptions) & PCRE2_ENDANCHORED) != 0;
+  BOOL notempty = rlevel == 1 &&
+                  ((mb->moptions & PCRE2_NOTEMPTY) != 0 ||
+                   ((mb->moptions & PCRE2_NOTEMPTY_ATSTART) != 0 &&
+                    current_subject <= start_subject + mb->start_offset));
+
   wscount -= 2;
   wscount = (wscount - (wscount % (INTS_PER_STATEBLOCK * 2))) / (2 * INTS_PER_STATEBLOCK);
 
@@ -931,10 +938,12 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
         subpattern, because the possessive subpattern repeats are always handled
         using recursive calls. Thus, it never adds any new states.
 
-        At the end of the (sub)pattern, unless we have an empty string and
-        PCRE2_NOTEMPTY is set, or PCRE2_NOTEMPTY_ATSTART is set and we are at the
-        start of the subject, save the match data, shifting up all previous
-        matches so we always have the longest first. */
+        At the end of the (sub)pattern, save the match data, shifting up all
+        previous matches so we always have the longest first. For matching the
+        top-level pattern (i.e. not a subpattern such as an assertion),
+        rlevel == 1 and we check whether the match is eligible according to the
+        requested options (PCRE2_ENDANCHORED, PCRE2_NOTEMPTY,
+        PCRE2_NOTEMPTY_ATSTART). */
 
       case OP_KET:
       case OP_KETRMIN:
@@ -947,30 +956,47 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             ADD_ACTIVE(state_offset - (int)GET(code, 1), 0);
           }
-        }
-        else
-        {
-          if (ptr > current_subject || ((mb->moptions & PCRE2_NOTEMPTY) == 0 &&
-                                        ((mb->moptions & PCRE2_NOTEMPTY_ATSTART) == 0 ||
-                                         current_subject > start_subject + mb->start_offset)))
-          {
-            if (match_count < 0)
-              match_count = (offsetcount >= 2) ? 1 : 0;
-            else if (match_count > 0 && ++match_count * 2 > (int)offsetcount)
-              match_count = 0;
-            count = ((match_count == 0) ? (int)offsetcount : match_count * 2) - 2;
-            if (count > 0)
-              (void)memmove(offsets + 2, offsets, (size_t)count * sizeof(PCRE2_SIZE));
-            if (offsetcount >= 2)
-            {
-              offsets[0] = (PCRE2_SIZE)(current_subject - start_subject);
-              offsets[1] = (PCRE2_SIZE)(ptr - start_subject);
-            }
 
-            if ((mb->moptions & PCRE2_DFA_SHORTEST) != 0)
-              return match_count;
-          }
+          break;
         }
+
+        /* Validate the PCRE2_NOTEMPTY, PCRE2_NOTEMPTY_ATSTART requirement. */
+
+        if (notempty && ptr <= current_subject)
+          break;
+
+        /* Validate the PCRE2_ENDANCHORED requirement. This option does not
+        actually require all the matches returned to be end-anchored; only
+        that the longest one returned is. When PCRE2_DFA_SHORTEST is true,
+        we will only return a single match (first one found; left-most
+        shortest), so apply the endanchored check before recording it.
+        When PCRE2_DFA_SHORTEST is false, we accept and record matches without
+        regard to end-anchored, but after collecting all matches (for left-most
+        longest matching), check instead later that the longest one satisfies
+        the requirement. */
+
+        if (shortest && endanchored && ptr < end_subject)
+          break;
+
+        /* The match is eligible. Record it, and return early if only the
+        shortest match is required (shortest meaning first match, as we
+        iterate over subject characters). */
+
+        if (match_count < 0)
+          match_count = (offsetcount >= 2) ? 1 : 0;
+        else if (match_count > 0 && ++match_count * 2 > (int)offsetcount)
+          match_count = 0;
+        count = ((match_count == 0) ? (int)offsetcount : match_count * 2) - 2;
+        if (count > 0)
+          (void)memmove(offsets + 2, offsets, (size_t)count * sizeof(PCRE2_SIZE));
+        if (offsetcount >= 2)
+        {
+          offsets[0] = (PCRE2_SIZE)(current_subject - start_subject);
+          offsets[1] = (PCRE2_SIZE)(ptr - start_subject);
+        }
+
+        if (shortest)
+          return match_count;
 
         break;
 
@@ -3709,11 +3735,13 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
     ptr += clen; // Advance to next subject character
   } // Loop to move along the subject string
 
-  /* Control gets here from "break" a few lines above. If we have a match and
-  PCRE2_ENDANCHORED is set, the match fails. */
+  /* Check the PCRE2_ENDANCHORED requirement, which applies to the collection
+  of matches as a whole, not the individual matches in the list: only the longest
+  must be end-anchored; otherwise we return no matches. Note the scan can go past
+  the end of the longest match, so check the recorded endpoint, not the scan
+  position. */
 
-  if (match_count >= 0 && ((mb->moptions | mb->poptions) & PCRE2_ENDANCHORED) != 0 &&
-      ptr < end_subject)
+  if (endanchored && match_count >= 0 && offsets[1] != (PCRE2_SIZE)(end_subject - start_subject))
     match_count = DFA_NOMATCH;
 
   return match_count;

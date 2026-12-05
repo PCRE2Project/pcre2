@@ -19,6 +19,25 @@
 \= Expect no match 
     ab
      
+# PCRE2_DFA_SHORTEST must not return a match that does not satisfy
+# PCRE2_ENDANCHORED, whether it is set at compile time or match time.
+
+/a/endanchored
+    ab\=dfa_shortest
+    aba\=dfa_shortest,aftertext
+
+/a/
+    ab\=dfa_shortest,endanchored
+    aba\=dfa_shortest,endanchored,aftertext
+
+/\x{100}/endanchored,utf
+    \x{100}x\x{100}\=dfa_shortest,aftertext
+\= Expect no match
+    \x{100}x\=dfa_shortest
+
+/\X/utf,aftertext
+    \x{1f600}x\x{1f600}\=dfa,dfa_shortest,endanchored
+
 /\bX/utf
     Xoanon
     +Xoanon

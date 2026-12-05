@@ -1827,10 +1827,11 @@ achieved by appropriate constructs in the pattern itself, which is the only way
 to do it in Perl.
 
 +
-For DFA matching with func:pcre2_dfa_match(), const:PCRE2_ENDANCHORED applies only
-to the first (that is, the longest) matched string. Other parallel matches,
-which are necessarily substrings of the first one, must obviously end before
-the end of the subject.
+For DFA matching with func:pcre2_dfa_match(), const:PCRE2_ENDANCHORED requires
+the longest matched string to reach the end of the subject. Other parallel
+matches can end earlier. With const:PCRE2_DFA_SHORTEST, the matcher skips
+matches that end before the end of the subject and returns the first eligible
+match.
 
 +
 Partial matching is not supported when const:PCRE2_ENDANCHORED is set.
@@ -4536,9 +4537,14 @@ The unused bits of the arg:options argument for func:pcre2_dfa_match() must
 be zero. The only bits that may be set are const:PCRE2_ANCHORED,
 const:PCRE2_COPY_MATCHED_SUBJECT, const:PCRE2_ENDANCHORED, const:PCRE2_NOTBOL, const:PCRE2_NOTEOL,
 const:PCRE2_NOTEMPTY, const:PCRE2_NOTEMPTY_ATSTART, const:PCRE2_NO_UTF_CHECK, const:PCRE2_PARTIAL_HARD,
-const:PCRE2_PARTIAL_SOFT, const:PCRE2_DFA_SHORTEST, and const:PCRE2_DFA_RESTART. All but the last
-four of these are exactly the same as for func:pcre2_match(), so their
-description is not repeated here.
+const:PCRE2_PARTIAL_SOFT, const:PCRE2_DFA_SHORTEST, and const:PCRE2_DFA_RESTART.
+Except as described here, these options behave as they do for
+func:pcre2_match(). The compile-time description of const:PCRE2_ENDANCHORED
+also applies when the option is set at match time. For DFA matching,
+const:PCRE2_ENDANCHORED cannot be combined with either partial matching option.
+The const:PCRE2_ENDANCHORED, const:PCRE2_NOTEMPTY, and const:PCRE2_NOTEMPTY_ATSTART
+options apply to matches of the whole pattern, not to subpatterns such as
+assertions.
 
 [.options]
 const:PCRE2_PARTIAL_HARD::
@@ -4560,9 +4566,11 @@ const:PCRE2_PARTIAL_SOFT::
 
 const:PCRE2_DFA_SHORTEST::
       Setting the const:PCRE2_DFA_SHORTEST option causes the matching algorithm to stop as
-      soon as it has found one match. Because of the way the alternative algorithm
-      works, this is necessarily the shortest possible match at the first possible
-      matching point in the subject string.
+      soon as it has found an eligible match for the whole pattern. Because of the way the
+      alternative algorithm works, this is the shortest eligible match at the first
+      starting position that has one. If const:PCRE2_ENDANCHORED is also set,
+      matches that end before the end of the subject are skipped, and the search
+      continues.
 
 const:PCRE2_DFA_RESTART::
       When func:pcre2_dfa_match() returns a partial match, it is possible to call it

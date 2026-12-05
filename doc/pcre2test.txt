@@ -1701,8 +1701,9 @@ THE ALTERNATIVE MATCHING FUNCTION
        If the dfa modifier is set, the alternative matching function is used.
        This function finds all possible matches at a given point in the
        subject. If, however, the dfa_shortest modifier is set, processing
-       stops after the first match is found. This is always the shortest
-       possible match.
+       stops at the shortest eligible match. If endanchored is also set,
+       matches that end before the end of the subject are skipped rather than
+       stopping the search.
 
 DEFAULT OUTPUT FROM pcre2test
        This section describes the output when the normal matching function,

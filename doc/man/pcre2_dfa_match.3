@@ -118,7 +118,7 @@ On success, make a private subject copy
 .TP 23
 \f(CBPCRE2_ENDANCHORED\fP
 .ad l
-Pattern can match only at end of subject
+The longest match must reach the end of the subject
 .TP 23
 \f(CBPCRE2_NOTBOL\fP
 .ad l
@@ -134,8 +134,7 @@ An empty string is not a valid match
 .TP 23
 \f(CBPCRE2_NOTEMPTY_ATSTART\fP
 .ad l
-An empty string at the start of the subject
-is not a valid match
+An empty match at \f(CIstart_offset\fP is not valid
 .TP 23
 \f(CBPCRE2_NO_UTF_CHECK\fP
 .ad l
@@ -159,7 +158,9 @@ Restart after a partial match
 .TP 23
 \f(CBPCRE2_DFA_SHORTEST\fP
 .ad l
-Return only the shortest match
+Return only the shortest eligible match at the first
+starting position that has one. With \f(CBPCRE2_ENDANCHORED\fP,
+skip matches that end before the end of the subject.
 .PD
 .RE
 .PP

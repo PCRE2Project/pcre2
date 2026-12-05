@@ -1981,12 +1981,13 @@ COMPILING A PATTERN
                                      do it in Perl.
 
                                      For DFA matching with pcre2_dfa_match(),
-                                     PCRE2_ENDANCHORED applies only to the
-                                     first (that is, the longest) matched
-                                     string. Other parallel matches, which are
-                                     necessarily substrings of the first one,
-                                     must obviously end before the end of the
-                                     subject.
+                                     PCRE2_ENDANCHORED requires the longest
+                                     matched string to reach the end of the
+                                     subject. Other parallel matches can end
+                                     earlier. With PCRE2_DFA_SHORTEST, the
+                                     matcher skips matches that end before the
+                                     end of the subject and returns the first
+                                     eligible match.
 
                                      Partial matching is not supported when
                                      PCRE2_ENDANCHORED is set. pcre2_match()
@@ -4885,9 +4886,13 @@ MATCHING A PATTERN: THE ALTERNATIVE FUNCTION
        PCRE2_COPY_MATCHED_SUBJECT, PCRE2_ENDANCHORED, PCRE2_NOTBOL,
        PCRE2_NOTEOL, PCRE2_NOTEMPTY, PCRE2_NOTEMPTY_ATSTART,
        PCRE2_NO_UTF_CHECK, PCRE2_PARTIAL_HARD, PCRE2_PARTIAL_SOFT,
-       PCRE2_DFA_SHORTEST, and PCRE2_DFA_RESTART. All but the last four of
-       these are exactly the same as for pcre2_match(), so their description
-       is not repeated here.
+       PCRE2_DFA_SHORTEST, and PCRE2_DFA_RESTART. Except as described here,
+       these options behave as they do for pcre2_match(). The compile-time
+       description of PCRE2_ENDANCHORED also applies when the option is set at
+       match time. For DFA matching, PCRE2_ENDANCHORED cannot be combined with
+       either partial matching option. The PCRE2_ENDANCHORED, PCRE2_NOTEMPTY,
+       and PCRE2_NOTEMPTY_ATSTART options apply to matches of the whole
+       pattern, not to subpatterns such as assertions.
 
 
            PCRE2_PARTIAL_HARD
@@ -4914,10 +4919,13 @@ MATCHING A PATTERN: THE ALTERNATIVE FUNCTION
 
            PCRE2_DFA_SHORTEST Setting the PCRE2_DFA_SHORTEST option causes the
                               matching algorithm to stop as soon as it has
-                              found one match. Because of the way the
-                              alternative algorithm works, this is necessarily
-                              the shortest possible match at the first
-                              possible matching point in the subject string.
+                              found an eligible match for the whole pattern.
+                              Because of the way the alternative algorithm
+                              works, this is the shortest eligible match at
+                              the first starting position that has one. If
+                              PCRE2_ENDANCHORED is also set, matches that end
+                              before the end of the subject are skipped, and
+                              the search continues.
 
            PCRE2_DFA_RESTART  When pcre2_dfa_match() returns a partial match,
                               it is possible to call it again, with additional
@@ -7077,8 +7085,12 @@ THE ALTERNATIVE MATCHING ALGORITHM
        match has failed). Thus, if there is more than one possible match, this
        algorithm finds all of them, and in particular, it finds the longest.
        The matches are returned in the output vector in decreasing order of
-       length. There is an option to stop the algorithm after the first match
-       (which is necessarily the shortest) is found.
+       length. The PCRE2_DFA_SHORTEST option stops the algorithm at the first
+       eligible match, which is the shortest eligible match at that starting
+       point. With PCRE2_ENDANCHORED, ordinary matching requires only the
+       longest match to reach the end of the subject. With both options set,
+       the search skips earlier endpoints and stops at the first eligible
+       match that reaches the end.
 
        Note that the size of vector needed to contain all the results depends
        on the number of simultaneous matches, not on the number of capturing
