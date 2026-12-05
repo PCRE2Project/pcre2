@@ -2222,4 +2222,31 @@ Failed: error -14: UTF-8 error: 6-byte character is not allowed (RFC 3629) at of
   1        ^     b
  0: b
 
+# Multiline ^ must not decode a character that starts before the UTF-checked
+# part of the subject.
+
+/^/m,utf,newline=any
+    \x80a\=offset=1,no_jit
+No match
+    \x80\x80a\=offset=2,no_jit
+No match
+
+/^/m,utf,newline=anycrlf
+    \x80a\=offset=1,no_jit
+No match
+
+/^/m,alt_circumflex,utf,newline=any
+    \xf0\=offset=1,no_jit
+No match
+
+/(?<=^a)x/m,utf,newline=any
+    \x80ax\=offset=2,no_jit
+No match
+
+/^a/m,utf,newline=any,match_invalid_utf
+    \x80a
+No match
+    \x80\x80a
+No match
+
 # End of testinput10

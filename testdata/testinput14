@@ -110,6 +110,21 @@
     \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
     \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
 
+# Multiline ^ must not decode a character that starts before the UTF-checked
+# part of the subject.
+
+/^/m,utf,newline=any
+    \x80a\=offset=1
+    \x{dc00}a\=offset=1
+
+/^/m,utf,newline=anycrlf
+    \x80a\=offset=1
+    \x{dc00}a\=offset=1
+
+/(?<=^a)x/m,utf,newline=any
+    \x80ax\=offset=2
+    \x{dc00}ax\=offset=2
+
 # ---------------------------------------------------- 
 
 # End of testinput14

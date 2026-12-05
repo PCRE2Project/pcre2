@@ -160,12 +160,12 @@ PRIV(is_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR endptr, uint32_t *len
 /* This function is called only via the WAS_NEWLINE macro, which does so only
 when the newline type is NLTYPE_ANY or NLTYPE_ANYCRLF. The case of a fixed
 newline (NLTYPE_FIXED) is handled inline. It is guaranteed that the initial
-value of ptr is greater than the start of the string that is being processed.
+value of ptr is greater than checkptr. Nothing before checkptr is inspected.
 
 Arguments:
   ptr          pointer to possible newline
   type         the newline type
-  startptr     pointer to the start of the string
+  checkptr     pointer to start of validated subject
   lenptr       where to return the length
   utf          TRUE if in utf mode
 
@@ -173,7 +173,7 @@ Returns:       TRUE or FALSE
 */
 
 BOOL
-PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR startptr, uint32_t *lenptr, BOOL utf)
+PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR checkptr, uint32_t *lenptr, BOOL utf)
 {
   uint32_t c;
   ptr--;
@@ -198,7 +198,7 @@ PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR startptr, uint32_t *
     switch (c)
     {
     case CHAR_LF:
-      *lenptr = (ptr > startptr && ptr[-1] == CHAR_CR) ? 2 : 1;
+      *lenptr = (ptr > checkptr && ptr[-1] == CHAR_CR) ? 2 : 1;
       return TRUE;
 
     case CHAR_CR:
@@ -217,7 +217,7 @@ PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR startptr, uint32_t *
     switch (c)
     {
     case CHAR_LF:
-      *lenptr = (ptr > startptr && ptr[-1] == CHAR_CR) ? 2 : 1;
+      *lenptr = (ptr > checkptr && ptr[-1] == CHAR_CR) ? 2 : 1;
       return TRUE;
 
 #ifdef EBCDIC
