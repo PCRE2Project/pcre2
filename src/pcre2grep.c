@@ -1397,6 +1397,7 @@ decode_number(char *option_data, option_item *op, BOOL longop)
   uint64_t n = 0;
   uint64_t limit;
   uint64_t multiplier = 1;
+  BOOL have_digit = FALSE;
   BOOL too_large = FALSE;
   char *endptr = option_data;
 
@@ -1420,18 +1421,19 @@ decode_number(char *option_data, option_item *op, BOOL longop)
   while (isdigit((unsigned char)(*endptr)))
   {
     unsigned int digit = (unsigned int)(*endptr++ - '0');
+    have_digit = TRUE;
     if (n > (limit - digit) / 10)
       too_large = TRUE;
     else
       n = n * 10 + digit;
   }
 
-  if (toupper(*endptr) == 'K')
+  if (toupper((unsigned char)(*endptr)) == 'K')
   {
     multiplier = 1024;
     endptr++;
   }
-  else if (toupper(*endptr) == 'M')
+  else if (toupper((unsigned char)(*endptr)) == 'M')
   {
     multiplier = 1024 * 1024;
     endptr++;
@@ -1442,9 +1444,9 @@ decode_number(char *option_data, option_item *op, BOOL longop)
   else
     n *= multiplier;
 
-  if (*endptr != 0 || too_large) // Error
+  if (!have_digit || *endptr != 0 || too_large) // Error
   {
-    const char *problem = (*endptr != 0) ? "Malformed" : "Out-of-range";
+    const char *problem = (!have_digit || *endptr != 0) ? "Malformed" : "Out-of-range";
 
     if (longop)
     {
