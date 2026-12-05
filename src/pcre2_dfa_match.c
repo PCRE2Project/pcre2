@@ -1594,7 +1594,7 @@ for (;;)
           active_count--;           /* Remove non-match possibility */
           next_active_state--;
           }
-        (void)PRIV(extuni)(c, ptr + clen, mb->start_subject, end_subject, utf,
+        (void)PRIV(extuni)(c, ptr + clen, mb->check_subject, end_subject, utf,
           &ncount);
         count++;
         ADD_NEW_DATA(-state_offset, count, ncount);
@@ -1859,7 +1859,7 @@ for (;;)
           active_count--;           /* Remove non-match possibility */
           next_active_state--;
           }
-        (void)PRIV(extuni)(c, ptr + clen, mb->start_subject, end_subject, utf,
+        (void)PRIV(extuni)(c, ptr + clen, mb->check_subject, end_subject, utf,
           &ncount);
         ADD_NEW_DATA(-(state_offset + count), 0, ncount);
         }
@@ -2135,7 +2135,7 @@ for (;;)
           active_count--;           /* Remove non-match possibility */
           next_active_state--;
           }
-        nptr = PRIV(extuni)(c, ptr + clen, mb->start_subject, end_subject, utf,
+        nptr = PRIV(extuni)(c, ptr + clen, mb->check_subject, end_subject, utf,
           &ncount);
         if (nptr >= end_subject && (mb->moptions & PCRE2_PARTIAL_HARD) != 0)
             reset_could_continue = TRUE;
@@ -2314,7 +2314,7 @@ for (;;)
       if (clen > 0)
         {
         int ncount = 0;
-        PCRE2_SPTR nptr = PRIV(extuni)(c, ptr + clen, mb->start_subject,
+        PCRE2_SPTR nptr = PRIV(extuni)(c, ptr + clen, mb->check_subject,
           end_subject, utf, &ncount);
         if (nptr >= end_subject && (mb->moptions & PCRE2_PARTIAL_HARD) != 0)
             reset_could_continue = TRUE;
@@ -3515,6 +3515,7 @@ mb->start_code = (PCRE2_UCHAR *)((uint8_t *)re + sizeof(pcre2_real_code)) +
   re->name_count * re->name_entry_size;
 mb->tables = re->tables;
 mb->start_subject = subject;
+mb->check_subject = subject;
 mb->end_subject = end_subject;
 mb->start_offset = start_offset;
 mb->allowemptypartial = (re->max_lookbehind > 0) ||
@@ -3608,6 +3609,7 @@ if (utf && (options & PCRE2_NO_UTF_CHECK) == 0)
     match_data->startchar += (PCRE2_SIZE)(check_subject - subject);
     return match_data->rc;
     }
+  mb->check_subject = check_subject;
   }
 #endif  /* SUPPORT_UNICODE */
 
