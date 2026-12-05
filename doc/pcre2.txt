@@ -1988,6 +1988,14 @@ COMPILING A PATTERN
                                      must obviously end before the end of the
                                      subject.
 
+                                     Partial matching is not supported when
+                                     PCRE2_ENDANCHORED is set. pcre2_match()
+                                     and pcre2_dfa_match() return
+                                     PCRE2_ERROR_BADOPTION if a partial
+                                     matching option is set, and
+                                     pcre2_jit_match() returns
+                                     PCRE2_ERROR_JIT_BADOPTION.
+
            PCRE2_EXTENDED            If this bit is set, most white space
                                      characters in the pattern are totally
                                      ignored except when escaped, inside a
@@ -3869,7 +3877,9 @@ ERROR RETURNS FROM pcre2_match()
                                     greater than the length of the subject and
                                     was not PCRE2_UNSET.
            PCRE2_ERROR_BADOPTION    An unrecognized bit was set in the options
-                                    argument.
+                                    argument, or a partial matching option was
+                                    set for a match with PCRE2_ENDANCHORED
+                                    (set at compile time or at match time).
            PCRE2_ERROR_BADUTFOFFSET The UTF code unit sequence that was passed
                                     as a subject was checked and found to be
                                     valid (the PCRE2_NO_UTF_CHECK option was
@@ -6549,6 +6559,9 @@ SIMPLE USE OF JIT
        for each of the three modes (normal, soft partial, hard partial). When
        pcre2_match() is called, the appropriate code is run if it is
        available. Otherwise, the pattern is matched using interpretive code.
+       Partial matching is not supported for patterns that were compiled with
+       PCRE2_ENDANCHORED, so no code is compiled for their partial modes, and
+       pcre2_match() rejects partial matching with PCRE2_ERROR_BADOPTION.
 
        You can call pcre2_jit_compile() multiple times for the same compiled
        pattern. It does nothing if it has previously compiled code for any of
@@ -7202,6 +7215,10 @@ PARTIAL MATCHING IN PCRE2
        not a partial match is preferred to an alternative complete match,
        though the details differ between the two types of matching function.
        If both options are set, PCRE2_PARTIAL_HARD takes precedence.
+
+       Partial matching cannot be combined with PCRE2_ENDANCHORED, whether it
+       is set at compile time or at match time. pcre2_match() and
+       pcre2_dfa_match() reject such a match with PCRE2_ERROR_BADOPTION.
 
        If you want to use partial matching with just-in-time optimized code,
        as well as setting a partial match option for the matching function,

@@ -636,7 +636,7 @@ for bmode in "$test8" "$test16" "$test32"; do
 
   if [ $do3 = yes ] ; then
     locale=
-    locales='french fr_FR fr fr_CA'
+    locales='french fr_FR fr_FR.ISO8859-1 fr fr_CA'
 
     # In some environments locales that are listed by the "locale -a"
     # command do not seem to work with setlocale(). Therefore, we do
@@ -645,7 +645,7 @@ for bmode in "$test8" "$test16" "$test32"; do
 
     for loc in $locales; do
       if ! command -v locale >/dev/null 2>&1; then
-        continue
+        break
       fi
 
       if ! (locale -a | grep "^$loc\$" >/dev/null); then
@@ -667,14 +667,16 @@ for bmode in "$test8" "$test16" "$test32"; do
       outfile5=test3outputD
       outfile6=test3outputE
       outfile7=test3outputF
-      sed "s/fr_FR/$loc/" "$testdata/testinput3" >test3input
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3" >test3output
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3A" >test3outputA
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3B" >test3outputB
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3C" >test3outputC
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3D" >test3outputD
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3E" >test3outputE
-      sed "s/fr_FR/$loc/" "$testdata/testoutput3F" >test3outputF
+      outfile8=test3outputG
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testinput3" >test3input
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3" >test3output
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3A" >test3outputA
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3B" >test3outputB
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3C" >test3outputC
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3D" >test3outputD
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3E" >test3outputE
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3F" >test3outputF
+      LC_ALL=C sed "s/fr_FR/$loc/" "$testdata/testoutput3G" >test3outputG
       break
     done
 
@@ -694,14 +696,16 @@ for bmode in "$test8" "$test16" "$test32"; do
              $cf $outfile4 testoutput$bits/testoutput3 >>teststdout || \
              $cf $outfile5 testoutput$bits/testoutput3 >>teststdout || \
              $cf $outfile6 testoutput$bits/testoutput3 >>teststdout || \
-             $cf $outfile7 testoutput$bits/testoutput3 >>teststdout
+             $cf $outfile7 testoutput$bits/testoutput3 >>teststdout || \
+             $cf $outfile8 testoutput$bits/testoutput3 >>teststdout
           then
             echo "  OK$with"
           else
             cat teststdout
             echo ""
             echo "** Locale test did not run successfully$with. The output did not match"
-            echo "   $outfile, $outfile2, $outfile3, $outfile4, $outfile5, $outfile6 or $outfile7."
+            echo "   $outfile, $outfile2, $outfile3, $outfile4, $outfile5,"
+            echo "   $outfile6, $outfile7 or $outfile8."
             echo "   This may mean that there is a problem with the locale settings rather"
             echo "   than a bug in PCRE2."
             yield=1

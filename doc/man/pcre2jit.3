@@ -199,6 +199,7 @@ compiler generates different optimized code for each of the three modes
 (normal, soft partial, hard partial). When \f(CBpcre2_match()\fP is called, the
 appropriate code is run if it is available. Otherwise, the pattern is matched
 using interpretive code.
+Partial matching is not supported for patterns that were compiled with \f(CBPCRE2_ENDANCHORED\fP, so no code is compiled for their partial modes, and \f(CBpcre2_match()\fP rejects partial matching with \f(CBPCRE2_ERROR_BADOPTION\fP.
 .sp
 You can call \f(CBpcre2_jit_compile()\fP multiple times for the same compiled
 pattern. It does nothing if it has previously compiled code for any of the

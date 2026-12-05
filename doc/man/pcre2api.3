@@ -2268,6 +2268,11 @@ For DFA matching with \f(CBpcre2_dfa_match()\fP, \f(CBPCRE2_ENDANCHORED\fP appli
 to the first (that is, the longest) matched string. Other parallel matches,
 which are necessarily substrings of the first one, must obviously end before
 the end of the subject.
+.sp
+Partial matching is not supported when \f(CBPCRE2_ENDANCHORED\fP is set.
+\f(CBpcre2_match()\fP and \f(CBpcre2_dfa_match()\fP return \f(CBPCRE2_ERROR_BADOPTION\fP if
+a partial matching option is set, and \f(CBpcre2_jit_match()\fP returns
+\f(CBPCRE2_ERROR_JIT_BADOPTION\fP.
 .RE
 .TP 26
 \f(CBPCRE2_EXTENDED\fP
@@ -4107,7 +4112,9 @@ subject and was not \f(CBPCRE2_UNSET\fP.
 .TP 25
 \f(CBPCRE2_ERROR_BADOPTION\fP
 .ad l
-An unrecognized bit was set in the \f(CIoptions\fP argument.
+An unrecognized bit was set in the \f(CIoptions\fP argument, or a partial
+matching option was set for a match with \f(CBPCRE2_ENDANCHORED\fP (set at
+compile time or at match time).
 .TP 25
 \f(CBPCRE2_ERROR_BADUTFOFFSET\fP
 .ad l
