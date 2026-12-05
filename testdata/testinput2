@@ -9218,4 +9218,26 @@ a)"xI
 /\A.(?<*(?C1)a){2,}\z/
     a
 
+# A (*THEN) that leaves a group in a later copy of an alternative must not
+# corrupt the group's state for an earlier copy that can still backtrack.
+
+/((?>(*THEN:().)(?1)?|)* /
+    0 \x
+
+/((?>(*THEN:x).)(?1)|)*z/
+    zb
+
+/((?>()(*THEN).)(?1)|)*z/
+    zbc
+
+/(?:(?>(*THEN:x).)?|)*z/
+    zb
+    zbc
+
+/(?:(?:\w?)*?(?>(*THEN:x)\w\d)|d)*z/
+    ab1cd2zz
+
+/((?=(\w))\w(?>(*THEN)\w\d)(?1)?|)*z/
+    a1b2cz
+
 # End of testinput2
