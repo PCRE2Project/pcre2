@@ -1,9 +1,6 @@
-# This set of tests checks local-specific features, using the "fr_FR" locale. 
+# This set of tests checks local-specific features, using the "fr_FR" locale.
 # It is almost Perl-compatible. When run via RunTest, the locale is edited to
-# be whichever of "fr_FR", "french", or "fr" is found to exist. There is
-# different version of this file called wintestinput3 for use on Windows,
-# where the locale is called "french" and the tests are run using
-# RunTest.bat. 
+# be whichever french locale is found to exist.
 
 #forbid_utf
 
@@ -129,39 +126,39 @@ No match
 /\W+/
     >>>\xaa<<<
  0: >>>
-    >>>\xba<<< 
+    >>>\xba<<<
  0: >>>
 
 /[\W]+/
     >>>\xaa<<<
  0: >>>
-    >>>\xba<<< 
+    >>>\xba<<<
  0: >>>
 
 /[^[:alpha:]]+/
     >>>\xaa<<<
  0: >>>
-    >>>\xba<<< 
+    >>>\xba<<<
  0: >>>
 
 /\w+/
     >>>\xaa<<<
  0: \xaa
-    >>>\xba<<< 
+    >>>\xba<<<
  0: \xba
 
 /[\w]+/
     >>>\xaa<<<
  0: \xaa
-    >>>\xba<<< 
+    >>>\xba<<<
  0: \xba
 
 /[[:alpha:]]+/
     >>>\xaa<<<
  0: \xaa
-    >>>\xba<<< 
+    >>>\xba<<<
  0: \xba
-    
+
 /[[:alpha:]][[:lower:]][[:upper:]]/IB
 ------------------------------------------------------------------
         Bra
@@ -181,4 +178,4 @@ Starting code units: A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
   \xf4 \xf5 \xf6 \xf8 \xf9 \xfa \xfb \xfc \xfd \xfe \xff
 Subject length lower bound = 3
 
-# End of testinput3 
+# End of testinput3

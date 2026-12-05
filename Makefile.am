@@ -977,6 +977,7 @@ EXTRA_DIST += \
   testdata/testoutput3D \
   testdata/testoutput3E \
   testdata/testoutput3F \
+  testdata/testoutput3G \
   testdata/testoutput4 \
   testdata/testoutput5 \
   testdata/testoutput6 \
@@ -1034,6 +1035,7 @@ CLEANFILES += \
   test3outputD \
   test3outputE \
   test3outputF \
+  test3outputG \
   testsaved1 \
   testsaved2 \
   testtry \

@@ -1333,6 +1333,14 @@ print_error_message_file(FILE *file, int errorcode, const char *before, const ch
   int len;
   PCRE2_UCHAR buf[128];
 
+  /* Callouts may return their own error codes, which have no message. */
+
+  if (errorcode <= PCRE2_ERROR_CALLOUT_MAX)
+  {
+    cfprintf(clr_api_error, file, "%scallout-defined error%s", before, after);
+    return TRUE;
+  }
+
   len = pcre2_get_error_message(errorcode, buf, sizeof(buf) / sizeof(*buf));
   if (len == PCRE2_ERROR_BADDATA && badcode_ok)
   {
@@ -3671,6 +3679,19 @@ callout_function(pcre2_callout_block *cb, void *callout_data_ptr)
   BOOL callout_capture = (dat_datctl.control & CTL_CALLOUT_CAPTURE) != 0;
   BOOL callout_where = (dat_datctl.control2 & CTL2_CALLOUT_NO_WHERE) == 0;
 
+  /* A callout cannot return PR_ABEND, so a bad callout block ends the run here. */
+
+#define ASSERT(x)                                                             \
+  do                                                                          \
+  {                                                                           \
+    if (!(x))                                                                 \
+    {                                                                         \
+      cfprintf(clr_test_error, stderr, "** Invalid callout block: %s\n", #x); \
+      cfprintf(clr_test_error, stderr, "** pcre2test run abandoned\n");       \
+      exit(1);                                                                \
+    }                                                                         \
+  } while (0)
+
   if (outfile == NULL)
     goto YIELD;
 
@@ -3746,6 +3767,8 @@ callout_function(pcre2_callout_block *cb, void *callout_data_ptr)
       }
       else
       {
+        ASSERT(cb->offset_vector[i] <= cb->offset_vector[i + 1] &&
+               cb->offset_vector[i + 1] <= cb->subject_length);
         pchars(clr_none, cb->subject + cb->offset_vector[i],
                cb->offset_vector[i + 1] - cb->offset_vector[i], utf, f);
       }
@@ -3758,6 +3781,11 @@ callout_function(pcre2_callout_block *cb, void *callout_data_ptr)
   non-printing characters), the first time, or if giving full details. On
   subsequent calls in the same match, we use pchars() just to find the printed
   lengths of the substrings. */
+
+  /* Check the callout block; the arithmetic below relies on the bounds. */
+  ASSERT(cb->start_match <= cb->subject_length);
+  ASSERT(cb->current_position <= cb->subject_length);
+  ASSERT(cb->offset_vector[0] == PCRE2_UNSET && cb->offset_vector[1] == PCRE2_UNSET);
 
   if (callout_where)
   {
@@ -3884,6 +3912,8 @@ YIELD:
     return 1;
 
   return 0;
+
+#undef ASSERT
 }
 
 
@@ -5408,10 +5438,18 @@ ENDSTRING:
     fprintf(outfile, "\n");
     show_memory = FALSE;
 
-    /* Show final ovector contents and resulting heapframe size if requested. */
+    /* Show final ovector contents if requested. */
 
     if ((dat_datctl.control2 & CTL2_ALLVECTOR) != 0)
       show_ovector(ovector, oveccount);
+
+    /* Process copy/get strings, when we passed an external match data to pcre2_substitute(). */
+
+    if (smatch_data != NULL &&
+        !copy_and_get(utf, (match_data->rc == 0) ? (int)oveccount : match_data->rc))
+      return PR_ABEND;
+
+    /* Show the resulting heapframe size if requested. */
 
     if ((dat_datctl.control2 & CTL2_HEAPFRAMES_SIZE) != 0 && (dat_datctl.control & CTL_DFA) == 0)
       show_heapframes_size();
@@ -5948,15 +5986,15 @@ ENDSTRING:
                  "%ld != %ld\n",
                  (unsigned long int)ovector[1], (unsigned long int)ulen);
 
-      /* Process copy/get strings */
-
-      if (!copy_and_get(utf, 1))
-        return PR_ABEND;
-
       /* "allvector" outputs the entire vector */
 
       if ((dat_datctl.control2 & CTL2_ALLVECTOR) != 0)
         show_ovector(ovector, oveccount);
+
+      /* Process copy/get strings */
+
+      if (!copy_and_get(utf, 1))
+        return PR_ABEND;
 
       break; // Out of the /g loop
     } // End of handling partial match
@@ -7275,6 +7313,31 @@ unittest(void)
                         PCRE2_SUBSTITUTE_MATCHED, test_match_data, NULL, NULL, 0, replace_buf,
                         &sizeval);
   ASSERT(rc == PCRE2_ERROR_DIFFSUBSPATTERN, "pcre2_substitute(pattern)");
+
+  /* A substitution that finds no match must leave the match data as
+  pcre2_match() left it. */
+  memcpy(substitute_subject, subject_abcz, sizeof(subject_abcz));
+  rc = pcre2_match(test_compiled_code, substitute_subject, PCRE2_ZERO_TERMINATED, 0, 0,
+                   test_match_data, NULL);
+  ASSERT(rc == 1, "pcre2_match()");
+  sizeval = sizeof(replace_buf) / sizeof(*replace_buf);
+  rc = pcre2_substitute(test_compiled_code, substitute_subject + 3, PCRE2_ZERO_TERMINATED, 0, 0,
+                        test_match_data, NULL, NULL, 0, replace_buf, &sizeval);
+  ASSERT(rc == 0, "pcre2_substitute(no match)");
+  sizeval = sizeof(replace_buf) / sizeof(*replace_buf);
+  rc = pcre2_substitute(test_compiled_code, substitute_subject + 3, PCRE2_ZERO_TERMINATED, 0,
+                        PCRE2_SUBSTITUTE_MATCHED, test_match_data, NULL, NULL, 0, replace_buf,
+                        &sizeval);
+  ASSERT(rc == 0 && sizeval == 1 && replace_buf[0] == CHAR_Z,
+         "pcre2_substitute(matched, after no match)");
+
+  /* The match data must record the caller's NULL subject, not the internal
+  empty string that pcre2_substitute() uses in its place. */
+  sizeval = sizeof(replace_buf) / sizeof(*replace_buf);
+  rc = pcre2_substitute(test_compiled_code, NULL, 0, 0, 0, test_match_data, NULL, NULL, 0,
+                        replace_buf, &sizeval);
+  ASSERT(rc == 0 && pcre2_get_subject(test_match_data, NULL) == NULL,
+         "pcre2_substitute(NULL subject)");
 
   /* -------------- pcre2_serialize_decode: three goto cleanup branches -------- */
 

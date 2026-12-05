@@ -2263,6 +2263,7 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
       possessive = length = (common->capture_last_ptr != 0) ? 5 : 3;
       /* This is correct regardless of common->capture_last_ptr. */
       capture_last_found = TRUE;
+      is_cbracket_processed(common, GET2(cc, 1 + LINK_SIZE));
     }
 
     cc = next_opcode(common, cc);
@@ -6330,6 +6331,7 @@ scan_prefix(compiler_common *common, PCRE2_SPTR cc, fast_forward_char_data *char
       --stack_ptr;
       cc = cc_stack[stack_ptr];
       chars = chars_stack[stack_ptr];
+      repeat = 1;
 
       if (chars >= chars_end)
         continue;
@@ -9559,7 +9561,8 @@ do_callout_jit(struct jit_arguments *arguments, pcre2_callout_block *callout_blo
     jit_ovector += 2;
   }
 
-  return (arguments->callout)(callout_block, arguments->callout_data);
+  int rc = (arguments->callout)(callout_block, arguments->callout_data);
+  return CALLOUT_RESULT(rc);
 }
 
 #define CALLOUT_ARG_OFFSET(arg) SLJIT_OFFSETOF(pcre2_callout_block, arg)

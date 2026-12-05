@@ -98,6 +98,8 @@ for any one of them can use a range. */
 #define MATCH_BACKTRACK_MAX MATCH_THEN
 #define MATCH_BACKTRACK_MIN MATCH_COMMIT
 
+STATIC_ASSERT(PCRE2_ERROR_CALLOUT_MAX < MATCH_ACCEPT, callout_max_less_than_match_accept);
+
 /* Group frame type values. Zero means the frame is not a group frame. The
 lower 16 bits are used for data (e.g. the capture number). Group frames are
 used for most groups so that information about the start is easily available at
@@ -278,7 +280,7 @@ Arguments:
   mb         points to the match block
   lengthptr  where to return the length of the callout item
 
-Returns:     the return from the callout
+Returns:     the return from the callout, after CALLOUT_RESULT(),
              or 0 if no callout function exists
 */
 
@@ -343,7 +345,7 @@ do_callout(heapframe *F, match_block *mb, PCRE2_SIZE *lengthptr)
   callout_ovector[0] = save0;
   callout_ovector[1] = save1;
   cb->callout_flags = 0;
-  return rc;
+  return CALLOUT_RESULT(rc);
 }
 
 
@@ -6539,6 +6541,7 @@ NEW_FRAME:
           memcpy(Fovector, (char *)assert_accept_frame + offsetof(heapframe, ovector),
                  assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
           Foffset_top = assert_accept_frame->offset_top;
+          Fcapture_last = assert_accept_frame->capture_last;
           Fmark = assert_accept_frame->mark;
           break;
         }
@@ -6608,7 +6611,6 @@ NEW_FRAME:
 #define Lsaved_end_subject F->fields.op_assert_scs.saved_end_subject
 #define Lsaved_eptr        F->fields.op_assert_scs.saved_eptr
 #define Ltrue_end_extra    F->fields.op_assert_scs.true_end_extra
-#define Lextra_size        F->fields.op_assert_scs.extra_size
 #define Lsaved_moptions    F->fields.op_assert_scs.saved_moptions
 
     case OP_ASSERT_SCS:
@@ -6692,6 +6694,7 @@ NEW_FRAME:
           memcpy(Fovector, (char *)assert_accept_frame + offsetof(heapframe, ovector),
                  assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
           Foffset_top = assert_accept_frame->offset_top;
+          Fcapture_last = assert_accept_frame->capture_last;
           Fmark = assert_accept_frame->mark;
           mb->end_subject = Lsaved_end_subject;
           mb->true_end_subject = mb->end_subject + Ltrue_end_extra;
@@ -6729,8 +6732,7 @@ NEW_FRAME:
 #undef Lsaved_end_subject
 #undef Lsaved_eptr
 #undef Ltrue_end_extra
-#undef Lextra_size
-#undef Lsave_moptions
+#undef Lsaved_moptions
 
 
       /* ===================================================================== */
@@ -6872,6 +6874,7 @@ NEW_FRAME:
             memcpy(Fovector, (char *)assert_accept_frame + offsetof(heapframe, ovector),
                    assert_accept_frame->offset_top * sizeof(PCRE2_SIZE));
             Foffset_top = assert_accept_frame->offset_top;
+            Fcapture_last = assert_accept_frame->capture_last;
 
             PCRE2_FALLTHROUGH /* Fall through */
             /* In the case of a match, the captures have already been put into
@@ -7128,6 +7131,7 @@ NEW_FRAME:
           memcpy((char *)P + offsetof(heapframe, ovector), Fovector,
                  Foffset_top * sizeof(PCRE2_SIZE));
           P->offset_top = Foffset_top;
+          P->capture_last = Fcapture_last;
           P->mark = Fmark;
           Fback_frame = (char *)F - (char *)P;
           RRETURN(MATCH_MATCH);
@@ -8223,7 +8227,7 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
   mb->cb = &cb;
   cb.version = 2;
   cb.subject = subject;
-  cb.subject_length = (PCRE2_SIZE)(end_subject - subject);
+  cb.subject_length = length;
   cb.callout_flags = 0;
 
   /* Fill in the remaining fields in the match block, except for moptions, which
@@ -9049,9 +9053,11 @@ ENDLOOP:
 
   match_data->mark = mb->nomatch_mark;
 
-  /* For anything other than nomatch or partial match, just return the code. */
+  /* For anything other than nomatch or partial match, just return the code.
+  PCRE2_ERROR_NOMATCH can come only from a callout, which ends the match
+  without a partial match. */
 
-  if (rc != MATCH_NOMATCH && rc != PCRE2_ERROR_PARTIAL)
+  if (rc != MATCH_NOMATCH && rc != PCRE2_ERROR_NOMATCH && rc != PCRE2_ERROR_PARTIAL)
     match_data->rc = rc;
 
   /* Handle a partial match. If a "soft" partial match was requested, searching
@@ -9059,7 +9065,7 @@ ENDLOOP:
   will be MATCH_NOMATCH. For a "hard" partial match, it will already be
   PCRE2_ERROR_PARTIAL. */
 
-  else if (match_partial != NULL)
+  else if (rc != PCRE2_ERROR_NOMATCH && match_partial != NULL)
   {
     match_data->subject = original_subject;
     match_data->subject_length = length;

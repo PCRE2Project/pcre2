@@ -822,4 +822,10 @@
     \x{1f1e6}\x{1f1e7}\x{1f1e7}
     \x{1f1e6}\x{1f1e7}\x{1f1e7}\x{1f1e6}
 
+# A callout's subject_length is the length of the whole subject, even when it
+# contains invalid UTF.
+
+/(?C1)b/match_invalid_utf
+    a\xffb
+
 # End of testinput10
