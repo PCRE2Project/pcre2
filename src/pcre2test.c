@@ -1156,6 +1156,7 @@ static const int clr_api_error = 35; // magenta
 /* Colour of error messages for the test script itself
 (i.e. an error in the testing tool, not an API error) */
 static const int clr_test_error = 31; // red
+static const int clr_test_warn = 33; // brown
 /* Colour of profiling information, which doesn't have a "right" answer */
 static const int clr_profiling = 36; // cyan
 /* No colour, for APIs that take a colour value */
@@ -3223,7 +3224,7 @@ usage(void)
   printf("  -q            quiet: do not output PCRE2 version number at start\n");
   printf("  -pattern <s>  set default pattern modifier fields\n");
   printf("  -subject <s>  set default subject modifier fields\n");
-  printf("  -S <n>        set stack size to <n> mebibytes\n");
+  printf("  -S <n>        set stack size up to <n> mebibytes\n");
   printf("  -t [<n>]      time compilation and execution, repeating <n> times\n");
   printf("  -tm [<n>]     time execution (matching) only, repeating <n> times\n");
   printf("  -T            same as -t, but show total times at the end\n");
@@ -3931,17 +3932,18 @@ main(int argc, char **argv)
       rlim.rlim_cur = stack_size * 1024 * 1024;
       if (rlim.rlim_max != RLIM_INFINITY && rlim.rlim_cur > rlim.rlim_max)
       {
-        cfprintf(clr_test_error, stderr,
-                 "pcre2test: requested stack size %luMiB is greater than hard limit ",
-                 (unsigned long int)stack_size);
+        cfprintf(clr_test_warn, stderr,
+                 "pcre2test: requested stack size %uMiB is greater than hard limit, using ",
+                 stack_size);
         if (rlim.rlim_max % (1024 * 1024) == 0)
-          cfprintf(clr_test_error, stderr, "%luMiB\n",
+          cfprintf(clr_test_warn, stderr, "%luMiB",
                    (unsigned long)(rlim.rlim_max / (1024 * 1024)));
         else if (rlim.rlim_max % 1024 == 0)
-          cfprintf(clr_test_error, stderr, "%luKiB\n", (unsigned long)(rlim.rlim_max / 1024));
+          cfprintf(clr_test_warn, stderr, "%luKiB", (unsigned long)(rlim.rlim_max / 1024));
         else
-          cfprintf(clr_test_error, stderr, "%lu bytes\n", (unsigned long)(rlim.rlim_max));
-        exit(1);
+          cfprintf(clr_test_warn, stderr, "%lu bytes", (unsigned long)(rlim.rlim_max));
+        cfprintf(clr_test_warn, stderr, "%s", " instead\n");
+        rlim.rlim_cur = rlim.rlim_max;
       }
 
       if (rlim_old.rlim_cur != RLIM_INFINITY && rlim_old.rlim_cur <= INT32_MAX &&

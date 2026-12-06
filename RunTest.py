@@ -355,14 +355,14 @@ def has_capability(name):
 with open(os.devnull, "wb") as null:
     supports_setstack = invoke(pcre2test,
                                "-S",
-                               "32",
+                               "16",
                                os.devnull,
                                os.devnull,
                                stdout=null,
                                stderr=null,
                                use_valgrind=False) == 0
 if supports_setstack and bigstack:
-    globalopts.extend(("-S", "32"))
+    globalopts.extend(("-S", "48"))
 
 # If the malloc option is given, then call pcre2test with -malloc.
 
