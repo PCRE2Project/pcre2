@@ -5157,7 +5157,7 @@ main(int argc, char **argv)
   }
 
   /* If there are no files that contain lists of files to search, and there are
-  no file arguments, search stdin, and then exit. */
+  no file arguments, search stdin. */
 
   if (file_lists == NULL && i >= argc)
   {
@@ -5167,7 +5167,9 @@ main(int argc, char **argv)
     if (count_limit >= 0)
       setbuf(stdin, NULL);
     rc = pcre2grep(stdin, FR_PLAIN, stdin_name, (filenames > FN_DEFAULT) ? stdin_name : NULL);
-    goto EXIT;
+    if (rc > 1)
+      goto EXIT;
+    goto SHOW_TOTAL;
   }
 
   /* If any files that contains a list of files to search have been specified,
@@ -5230,7 +5232,8 @@ main(int argc, char **argv)
   /* Show the total number of matches if requested, but not if only one file's
   count was printed. */
 
-  if (show_total_count && counts_printed != 1 && filenames != FN_NOMATCH_ONLY)
+SHOW_TOTAL:
+  if (!quiet && show_total_count && counts_printed != 1 && filenames != FN_NOMATCH_ONLY)
   {
     if (counts_printed != 0 && filenames >= FN_DEFAULT)
       fprintf(stdout, "TOTAL:");

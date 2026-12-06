@@ -957,6 +957,19 @@ output_both([*pcre2grep_args, "--max-buffer-size=18446744073709551616M", "patter
 output_both([*pcre2grep_args, "--buffer-size=18446744073709551615", "pattern", "testdata/grepinput"], cwd=srcdir)
 output_both([*pcre2grep_args, "--om-capture=4294967295", "-m1", "-o1", "(pattern)", "testdata/grepinput"], cwd=srcdir)
 
+write_test_output(b"---------------------------- Test 163 -----------------------------\n")
+grepinputv = (srcdir / "testdata" / "grepinputv").read_bytes()
+output([*pcre2grep_args, "-t", "the"], stdin=grepinputv)
+output([*pcre2grep_args, "-t", "nomatch"], stdin=grepinputv)
+output([*pcre2grep_args, "-tc", "the"], stdin=grepinputv)
+output([*pcre2grep_args, "-tH", "the"], stdin=grepinputv)
+output([*pcre2grep_args, "-tL", "nomatch"], stdin=grepinputv)
+output([*pcre2grep_args, "-qt", "the"], stdin=grepinputv)
+output([*pcre2grep_args, "-qt", "nomatch"], stdin=grepinputv)
+output([*pcre2grep_args, "-qt", "the", "testdata/grepinputv"], cwd=srcdir)
+output([*pcre2grep_args, "-qt", "nomatch", "testdata/grepinputv"], cwd=srcdir)
+output_both([*pcre2grep_args, "-t", "--buffer-size=4", "--max-buffer-size=4", "hit"], stdin=b"hit\nabcdefghijklmnop\n")
+
 # Now compare the results.
 
 if not compare(srcdir / "testdata" / "grepoutput", "testtrygrep"):
