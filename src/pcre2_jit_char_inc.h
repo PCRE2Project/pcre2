@@ -517,6 +517,7 @@ xclass_update_min_max(compiler_common *common, PCRE2_SPTR cc, sljit_u32 *min_ptr
 #define XCLASS_SCRIPT_EXTENSION_NOTPROP             0x080
 #define XCLASS_SCRIPT_EXTENSION_RESTORE_RETURN_ADDR 0x100
 #define XCLASS_SCRIPT_EXTENSION_RESTORE_LOCAL0      0x200
+#define XCLASS_CHECK_INVALID_UTF                    0x400
 #endif /* SUPPORT_UNICODE */
 
 static PCRE2_SPTR compile_char1_matchingpath(compiler_common *common, PCRE2_UCHAR type,
@@ -616,7 +617,7 @@ compile_xclass_matchingpath(compiler_common *common, PCRE2_SPTR cc, jump_list **
 
     case PT_UCNC:
     case PT_PXXDIGIT:
-      status |= XCLASS_SAVE_CHAR;
+      status |= XCLASS_SAVE_CHAR | XCLASS_CHECK_INVALID_UTF;
       break;
 
     case PT_BOOL:
@@ -698,7 +699,8 @@ compile_xclass_matchingpath(compiler_common *common, PCRE2_SPTR cc, jump_list **
     else
     {
 #ifdef SUPPORT_UNICODE
-      read_char(common, min, max, (status & XCLASS_NEEDS_UCD) ? backtracks : NULL, 0);
+      read_char(common, min, max,
+                (status & (XCLASS_NEEDS_UCD | XCLASS_CHECK_INVALID_UTF)) ? backtracks : NULL, 0);
 #else  /* !SUPPORT_UNICODE */
       read_char(common, min, max, NULL, 0);
 #endif /* SUPPORT_UNICODE */
