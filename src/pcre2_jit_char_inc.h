@@ -976,8 +976,18 @@ compile_xclass_matchingpath(compiler_common *common, PCRE2_SPTR cc, jump_list **
       OP2U(SLJIT_SUB | SLJIT_SET_LESS_EQUAL, TMP1, 0, SLJIT_IMM, (sljit_sw)(0xd7ff - charoffset));
       OP_FLAGS(SLJIT_OR, TMP2, 0, SLJIT_LESS_EQUAL);
       SET_CHAR_OFFSET(0);
-      OP2U(SLJIT_SUB | SLJIT_SET_GREATER_EQUAL, TMP1, 0, SLJIT_IMM, 0xe000 - 0);
-      OP_FLAGS(SLJIT_OR | SLJIT_SET_Z, TMP2, 0, SLJIT_GREATER_EQUAL);
+      /* INVALID_UTF_CHAR (-1) must fail XCL_PROP; XCL_NOTPROP and non-UTF
+         32-bit (chars >= 0x80000000 on 32-bit CPUs) need the unsigned check. */
+      if (common->utf && cc[-1] == XCL_PROP)
+      {
+        OP2U(SLJIT_SUB | SLJIT_SET_SIG_GREATER_EQUAL, TMP1, 0, SLJIT_IMM, 0xe000 - 0);
+        OP_FLAGS(SLJIT_OR | SLJIT_SET_Z, TMP2, 0, SLJIT_SIG_GREATER_EQUAL);
+      }
+      else
+      {
+        OP2U(SLJIT_SUB | SLJIT_SET_GREATER_EQUAL, TMP1, 0, SLJIT_IMM, 0xe000 - 0);
+        OP_FLAGS(SLJIT_OR | SLJIT_SET_Z, TMP2, 0, SLJIT_GREATER_EQUAL);
+      }
       jump = JUMP(SLJIT_NOT_ZERO ^ invertcmp);
       break;
 
@@ -1072,6 +1082,11 @@ compile_xclass_matchingpath(compiler_common *common, PCRE2_SPTR cc, jump_list **
       SET_CHAR_OFFSET(0xff10);
 
       JUMPHERE(jump);
+      if (common->invalid_utf && cc[-1] == XCL_NOTPROP)
+      {
+        OP2U(SLJIT_SUB | SLJIT_SET_Z, TMP1, 0, SLJIT_IMM, (sljit_sw)(INVALID_UTF_CHAR - 0xff10));
+        SELECT(SLJIT_EQUAL, TMP2, TMP1, 0, TMP2);
+      }
       OP2U(SLJIT_SUB | SLJIT_SET_Z, TMP2, 0, SLJIT_IMM, 0);
       jump = JUMP(SLJIT_NOT_ZERO ^ invertcmp);
       break;
