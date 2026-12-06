@@ -1337,6 +1337,13 @@ printf '%c--------------------------- Test N8 -----------------------------\r\n'
 $valgrind $vjs "$pcre2grep" $pcre2grep_opts -na --newline=anycrlf "^a" "$srcdir/testdata/grepinputBad8_Trail" >>testtrygrep
 echo "RC=$?" >>testtrygrep
 
+printf '%c--------------------------- Test N9 -----------------------------\r\n' - >>testtrygrep
+printf 'abc\rdef\r\nghi\njkl\rmno\rpqr\r' >testNinputgrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -B1 -n -N CR "ghi" testNinputgrep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -C1 -n -N CR "^mno" testNinputgrep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+
 echo "" >>testtrygrep
 
 $cf "$srcdir/testdata/grepoutputN" testtrygrep
