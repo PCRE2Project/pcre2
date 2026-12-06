@@ -25079,6 +25079,24 @@ Callout 1: last capture = 2
  0: z
  1: 
 
+# A group called by a subroutine may be compiled again at the call. Start
+# optimizations recorded by one copy of an iterator must not affect the other.
+
+/(a++)bc|(?1)/
+    aab
+ 0: aa
+    xaa
+ 0: aa
+
+/(\w++)-(?1)!/
+    ab-cd-ef!
+ 0: cd-ef!
+ 1: cd
+
+/(?<n>\w++)b|a(?&n)$/
+    xab
+ 0: ab
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

@@ -9034,4 +9034,17 @@ a)"xI
 /((?=(\w))\w(?>(*THEN)\w\d)(?1)?|)*z/
     a1b2cz
 
+# A group called by a subroutine may be compiled again at the call. Start
+# optimizations recorded by one copy of an iterator must not affect the other.
+
+/(a++)bc|(?1)/
+    aab
+    xaa
+
+/(\w++)-(?1)!/
+    ab-cd-ef!
+
+/(?<n>\w++)b|a(?&n)$/
+    xab
+
 # End of testinput2

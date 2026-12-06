@@ -9545,9 +9545,20 @@ compile_recurse_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
   if (get_framesize(common, common->start + start, NULL, TRUE, FALSE, &needs_control_head) ==
       no_stack)
   {
+    PCRE2_SPTR save_fast_forward_bc_ptr = common->fast_forward_bc_ptr;
+    sljit_s32 save_early_fail_start_ptr = common->early_fail_start_ptr;
+
+    /* The inlined copy shares the private data of the called group, so the
+    start optimizations are disabled as for other recursions. */
+    common->fast_forward_bc_ptr = NULL;
+    common->early_fail_start_ptr = 0;
+
     start_cc = common->start + start;
     compile_matchingpath(common, next_opcode(common, start_cc),
                          bracketend(start_cc) - (1 + LINK_SIZE), backtrack);
+
+    common->fast_forward_bc_ptr = save_fast_forward_bc_ptr;
+    common->early_fail_start_ptr = save_early_fail_start_ptr;
     BACKTRACK_AS(recurse_backtrack)->inlined_pattern = TRUE;
     return end;
   }
