@@ -1408,3 +1408,11 @@ RC=0
 RC=0
 (standard input)
 RC=0
+RC=0
+RC=1
+RC=0
+RC=1
+pcre2grep: line 2 of file (standard input) is too long for the internal buffer
+pcre2grep: the maximum buffer size is 4
+pcre2grep: use the --max-buffer-size option to change it
+RC=2

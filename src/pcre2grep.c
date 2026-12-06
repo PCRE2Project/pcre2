@@ -5167,6 +5167,8 @@ main(int argc, char **argv)
     if (count_limit >= 0)
       setbuf(stdin, NULL);
     rc = pcre2grep(stdin, FR_PLAIN, stdin_name, (filenames > FN_DEFAULT) ? stdin_name : NULL);
+    if (rc > 1)
+      goto EXIT;
     goto SHOW_TOTAL;
   }
 
@@ -5231,7 +5233,7 @@ main(int argc, char **argv)
   count was printed. */
 
 SHOW_TOTAL:
-  if (show_total_count && counts_printed != 1 && filenames != FN_NOMATCH_ONLY)
+  if (!quiet && show_total_count && counts_printed != 1 && filenames != FN_NOMATCH_ONLY)
   {
     if (counts_printed != 0 && filenames >= FN_DEFAULT)
       fprintf(stdout, "TOTAL:");

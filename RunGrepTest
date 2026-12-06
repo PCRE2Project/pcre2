@@ -1018,6 +1018,17 @@ $valgrind $vjs "$pcre2grep" $pcre2grep_opts -tH 'the' <"$srcdir/testdata/grepinp
 echo "RC=$?" >>testtrygrep
 $valgrind $vjs "$pcre2grep" $pcre2grep_opts -tL 'nomatch' <"$srcdir/testdata/grepinputv" >>testtrygrep
 echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'the' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'nomatch' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'the' testdata/grepinputv) >>testtrygrep
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'nomatch' testdata/grepinputv) >>testtrygrep
+echo "RC=$?" >>testtrygrep
+printf 'hit\nabcdefghijklmnop\n' >testtemp1grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -t --buffer-size=4 --max-buffer-size=4 'hit' <testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
 
 
 # Now compare the results.

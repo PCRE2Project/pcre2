@@ -964,6 +964,11 @@ output([*pcre2grep_args, "-t", "nomatch"], stdin=grepinputv)
 output([*pcre2grep_args, "-tc", "the"], stdin=grepinputv)
 output([*pcre2grep_args, "-tH", "the"], stdin=grepinputv)
 output([*pcre2grep_args, "-tL", "nomatch"], stdin=grepinputv)
+output([*pcre2grep_args, "-qt", "the"], stdin=grepinputv)
+output([*pcre2grep_args, "-qt", "nomatch"], stdin=grepinputv)
+output([*pcre2grep_args, "-qt", "the", "testdata/grepinputv"], cwd=srcdir)
+output([*pcre2grep_args, "-qt", "nomatch", "testdata/grepinputv"], cwd=srcdir)
+output_both([*pcre2grep_args, "-t", "--buffer-size=4", "--max-buffer-size=4", "hit"], stdin=b"hit\nabcdefghijklmnop\n")
 
 # Now compare the results.
 
