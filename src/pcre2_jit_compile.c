@@ -4841,7 +4841,11 @@ read_char7_type(compiler_common *common, jump_list **backtracks, BOOL negated)
 
   if (negated)
   {
-    jump = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, 0x80);
+    /* utf8_table4 has one entry per lead byte 0xc0-0xff. A byte in 0x80-0xbf
+    is not a lead, so it must advance STR_PTR by one code unit only, exactly as
+    the interpreter does. In invalid-UTF mode 0x80-0xbf must still go through
+    the decoder below so that it rejects them, hence the lower bound there. */
+    jump = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, common->invalid_utf ? 0x80 : 0xc0);
 
     if (common->invalid_utf)
     {
@@ -4885,10 +4889,17 @@ read_char8_type(compiler_common *common, jump_list **backtracks, BOOL negated)
   {
     /* The result of this read may be unused, but saves an "else" part. */
     OP1(SLJIT_MOV_U8, TMP1, 0, SLJIT_MEM1(TMP2), common->ctypes);
-    jump = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, 0x80);
 
     if (!negated)
     {
+      /* Bytes in 0x80-0xbf are not lead bytes, so the two-byte decode below
+      must not see them: it assumes a lead byte and would advance STR_PTR over
+      an extra code unit. In invalid-UTF mode they are bad code units and must
+      still go through the decode below so that it rejects them, which is why
+      the bound stays at 0x80 there; otherwise they keep the ctypes[] value
+      loaded above (zero for the default tables) and advance by one. */
+      jump = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, common->invalid_utf ? 0x80 : 0xc0);
+
       if (common->invalid_utf)
         add_jump(compiler, backtracks, CMP(SLJIT_GREATER_EQUAL, STR_PTR, 0, STR_END, 0));
 
@@ -4911,6 +4922,7 @@ read_char8_type(compiler_common *common, jump_list **backtracks, BOOL negated)
     }
     else if (common->invalid_utf)
     {
+      jump = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, 0x80);
       add_jump(compiler, &common->utfreadchar_invalid, JUMP(SLJIT_FAST_CALL));
       OP1(SLJIT_MOV, TMP2, 0, TMP1, 0);
       add_jump(compiler, backtracks, CMP(SLJIT_EQUAL, TMP1, 0, SLJIT_IMM, INVALID_UTF_CHAR));
@@ -4922,6 +4934,9 @@ read_char8_type(compiler_common *common, jump_list **backtracks, BOOL negated)
     }
     else
     {
+      /* Only lead bytes 0xc0-0xff are decoded here; 0x80-0xbf keep the ctypes[]
+      value loaded above and a single-code-unit advance. */
+      jump = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, 0xc0);
       add_jump(compiler, &common->utfreadtype8, JUMP(SLJIT_FAST_CALL));
     }
 

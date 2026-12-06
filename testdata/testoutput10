@@ -2249,4 +2249,130 @@ No match
     \x80\x80a
 No match
 
+# JIT must treat bytes 0x80-0xbf as single code units, never as UTF-8 lead
+# bytes. Both the negated (\D, \W, \S) and the non-negated (\d, \w, \s) type
+# paths used to index utf8_table4 / ctypes[] with a negative offset for such
+# bytes, which advanced STR_PTR by a layout-dependent amount. The interpreter
+# has always advanced by one code unit, so JIT and interpreter must agree.
+
+/x\D/utf
+    x\x80\=no_utf_check
+ 0: x\x{80}
+    x\x9f\=no_utf_check
+ 0: x\x{9f}
+    x\xa0\=no_utf_check
+ 0: x\x{a0}
+    x\xbf\=no_utf_check
+ 0: x\x{bf}
+
+/x\W/utf
+    x\x80\=no_utf_check
+ 0: x\x{80}
+    x\xbf\=no_utf_check
+ 0: x\x{bf}
+
+/x\S/utf
+    x\x80\=no_utf_check
+ 0: x\x{80}
+    x\xa0\=no_utf_check
+ 0: x\x{a0}
+
+/\D/utf,no_start_optimize
+    \x80\=no_utf_check
+ 0: \x{80}
+    \xa0\=no_utf_check
+ 0: \x{a0}
+    \xbf\=no_utf_check
+ 0: \x{bf}
+
+# The non-negated type path decodes a following byte and indexes ctypes[] with
+# it. With tables that classify high bytes, 0x80-0xbf must still be a single
+# code unit and must be looked up as themselves, not as a second decoded byte.
+
+/x\d/utf,tables=2
+    x\x80\=no_utf_check
+No match
+    x\xaa\=no_utf_check
+No match
+    x\xb2\=no_utf_check
+No match
+    x\xbf\=no_utf_check
+No match
+
+/x\w/utf,tables=2
+    x\x80\=no_utf_check
+No match
+    x\xaa\=no_utf_check
+ 0: x\x{aa}
+    x\xba\=no_utf_check
+ 0: x\x{ba}
+
+/x\s/utf,tables=2
+    x\x80\=no_utf_check
+No match
+    x\xa0\=no_utf_check
+ 0: x\x{a0}
+
+# Under PCRE2_MATCH_INVALID_UTF a 0x80-0xbf byte is a bad code unit and must
+# never match, even when custom tables classify high bytes as word/space
+# characters. With the JIT this used to advance two code units and match.
+
+/x\w/utf,match_invalid_utf,tables=2,no_start_optimize
+    x\xaa
+No match
+    x\xb2
+No match
+    x\xba
+No match
+
+/x\s/utf,match_invalid_utf,tables=2,no_start_optimize
+    x\xa0
+No match
+    x\x85
+No match
+
+# The negated type path dispatches to the invalid-UTF helper for 0x80-0xbf and
+# then falls through to the normal class check, so it needs both halves covered:
+# a bad code unit must not match, and valid characters after it still must.
+
+/x\W/utf,match_invalid_utf
+    x\x80
+No match
+    x\xc2\x80
+ 0: x\x{80}
+    xa
+No match
+    x\xe2\x82\xac
+ 0: x\x{20ac}
+
+/x\S/utf,match_invalid_utf
+    x\x80
+No match
+    x\x20
+No match
+    xa
+ 0: xa
+
+/x\D/utf,match_invalid_utf
+    x\x80
+No match
+    x5
+No match
+
+# Valid multi-byte UTF-8 must keep matching as before.
+
+/x\D/utf
+    x\xc2\x80\=no_utf_check
+ 0: x\x{80}
+    x\xe2\x82\xac\=no_utf_check
+ 0: x\x{20ac}
+    x\xf0\x9f\x98\x80\=no_utf_check
+ 0: x\x{1f600}
+
+/x\w/utf
+    x\xc2\x80\=no_utf_check
+No match
+    x\x41\=no_utf_check
+ 0: xA
+
 # End of testinput10
