@@ -2229,6 +2229,17 @@ static const struct invalid_utf8_regression_test_case invalid_utf8_regression_te
 
   { PCRE2_UTF | PCRE2_MULTILINE, CI, 0, 0, 0, -1, -1, { "^.a", &invalid_utf8_newline_cr }, "\xc3\xa7#a" },
 
+  { PCRE2_UTF, CPI, 0, 0, 0, -1, -1, { "\\p{Xuc}", "(*sr:\\p{Xuc})" }, "\x81" },
+  { PCRE2_UTF, CPI, 0, 0, 0, -1, -1, { "\\p{Xuc}", "(*sr:\\p{Xuc})" }, "\xed\xa0\x80" },
+  { PCRE2_UTF, CPI, 0, 0, 0, 1, 2, { "\\p{Xuc}", "(*sr:\\p{Xuc})" }, "\x81$" },
+  { PCRE2_UTF, CPI, 0, 0, 0, -1, -1, { "\\P{Xuc}", "[\\p{Xuc}]" }, "\x81" },
+  { PCRE2_UTF, CPI, 0, 0, 0, 1, 2, { "\\P{Xuc}", NULL }, "\x81g" },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, -1, -1, { "[[:^xdigit:]]", NULL }, "\x81" },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, -1, -1, { "(*sr:[[:^xdigit:]])", NULL }, "\x81" },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, -1, -1, { "(*sr:[[:^xdigit:]])", NULL }, "\xed\xa0\x80" },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, 1, 2, { "(*sr:[[:^xdigit:]])", NULL }, "\x81g" },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, -1, -1, { "[a[:^xdigit:]]", NULL }, "\x81" },
+
   { 0, 0, 0, 0, 0, 0, 0, { NULL, NULL }, NULL }
 };
 
@@ -2397,6 +2408,13 @@ static PCRE2_UCHAR16 backreference16[] = { '(', '.', ')', '\\', '1', 0 };
 static PCRE2_UCHAR16 grapheme16[] = { '\\', 'X', 0 };
 static PCRE2_UCHAR16 nothashmark16[] = { '[', '^', '#', ']', 0 };
 static PCRE2_UCHAR16 afternl16[] = { '^', '\\', 'W', 0 };
+static PCRE2_UCHAR16 xuc16[] = { '\\', 'p', '{', 'X', 'u', 'c', '}', 0 };
+static PCRE2_UCHAR16 sr_xuc16[] = { '(', '*', 's', 'r', ':', '\\', 'p',
+                                    '{', 'X', 'u', 'c', '}', ')',  0 };
+static PCRE2_UCHAR16 notxdigit16[] = { '[', '[', ':', '^', 'x', 'd', 'i',
+                                       'g', 'i', 't', ':', ']', ']', 0 };
+static PCRE2_UCHAR16 sr_notxdigit16[] = { '(', '*', 's', 'r', ':', '[', '[', ':', '^', 'x',
+                                          'd', 'i', 'g', 'i', 't', ':', ']', ']', ')', 0 };
 static PCRE2_UCHAR16 generic16[] = { '#', 0xd800, 0xdc00, '#', 0 };
 static PCRE2_UCHAR16 test16_1[] = { 0xd7ff, 0xe000, 0xffff, 0x01, '#', 0 };
 static PCRE2_UCHAR16 test16_2[] = { 0xd800, 0xdc00, 0xd800, 0xdc00, 0 };
@@ -2412,6 +2430,10 @@ static PCRE2_UCHAR16 test16_11[] = { 0xdc00, 0xdc00, 0xd800, 0xdc00, 0xdc00,
                                      '#',    0xd800, 0xdc00, '#',    0 };
 static PCRE2_UCHAR16 test16_12[] = { '#',    0xd800, 0xdc00, 0xd800, '#',    0xd800, 0xdc00,
                                      0xdc00, 0xdc00, '#',    0xd800, 0xdc00, '#',    0 };
+static PCRE2_UCHAR16 test16_13[] = { 0xd800, 0 };
+static PCRE2_UCHAR16 test16_14[] = { 0xdc00, 0 };
+static PCRE2_UCHAR16 test16_15[] = { 0xd800, 0x00a0, 0 };
+static PCRE2_UCHAR16 test16_16[] = { 0xd800, 'g', 0 };
 
 static const struct invalid_utf16_regression_test_case invalid_utf16_regression_test_cases[] = {
   { UDA, CI, 0, 0, 0, 0, 1, { allany16, NULL }, test16_1 },
@@ -2459,6 +2481,13 @@ static const struct invalid_utf16_regression_test_case invalid_utf16_regression_
   { PCRE2_UTF | PCRE2_NO_START_OPTIMIZE, CI, 0, 0, 0, 9, 13, { generic16, NULL }, test16_12 },
   { PCRE2_UTF, CI, 0, 0, 0, 5, 9, { generic16, NULL }, test16_11 },
   { PCRE2_UTF, CI, 0, 0, 0, 9, 13, { generic16, NULL }, test16_12 },
+
+  { PCRE2_UTF, CPI, 0, 0, 0, -1, -1, { xuc16, sr_xuc16 }, test16_13 },
+  { PCRE2_UTF, CPI, 0, 0, 0, -1, -1, { xuc16, sr_xuc16 }, test16_14 },
+  { PCRE2_UTF, CPI, 0, 0, 0, 1, 2, { xuc16, sr_xuc16 }, test16_15 },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, -1, -1, { notxdigit16, sr_notxdigit16 }, test16_13 },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, -1, -1, { notxdigit16, sr_notxdigit16 }, test16_14 },
+  { PCRE2_UTF | PCRE2_UCP, CPI, 0, 0, 0, 1, 2, { notxdigit16, sr_notxdigit16 }, test16_16 },
 
   { 0, 0, 0, 0, 0, 0, 0, { NULL, NULL }, NULL }
 };
@@ -2625,6 +2654,13 @@ static PCRE2_UCHAR32 backreference32[] = { '(', '.', ')', '\\', '1', 0 };
 static PCRE2_UCHAR32 grapheme32[] = { '\\', 'X', 0 };
 static PCRE2_UCHAR32 nothashmark32[] = { '[', '^', '#', ']', 0 };
 static PCRE2_UCHAR32 afternl32[] = { '^', '\\', 'W', 0 };
+static PCRE2_UCHAR32 xuc32[] = { '\\', 'p', '{', 'X', 'u', 'c', '}', 0 };
+static PCRE2_UCHAR32 sr_xuc32[] = { '(', '*', 's', 'r', ':', '\\', 'p',
+                                    '{', 'X', 'u', 'c', '}', ')',  0 };
+static PCRE2_UCHAR32 notxdigit32[] = { '[', '[', ':', '^', 'x', 'd', 'i',
+                                       'g', 'i', 't', ':', ']', ']', 0 };
+static PCRE2_UCHAR32 sr_notxdigit32[] = { '(', '*', 's', 'r', ':', '[', '[', ':', '^', 'x',
+                                          'd', 'i', 'g', 'i', 't', ':', ']', ']', ')', 0 };
 static PCRE2_UCHAR32 test32_1[] = { 0x10ffff, 0x10ffff, 0x110000, 0x110000, 0x10ffff, 0 };
 static PCRE2_UCHAR32 test32_2[] = { 0xd7ff, 0xe000, 0xd800, 0xdfff, 0xe000, 0xdfff, 0xd800, 0 };
 static PCRE2_UCHAR32 test32_3[] = { 'a', 'A', 0x110000, 0 };
@@ -2664,6 +2700,13 @@ static const struct invalid_utf32_regression_test_case invalid_utf32_regression_
 
   { PCRE2_UTF | PCRE2_MULTILINE, CI, 1, 0, 0, 2, 3, { afternl32, NULL }, test32_5 },
   { PCRE2_UTF | PCRE2_MULTILINE, CI, 1, 0, 0, 3, 4, { afternl32, NULL }, test32_6 },
+
+  { UDA, CPI, 2, 0, 0, -1, -1, { xuc32, sr_xuc32 }, test32_1 },
+  { UDA, CPI, 2, 0, 0, -1, -1, { xuc32, sr_xuc32 }, test32_2 },
+  { UDA, CPI, 1, 0, 0, 1, 2, { xuc32, sr_xuc32 }, test32_2 },
+  { UDA | PCRE2_UCP, CPI, 2, 0, 0, -1, -1, { notxdigit32, sr_notxdigit32 }, test32_1 },
+  { UDA | PCRE2_UCP, CPI, 2, 0, 0, -1, -1, { notxdigit32, sr_notxdigit32 }, test32_2 },
+  { UDA | PCRE2_UCP, CPI, 1, 0, 0, 1, 2, { notxdigit32, sr_notxdigit32 }, test32_2 },
 
   { 0, 0, 0, 0, 0, 0, 0, { NULL, NULL }, NULL }
 };
