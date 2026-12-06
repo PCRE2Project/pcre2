@@ -46,8 +46,7 @@ Failed: error 136 at offset 0: \C is not allowed in a lookbehind assertion in UT
 ------------------------------------------------------------------
 
 /\C\X*TӅ;
-{0,6}\v+
-F
+{0,6}\v+F
 /utf
 \= Expect no match
     Ӆ\x0a
@@ -184,13 +183,63 @@ No match
 No match
 
 # Regression for https://github.com/PCRE2Project/pcre2/issues/1102
-# returned match is bogus.
 
 /(*ANYCRLF)(\C{1,3}(\g{1}?))+(?m:^)/utf
-\= Expected no crash
     \x{e1}\x{1f600}
- 0: 
- 1: 
- 2: 
+No match
+
+# Greedy and lazy \C must both try positions inside a character.
+
+/\C+\C/utf
+    \x{e1}
+ 0: \x{e1}
+
+/\A\C+\C\z/utf
+    \x{1f600}
+ 0: \x{1f600}
+    \x{e1}
+ 0: \x{e1}
+
+/\A\C*?\C\z/utf
+    \x{1f600}
+ 0: \x{1f600}
+
+/\A\C{2,3}\C\z/utf
+    \x{1f600}
+ 0: \x{1f600}
+
+# No repeat can undo the preceding \C and reach the start of the subject.
+
+/\A\C(?:(?i:[^x]*)|[^x]*|[^xy]*|[^x\x{100}]*|(?[\P{L} ^ \p{N}])*|\P{L}*|\D*|.*|(?s:.*))\A/utf
+    \x{1f600}
+No match
+    \x{1145}
+No match
+
+/(*BSR_UNICODE)\A\C\R*\A/utf
+    \x{1145}
+No match
+
+/\A\C(?:\S+|\W+)\A/utf
+    \x{1f600}
+No match
+
+# The optional iterations may rewind to, but not before, the mandatory minimum.
+
+/\A\C[^x]{1,3}\C{2}\z/utf
+    \x{1f600}
+ 0: \x{1f600}
+
+/\A\C[^x]{1,3}\C{3,4}\z/utf
+    \x{1f600}
+No match
+
+# Giving back a CRLF must not split it or take back a CR consumed outside \R*.
+
+/\A\C\R*\n\z/utf
+    \r\n
+ 0: \x{0d}\x{0a}
+    x\r\n
+No match
 
 # End of testinput22
