@@ -24,4 +24,7 @@
 
 / AB /hex,utf
 
+/e9/hex,literal,caseless,ucp
+    \x{c9}
+
 # End of testdata/testinput19

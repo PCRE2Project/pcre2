@@ -42,6 +42,17 @@ invalid sequence could decode to a value above U+10FFFF, which was looked up
 beyond the end of the Unicode tables. Invalid sequences are now copied
 unchanged, or passed to the case callout if there is one.
 
+7. (#1128) PCRE2_LITERAL now allows PCRE2_MULTILINE and PCRE2_UCP, which
+affect the ^, $, and \b that PCRE2_EXTRA_MATCH_LINE and PCRE2_EXTRA_MATCH_WORD
+add (PCRE2_UCP also affects caseless matching in non-UTF mode). As a result,
+the POSIX wrapper accepts REG_NOSPEC with REG_NEWLINE and REG_UCP, and
+pcre2grep -F works with -u and -U (which have set PCRE2_UCP since 10.43) and
+with -M, giving the same results with -w and -x as the equivalent regex. When
+-F is set, pcre2grep also no longer passes extra options that cannot affect a
+literal string, so -F works with --posix-digit and --allow-lookaround-bsk. All
+of these combinations used to fail with "invalid option bits with
+PCRE2_LITERAL".
+
 
 Version 10.49 28-September-2026
 -------------------------------

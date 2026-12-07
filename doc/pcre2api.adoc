@@ -1918,9 +1918,14 @@ lot of literal matching and are worried about efficiency, you should consider
 using other approaches. The only other main options that are allowed with
 const:PCRE2_LITERAL are: const:PCRE2_ANCHORED, const:PCRE2_ENDANCHORED, const:PCRE2_AUTO_CALLOUT,
 const:PCRE2_CASELESS, const:PCRE2_FIRSTLINE, const:PCRE2_MATCH_INVALID_UTF,
-const:PCRE2_NO_START_OPTIMIZE, const:PCRE2_NO_UTF_CHECK, const:PCRE2_UTF, and
-const:PCRE2_USE_OFFSET_LIMIT. The extra options const:PCRE2_EXTRA_MATCH_LINE and
-const:PCRE2_EXTRA_MATCH_WORD are also supported. Any other options cause an error.
+const:PCRE2_MULTILINE, const:PCRE2_NO_START_OPTIMIZE, const:PCRE2_NO_UTF_CHECK, const:PCRE2_UCP,
+const:PCRE2_UTF, and const:PCRE2_USE_OFFSET_LIMIT. The extra options
+const:PCRE2_EXTRA_CASELESS_RESTRICT, const:PCRE2_EXTRA_MATCH_LINE, const:PCRE2_EXTRA_MATCH_WORD,
+and const:PCRE2_EXTRA_TURKISH_CASING are also supported. Any other options cause an error.
+const:PCRE2_MULTILINE affects only the [.regex]`+^+` and [.regex]`$` that
+const:PCRE2_EXTRA_MATCH_LINE adds. const:PCRE2_UCP affects the [.regex]`\b` that
+const:PCRE2_EXTRA_MATCH_WORD adds and, in non-UTF mode, makes caseless matching use Unicode
+properties (see const:PCRE2_UCP below).
 
 const:PCRE2_MATCH_INVALID_UTF::
 

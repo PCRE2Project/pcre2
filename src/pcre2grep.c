@@ -5020,14 +5020,17 @@ main(int argc, char **argv)
   if (no_ucp)
     pcre2_options &= ~PCRE2_UCP;
 
-  /* adjust the extra options. */
+  /* Adjust the extra options. With -F, remove those that have no effect on a
+  literal string (\d, POSIX digit classes, \K, callouts), because they are not
+  allowed with PCRE2_LITERAL. */
 
   if (case_restrict)
     extra_options |= PCRE2_EXTRA_CASELESS_RESTRICT;
   if (posix_digit)
     extra_options |= (PCRE2_EXTRA_ASCII_BSD | PCRE2_EXTRA_ASCII_DIGIT);
   if ((pcre2_options & PCRE2_LITERAL) != 0)
-    extra_options &= ~PCRE2_EXTRA_NEVER_CALLOUT;
+    extra_options &= ~(PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK | PCRE2_EXTRA_ASCII_BSD |
+                       PCRE2_EXTRA_ASCII_DIGIT | PCRE2_EXTRA_NEVER_CALLOUT);
 
   /* Set the extra options in the compile context. */
 

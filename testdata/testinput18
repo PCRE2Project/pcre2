@@ -153,6 +153,9 @@
 
 /a\b(c/literal,posix,dotall
 
+/a\b(c/literal,posix,multiline
+    a\\b(c
+
 /((a)(b)?(c))/posix
     123ace
     123ace\=posix_startend=2:6
