@@ -2228,6 +2228,7 @@ static const struct invalid_utf8_regression_test_case invalid_utf8_regression_te
   { 0, PCRE2_JIT_COMPLETE, 0, 0, 1, -1, -1, { "\\R{2}", NULL }, "\r\n\n" },
 
   { PCRE2_UTF | PCRE2_MULTILINE, CI, 0, 0, 0, -1, -1, { "^.a", &invalid_utf8_newline_cr }, "\xc3\xa7#a" },
+  { PCRE2_UTF | PCRE2_FIRSTLINE, CPI | PCRE2_JIT_PARTIAL_HARD, 0, 0, 1, -1, -1, { "a", &invalid_utf8_newline_cr }, "\xc3\x80\x80" },
 
   { 0, 0, 0, 0, 0, 0, 0, { NULL, NULL }, NULL }
 };
@@ -2279,17 +2280,28 @@ run_invalid_utf8_test(const struct invalid_utf8_regression_test_case *current, i
     }
   }
 
-  if (current->jit_compile_options & PCRE2_JIT_PARTIAL_SOFT)
+  if (current->jit_compile_options & (PCRE2_JIT_PARTIAL_SOFT | PCRE2_JIT_PARTIAL_HARD))
   {
-    result = pcre2_jit_match_8(code, (PCRE2_UCHAR8 *)(current->input + current->skip_left), length,
-                               current->start_offset - current->skip_left, PCRE2_PARTIAL_SOFT,
-                               mdata, NULL);
+    int mode;
 
-    if (check_invalid_utf_result(pattern_index, "partial match", result, current->match_start,
-                                 current->match_end, ovector))
+    for (mode = 0; mode < 2; mode++)
     {
-      pcre2_code_free_8(code);
-      return 0;
+      uint32_t jit_option = (mode == 0) ? PCRE2_JIT_PARTIAL_SOFT : PCRE2_JIT_PARTIAL_HARD;
+      uint32_t match_option = (mode == 0) ? PCRE2_PARTIAL_SOFT : PCRE2_PARTIAL_HARD;
+
+      if (!(current->jit_compile_options & jit_option))
+        continue;
+
+      result = pcre2_jit_match_8(code, (PCRE2_UCHAR8 *)(current->input + current->skip_left), length,
+                                 current->start_offset - current->skip_left, match_option,
+                                 mdata, NULL);
+
+      if (check_invalid_utf_result(pattern_index, (mode == 0) ? "partial match" : "partial hard match",
+                                   result, current->match_start, current->match_end, ovector))
+      {
+        pcre2_code_free_8(code);
+        return 0;
+      }
     }
   }
 
