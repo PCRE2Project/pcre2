@@ -100,6 +100,7 @@ static int regression_tests(void);
 static int invalid_utf8_regression_tests(void);
 static int invalid_utf16_regression_tests(void);
 static int invalid_utf32_regression_tests(void);
+static int guardpage_tests(void);
 
 int
 main(void)
@@ -119,7 +120,7 @@ main(void)
   }
 
   return regression_tests() | invalid_utf8_regression_tests() | invalid_utf16_regression_tests() |
-         invalid_utf32_regression_tests();
+         invalid_utf32_regression_tests() | guardpage_tests();
 }
 
 /* --------------------------------------------------------------------------------------- */
@@ -2857,5 +2858,428 @@ invalid_utf32_regression_tests(void)
 }
 
 #endif /* SUPPORT_UNICODE && SUPPORT_PCRE2_32 */
+
+
+/* ---------------------------------------------------------------------------------------
+Guard-page tests for the SIMD character scanners.
+--------------------------------------------------------------------------------------- */
+
+/* The SIMD fast paths (fast_forward_char_simd, fast_requested_char_simd and
+   fast_forward_char_pair_simd) read a whole vector block per iteration. Every
+   backend must arrange for each byte read to lie in a naturally aligned block
+   that also contains a byte of the subject: such a block never crosses a page
+   boundary, so a subject ending exactly at a page boundary cannot make the
+   loads fault on the unmapped page after it. A regression in any backend (for
+   example loading a full block at an unaligned STR_PTR) reads past the end of
+   the subject and crashes with SIGSEGV when the next page is inaccessible.
+   malloc-based subjects never catch this, because the bytes past the end are
+   readable heap memory.
+
+   Each test places the subject against an inaccessible page, either ending
+   at the boundary of a writable page with a PROT_NONE page after it, or
+   starting at the beginning of one with a PROT_NONE page before it, and runs
+   every SIMD entry point through pcre2_jit_match. The outcome and the match
+   start are compared with the interpreter, which needs a second, separately
+   compiled pattern: once a pattern carries JIT code, pcre2_match() runs that
+   code instead of the interpreter. The subject lengths span more than one
+   16-byte block (the block size of the SIMD scanners), with and without a
+   match, so both the first (unaligned start) block and the main loop blocks
+   are covered on every entry point and at every enabled code unit width.
+
+   Each case runs in a forked child, so a fault is reported as a test failure
+   instead of killing the whole test program. */
+
+#if !defined _WIN32 && (defined SUPPORT_PCRE2_8 || defined SUPPORT_PCRE2_16 || \
+    defined SUPPORT_PCRE2_32)
+
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+/* Placement of the subject inside the writable page:
+   0: ends at the page boundary, an inaccessible page follows (loads
+      past the end of the subject must not fault);
+   1: starts at the page boundary, an inaccessible page precedes it
+      (pair scanner windows reaching below the subject start must not
+      fault);
+   2: like 0, but the bytes before the subject are filled with the
+      characters of the pattern. The scanners read the whole 16-byte
+      block the subject starts in, so these bytes are compared too and
+      must be discarded; with zero bytes there (as in 0) a missing
+      prefix mask would go unnoticed. */
+#define GP_PLACEMENTS 3
+
+static unsigned char *gp_subject_base;
+static long gp_page_size;
+
+static void *
+gp_subject_ptr(int width, int length, int place)
+{
+  if (place != 1)
+    return gp_subject_base + 2 * gp_page_size - (size_t)length * (width / 8);
+  return gp_subject_base + gp_page_size;
+}
+
+/* Describes a placement in the failure messages. */
+static const char *
+gp_placement_name(int place)
+{
+  if (place == 0) return "ending at a page boundary";
+  if (place == 1) return "starting at a page boundary";
+  return "ending at a page boundary, prefixed with pattern characters";
+}
+
+/* Maximum subject length swept, in code units. Lengths from the pattern
+   tail length up to GP_MAX_LEN are tested, which spans several 16-byte
+   blocks at every width. */
+#define GP_MAX_LEN 48
+
+/* Code units filled before the subject in placement 2. Two 16-byte blocks
+   at the 8-bit width (32 bytes), more at the wider widths since the count
+   is in code units; that covers the block the subject starts in and the
+   block the pair scanner's second window reaches into at every width. The
+   fill stays well inside the writable page. */
+#define GP_PREFIX_UNITS 32
+
+/* Patterns exercising one SIMD entry point each: a single character
+   (fast_forward_char_simd), a character pair (fast_forward_char_pair_simd,
+   whose second compare window at -diff is the most fragile part), and an
+   anchored pattern with a required last character (fast_requested_char_simd).
+*/
+struct guardpage_test_case
+{
+  const char *pattern;
+  const char *tail;
+  /* TRUE for a pattern anchored at the start: its match begins at
+     offset 0, while an unanchored one matches at the tail, i.e. at
+     length - strlen(tail). */
+  int anchored;
+};
+
+static const struct guardpage_test_case guardpage_test_cases[] =
+{
+  { "a", "a", 0 },
+  { "ab", "ab", 0 },
+  { "\\A.*z", "z", 1 },
+  { NULL, NULL, 0 }
+};
+
+static int
+guardpage_tests(void)
+{
+  long page_size;
+  unsigned char *gp_buffer;
+  int total = 0;
+  int successful = 0;
+  const struct guardpage_test_case *current;
+
+  page_size = sysconf(_SC_PAGESIZE);
+  if (page_size <= 0 || ((unsigned long)page_size & 0xf) != 0)
+  {
+    printf("SIMD guard page tests skipped: unsupported page size %ld\n", page_size);
+    return 0;
+  }
+
+  /* Three pages: inaccessible, writable for the subject, inaccessible. */
+  gp_buffer = (unsigned char *)mmap(NULL, (size_t)page_size * 3, PROT_NONE,
+    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (gp_buffer == MAP_FAILED || mprotect(gp_buffer + page_size,
+    (size_t)page_size, PROT_READ | PROT_WRITE) != 0)
+  {
+    printf("SIMD guard page tests skipped: mmap/mprotect failed\n");
+    if (gp_buffer != MAP_FAILED) munmap(gp_buffer, (size_t)page_size * 3);
+    return 0;
+  }
+  gp_subject_base = gp_buffer;
+  gp_page_size = page_size;
+
+  printf("Running SIMD guard page tests\n");
+
+  for (current = guardpage_test_cases; current->pattern != NULL; current++)
+  {
+    int is_match;
+    int min_length;
+    int place;
+    int test_width;
+    int width_index;
+
+    /* Every enabled code unit width. */
+    int widths[3];
+    int width_count = 0;
+#if defined SUPPORT_PCRE2_8
+    widths[width_count++] = 8;
+#endif
+#if defined SUPPORT_PCRE2_16
+    widths[width_count++] = 16;
+#endif
+#if defined SUPPORT_PCRE2_32
+    widths[width_count++] = 32;
+#endif
+
+    for (width_index = 0; width_index < width_count; width_index++)
+    {
+      test_width = widths[width_index];
+
+    /* The shortest subject that can hold the pattern tail, so that every
+       length tested is a real one: a shorter subject could not contain a
+       match and the child would have had to round it up, leaving the
+       parent to count and report a case that never ran. */
+    min_length = (int)strlen(current->tail);
+
+    for (place = 0; place < GP_PLACEMENTS; place++)
+    for (is_match = 0; is_match <= 1; is_match++)
+    {
+      int length;
+
+      /* Lengths min_length..GP_MAX_LEN code units. */
+      for (length = min_length; length <= GP_MAX_LEN; length++)
+      {
+        pid_t pid;
+        int status;
+
+        total++;
+        pid = fork();
+
+        if (pid == 0)
+        {
+          /* Child: run one case; any crash (SIGSEGV) is turned into a
+             non-zero/waitable status by the parent. */
+          int tail_len = (int)strlen(current->tail);
+          int jit_result = 0;
+          int interp_result = 0;
+          int jit_start = -1;
+          int interp_start = -1;
+          int expected_start;
+          int i;
+
+          /* Fill the code units before the subject with every character the
+             pattern can match, so that a scanner which fails to mask the
+             start of its first block reports a match before the subject.
+             GP_PREFIX_UNITS is well inside the writable page. Exactly one
+             of these blocks applies to the width being tested. */
+#if defined SUPPORT_PCRE2_8
+          if (place == 2 && test_width == 8)
+          {
+            PCRE2_UCHAR8 *unit = (PCRE2_UCHAR8 *)gp_subject_ptr(8, length, place);
+            for (i = 1; i <= GP_PREFIX_UNITS; i++) unit[-i] = (PCRE2_UCHAR8)"abz"[i % 3];
+          }
+#endif
+#if defined SUPPORT_PCRE2_16
+          if (place == 2 && test_width == 16)
+          {
+            PCRE2_UCHAR16 *unit = (PCRE2_UCHAR16 *)gp_subject_ptr(16, length, place);
+            for (i = 1; i <= GP_PREFIX_UNITS; i++) unit[-i] = (PCRE2_UCHAR16)"abz"[i % 3];
+          }
+#endif
+#if defined SUPPORT_PCRE2_32
+          if (place == 2 && test_width == 32)
+          {
+            PCRE2_UCHAR32 *unit = (PCRE2_UCHAR32 *)gp_subject_ptr(32, length, place);
+            for (i = 1; i <= GP_PREFIX_UNITS; i++) unit[-i] = (PCRE2_UCHAR32)"abz"[i % 3];
+          }
+#endif
+
+          /* Build the subject: 'x' filler, with the pattern at the end when
+             a match is wanted, or a non-matching tail otherwise. Exactly one
+             of these blocks applies to the width being tested. */
+#if defined SUPPORT_PCRE2_8
+          if (test_width == 8)
+          {
+            PCRE2_UCHAR8 *subject = (PCRE2_UCHAR8 *)gp_subject_ptr(test_width, length, place);
+            for (i = 0; i < length; i++) subject[i] = (PCRE2_UCHAR8)'x';
+            if (is_match && length >= tail_len)
+              for (i = 0; i < tail_len; i++)
+                subject[length - tail_len + i] = (PCRE2_UCHAR8)current->tail[i];
+            else
+              subject[length - 1] = (PCRE2_UCHAR8)'q';
+          }
+#endif
+#if defined SUPPORT_PCRE2_16
+          if (test_width == 16)
+          {
+            PCRE2_UCHAR16 *subject = (PCRE2_UCHAR16 *)gp_subject_ptr(test_width, length, place);
+            for (i = 0; i < length; i++) subject[i] = (PCRE2_UCHAR16)'x';
+            if (is_match && length >= tail_len)
+              for (i = 0; i < tail_len; i++)
+                subject[length - tail_len + i] = (PCRE2_UCHAR16)current->tail[i];
+            else
+              subject[length - 1] = (PCRE2_UCHAR16)'q';
+          }
+#endif
+#if defined SUPPORT_PCRE2_32
+          if (test_width == 32)
+          {
+            PCRE2_UCHAR32 *subject = (PCRE2_UCHAR32 *)gp_subject_ptr(test_width, length, place);
+            for (i = 0; i < length; i++) subject[i] = (PCRE2_UCHAR32)'x';
+            if (is_match && length >= tail_len)
+              for (i = 0; i < tail_len; i++)
+                subject[length - tail_len + i] = (PCRE2_UCHAR32)current->tail[i];
+            else
+              subject[length - 1] = (PCRE2_UCHAR32)'q';
+          }
+#endif
+
+          /* Compile, JIT compile, and match against both engines. Exactly
+             one of these blocks matches the width selected by the loop. */
+#if defined SUPPORT_PCRE2_8
+          if (test_width == 8)
+          {
+            int errorcode;
+            PCRE2_SIZE erroroffset;
+            pcre2_code_8 *jit_code, *interp_code;
+            pcre2_match_data_8 *mdata;
+            PCRE2_SPTR8 subject = (PCRE2_SPTR8)
+              gp_subject_ptr(test_width, length, place);
+
+            /* Two separate compiled patterns: once a pattern carries JIT
+               code, pcre2_match() runs that instead of the interpreter. */
+            jit_code = pcre2_compile_8((PCRE2_SPTR8)current->pattern,
+              PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
+            interp_code = pcre2_compile_8((PCRE2_SPTR8)current->pattern,
+              PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
+            if (jit_code == NULL || interp_code == NULL) _exit(2);
+            if (pcre2_jit_compile_8(jit_code, PCRE2_JIT_COMPLETE) != 0) _exit(2);
+            mdata = pcre2_match_data_create_from_pattern_8(jit_code, NULL);
+            jit_result = (int)pcre2_jit_match_8(jit_code, subject, length, 0, 0, mdata, NULL);
+            jit_start = jit_result > 0 ? (int)pcre2_get_ovector_pointer_8(mdata)[0] : -1;
+            interp_result = (int)pcre2_match_8(interp_code, subject, length, 0, 0, mdata, NULL);
+            interp_start = interp_result > 0 ? (int)pcre2_get_ovector_pointer_8(mdata)[0] : -1;
+            pcre2_match_data_free_8(mdata);
+            pcre2_code_free_8(jit_code);
+            pcre2_code_free_8(interp_code);
+          }
+#endif
+#if defined SUPPORT_PCRE2_16
+          if (test_width == 16)
+          {
+            int errorcode;
+            PCRE2_SIZE erroroffset;
+            PCRE2_UCHAR16 pattern16[8];
+            pcre2_code_16 *jit_code, *interp_code;
+            pcre2_match_data_16 *mdata;
+            PCRE2_SPTR16 subject = (PCRE2_SPTR16)
+              gp_subject_ptr(test_width, length, place);
+
+            for (i = 0; i <= (int)strlen(current->pattern); i++)
+              pattern16[i] = (PCRE2_UCHAR16)current->pattern[i];
+
+            /* Two separate compiled patterns, see the 8-bit block. */
+            jit_code = pcre2_compile_16(pattern16, PCRE2_ZERO_TERMINATED, 0,
+              &errorcode, &erroroffset, NULL);
+            interp_code = pcre2_compile_16(pattern16, PCRE2_ZERO_TERMINATED, 0,
+              &errorcode, &erroroffset, NULL);
+            if (jit_code == NULL || interp_code == NULL) _exit(2);
+            if (pcre2_jit_compile_16(jit_code, PCRE2_JIT_COMPLETE) != 0) _exit(2);
+            mdata = pcre2_match_data_create_from_pattern_16(jit_code, NULL);
+            jit_result = (int)pcre2_jit_match_16(jit_code, subject, length, 0, 0, mdata, NULL);
+            jit_start = jit_result > 0 ? (int)pcre2_get_ovector_pointer_16(mdata)[0] : -1;
+            interp_result = (int)pcre2_match_16(interp_code, subject, length, 0, 0, mdata, NULL);
+            interp_start = interp_result > 0 ? (int)pcre2_get_ovector_pointer_16(mdata)[0] : -1;
+            pcre2_match_data_free_16(mdata);
+            pcre2_code_free_16(jit_code);
+            pcre2_code_free_16(interp_code);
+          }
+#endif
+#if defined SUPPORT_PCRE2_32
+          if (test_width == 32)
+          {
+            int errorcode;
+            PCRE2_SIZE erroroffset;
+            PCRE2_UCHAR32 pattern32[8];
+            pcre2_code_32 *jit_code, *interp_code;
+            pcre2_match_data_32 *mdata;
+            PCRE2_SPTR32 subject = (PCRE2_SPTR32)
+              gp_subject_ptr(test_width, length, place);
+
+            for (i = 0; i <= (int)strlen(current->pattern); i++)
+              pattern32[i] = (PCRE2_UCHAR32)current->pattern[i];
+
+            /* Two separate compiled patterns, see the 8-bit block. */
+            jit_code = pcre2_compile_32(pattern32, PCRE2_ZERO_TERMINATED, 0,
+              &errorcode, &erroroffset, NULL);
+            interp_code = pcre2_compile_32(pattern32, PCRE2_ZERO_TERMINATED, 0,
+              &errorcode, &erroroffset, NULL);
+            if (jit_code == NULL || interp_code == NULL) _exit(2);
+            if (pcre2_jit_compile_32(jit_code, PCRE2_JIT_COMPLETE) != 0) _exit(2);
+            mdata = pcre2_match_data_create_from_pattern_32(jit_code, NULL);
+            jit_result = (int)pcre2_jit_match_32(jit_code, subject, length, 0, 0, mdata, NULL);
+            jit_start = jit_result > 0 ? (int)pcre2_get_ovector_pointer_32(mdata)[0] : -1;
+            interp_result = (int)pcre2_match_32(interp_code, subject, length, 0, 0, mdata, NULL);
+            interp_start = interp_result > 0 ? (int)pcre2_get_ovector_pointer_32(mdata)[0] : -1;
+            pcre2_match_data_free_32(mdata);
+            pcre2_code_free_32(jit_code);
+            pcre2_code_free_32(interp_code);
+          }
+#endif
+
+          /* The JIT must agree with the interpreter (same outcome, and the
+             same match start) and both must match the intent: a match is
+             expected exactly when the subject ends with the pattern tail,
+             which holds whenever is_match and length >= tail_len. */
+          expected_start = current->anchored ? 0 : length - tail_len;
+          if (jit_result != interp_result) _exit(1);
+          if (jit_result > 0 && (jit_start != interp_start ||
+              jit_start != expected_start)) _exit(1);
+          if (is_match && length >= tail_len && jit_result < 0) _exit(1);
+          if (!(is_match && length >= tail_len) &&
+              jit_result != PCRE2_ERROR_NOMATCH) _exit(1);
+          _exit(0);
+        }
+
+        /* Parent. */
+        waitpid(pid, &status, 0);
+
+        if (WIFSIGNALED(status))
+        {
+          printf("\nSIMD guard page test crashed (%s) at width %d, length %d, %s, "
+                 "subject %s: [%d] '%s'\n",
+            WTERMSIG(status) == SIGSEGV ? "SIGSEGV" : "signal",
+            test_width, length, is_match ? "match" : "no match",
+            gp_placement_name(place), total, current->pattern);
+        }
+        else if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        {
+          printf("\nSIMD guard page test failed (exit %d) at width %d, length %d, %s, "
+                 "subject %s: [%d] '%s'\n",
+            WIFEXITED(status) ? WEXITSTATUS(status) : -1,
+            test_width, length, is_match ? "match" : "no match",
+            gp_placement_name(place), total, current->pattern);
+        }
+        else
+        {
+          successful++;
+          printf(".");
+          if ((total % 60) == 0) printf("\n");
+          fflush(stdout);
+        }
+      }
+    }
+    } /* width_index */
+  }
+
+  if ((total % 60) != 0) printf("\n");
+
+  munmap(gp_buffer, (size_t)page_size * 3);
+
+  if (total == successful)
+  {
+    printf("All SIMD guard page tests are successfully passed.\n");
+    return 0;
+  }
+
+  printf("SIMD guard page successful test ratio: %d%% (%d failed)\n",
+    successful * 100 / total, total - successful);
+  return 1;
+}
+
+#else /* _WIN32 or no SUPPORT_PCRE2_* */
+
+static int
+guardpage_tests(void)
+{
+  return 0;
+}
+
+#endif /* !_WIN32 && SUPPORT_PCRE2_* */
 
 /* End of pcre2_jit_test.c */
