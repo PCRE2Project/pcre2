@@ -2120,7 +2120,7 @@ extend_inputline(FILE *f, uint8_t *start, const char *prompt)
       /* Read the next line by normal means, prompting if the file is a tty. */
 
       if (INTERACTIVE(f))
-        cfprintf(clr_prompt, stdout, "%s", prompt);
+        cfprintf(clr_prompt, stdout, "%s ", prompt);
       if (fgets((char *)here, rlen_trunc, f) == NULL)
         return (here == start) ? NULL : start;
 
