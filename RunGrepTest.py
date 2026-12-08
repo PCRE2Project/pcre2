@@ -1312,6 +1312,11 @@ output([*pcre2grep_args, "-B1", "-na", "--newline=nul", "^(abc|def)", "testNinpu
 write_test_output(b"---------------------------- Test N8 -----------------------------\r\n")
 output([*pcre2grep_args, "-na", "--newline=anycrlf", "^a", srcdir / "testdata" / "grepinputBad8_Trail"])
 
+write_test_output(b"---------------------------- Test N9 -----------------------------\r\n")
+Path("testNinputgrep").write_bytes(b"abc\rdef\r\nghi\njkl\rmno\rpqr\r")
+output([*pcre2grep_args, "-B1", "-n", "-N", "CR", "ghi", "testNinputgrep"])
+output([*pcre2grep_args, "-C1", "-n", "-N", "CR", "^mno", "testNinputgrep"])
+
 write_test_output(b"\n")
 if not compare(srcdir / "testdata" / "grepoutputN", "testtrygrep"):
     sys.exit(1)

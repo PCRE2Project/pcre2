@@ -1783,7 +1783,7 @@ previous_line(char *p, char *startptr)
 
   case PCRE2_NEWLINE_CR:
     p--;
-    while (p > startptr && p[-1] != '\n')
+    while (p > startptr && p[-1] != '\r')
       p--;
     return p;
 
