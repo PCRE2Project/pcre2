@@ -2249,4 +2249,61 @@ No match
     \x80\x80a
 No match
 
+# A newline search in invalid-UTF mode must not read beyond the end of the
+# subject when it ends inside, or just after, a multi-byte character.
+
+/a/firstline,match_invalid_utf,newline=cr
+    \x{e9}
+No match
+    a\xc2
+ 0: a
+    \x80
+No match
+    b\x{2028}a
+ 0: a
+
+/a/firstline,match_invalid_utf,newline=lf
+    \x{e9}
+No match
+    a\xc2
+ 0: a
+    b\x{2028}a
+ 0: a
+
+/a/firstline,match_invalid_utf,newline=anycrlf
+    \x{e9}
+No match
+    \xe2\x80
+No match
+
+/a/firstline,match_invalid_utf,newline=nul
+    \x{e9}
+No match
+    a\xf0\x90
+ 0: a
+
+/a/firstline,match_invalid_utf,newline=any
+    \x{e9}
+No match
+    a\xc2
+ 0: a
+    b\x{2028}a
+No match
+
+/^\N/m,match_invalid_utf,newline=lf
+    x\x{e9}\=offset=1
+No match
+    x\xc2\=offset=1
+No match
+
+/^\N/m,match_invalid_utf,newline=cr
+    x\x{e9}\=offset=1
+No match
+
+/^a/m,match_invalid_utf,newline=any
+    b\x{85}a
+ 0: a
+    b\x{2028}\xc2
+No match
+
 # End of testinput10

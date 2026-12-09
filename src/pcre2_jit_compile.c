@@ -4567,6 +4567,14 @@ peek_char_back(compiler_common *common, sljit_u32 max, jump_list **backtracks)
 #endif /* SUPPORT_UNICODE */
 }
 
+/* READ_CHAR_NEWLINE is only for searching for a newline (the FIRSTLINE scan
+and the multiline ^ fast-forward), and is never used with backtracks. CRLF is
+handled by those callers and never reaches read_char(). ANY is fully decoded.
+That leaves CR, LF, NUL, and ANYCRLF, whose newline characters are all ASCII,
+so in 8-bit invalid-UTF mode read_char() does not decode: TMP1 holds the raw
+code unit and STR_PTR advances by one code unit, possibly stopping inside a
+multi-byte character. A code unit of 0x80 or more never matches the newline. */
+
 #define READ_CHAR_UPDATE_STR_PTR 0x1
 #define READ_CHAR_UTF8_NEWLINE   0x2
 #define READ_CHAR_NEWLINE        (READ_CHAR_UPDATE_STR_PTR | READ_CHAR_UTF8_NEWLINE)
@@ -4607,6 +4615,7 @@ read_char(compiler_common *common, sljit_u32 min, sljit_u32 max, jump_list **bac
     {
       if ((options & READ_CHAR_UTF8_NEWLINE) && common->nltype != NLTYPE_ANY)
       {
+        SLJIT_ASSERT(backtracks == NULL);
         SLJIT_ASSERT(common->nltype != NLTYPE_FIXED || common->newline < 128);
         return;
       }
@@ -5377,7 +5386,8 @@ do_utfreadchar_invalid(compiler_common *common)
 static void
 do_utfreadnewline_invalid(compiler_common *common)
 {
-  /* Slow decoding a UTF-8 character, specialized for newlines.
+  /* Slow decoding a UTF-8 character, specialized for newlines. Only used for
+  NLTYPE_ANY; read_char() handles the other newline types without calling it.
   TMP1 contains the first byte of the character (>= 0x80). Return
   char value in TMP1. */
   DEFINE_COMPILER;
