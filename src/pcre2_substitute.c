@@ -1969,4 +1969,13 @@ PTREXIT:
   goto EXIT;
 }
 
+/* These #undefs are here to enable unity builds with CMake. */
+
+#undef PCRE2_CHAR_INVALID
+#undef UTF_SURROGATE_MIN
+#undef UTF_SURROGATE_MAX
+#undef MIN_UTF8_LEAD_BYTE
+#undef MAX_UTF8_LEAD_BYTE
+#undef GETCHARINC_INVALID
+
 /* End of pcre2_substitute.c */

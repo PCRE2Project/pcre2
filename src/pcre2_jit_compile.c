@@ -15578,4 +15578,9 @@ pcre2_jit_compile(pcre2_code *code, uint32_t options)
 #include "pcre2_jit_match_inc.h"
 #include "pcre2_jit_misc_inc.h"
 
+/* These #undefs are here to enable unity builds with CMake. */
+
+#undef GETCHARINC_INVALID
+#undef GETCHARBACK_INVALID
+
 /* End of pcre2_jit_compile.c */
