@@ -191,9 +191,15 @@ available via the API is a bound on the backward extent of lookbehinds in a
 pattern, including nesting. The value returned by calling
 <code class="function pcre2-api rouge"><span class="nf">pcre2_pattern_info()</span></code> with the <code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MAXLOOKBEHIND</span></code> option is in
 characters, not code units. For example, <code class="regex rouge"><span class="pcre2-semantic">(?&lt;=(?&lt;!b)a)</span></code> returns two.
+The bound also includes the preceding context needed by multiline
+<code class="regex rouge"><span class="pcre2-semantic">^</span></code>, whether or not <code class="constant pcre2-api rouge"><span class="no">PCRE2_ALT_CIRCUMFLEX</span></code> is set. That option
+allows the anchor to match immediately after a newline at the end of the
+subject; it is not required for matching after a newline within the subject.
 This is not a general bound on all backward inspection: <code class="regex rouge"><span class="pcre2-semantic">\X</span></code> can
 inspect an arbitrarily long preceding run of regional indicators, and
-recursion through assertions can also have unbounded backward extent.</p>
+recursion through assertions can also have unbounded backward extent.
+Scan substring assertions can revisit earlier captures and inspect text
+before them; their capture origins are not included in this bound either.</p>
 <p>In a non-UTF or a 32-bit case, moving back is just a subtraction, but in
 UTF-8 or UTF-16 you have to count characters while moving back through the code
 units.</p></section>

@@ -169,13 +169,13 @@ No match
     \x80ax\=offset=2
  0: x
     \x{dc00}ax\=offset=2
- 0: x
+Failed: error -26: UTF-16 error: isolated low surrogate at offset 0
 
 /(?<=\ba)x/utf,ucp
     \x80ax\=offset=2
  0: x
     \x{dc00}ax\=offset=2
- 0: x
+Failed: error -26: UTF-16 error: isolated low surrogate at offset 0
 
 /(?<=(?<=.)b)c/utf
     \x80bc\=offset=2
@@ -202,19 +202,19 @@ Failed: error -26: UTF-16 error: isolated low surrogate at offset 0
     \x80a\=offset=1
 No match
     \x{dc00}a\=offset=1
-No match
+Failed: error -26: UTF-16 error: isolated low surrogate at offset 0
 
 /^/m,utf,newline=anycrlf
     \x80a\=offset=1
 No match
     \x{dc00}a\=offset=1
-No match
+Failed: error -26: UTF-16 error: isolated low surrogate at offset 0
 
 /(?<=^a)x/m,utf,newline=any
     \x80ax\=offset=2
 No match
     \x{dc00}ax\=offset=2
-No match
+Failed: error -26: UTF-16 error: isolated low surrogate at offset 0
 
 # ---------------------------------------------------- 
 

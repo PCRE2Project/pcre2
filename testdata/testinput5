@@ -3859,4 +3859,49 @@
   )/x,utf
     ABC\=offset=2
 
+# Implicit backward reads must contribute inside lookbehinds and lookaheads.
+
+/(?<=\bA)B/utf
+    zAB\=offset=2
+    zAB\=offset=2,dfa
+
+/(?<=\BA)B/utf
+    zAB\=offset=2
+    zAB\=offset=2,dfa
+
+/(?<=(?=\b)A)B/utf
+    zAB\=offset=2
+
+/(?<=(?&g))B(?(DEFINE)(?<g>\bA))/utf
+    zAB\=offset=2
+
+/(?<=(?=(?&g))A)B(?(DEFINE)(?<g>\bA))/utf
+    zAB\=offset=2
+
+/(?<=\b.)\d/utf,ucp,global
+    \x{100}12
+    \x{10000}12
+
+/(?<=\B.)\d/utf,ucp,global
+    \x{100}12
+    \x{10000}12
+
+/(?<=\b.)\d/utf,ucp,ascii_bsw,global
+    \x{100}12
+
+/(*ANY)(?m)^abc/utf
+    x\nabc\=offset=2
+    x\nab\=offset=2,ph
+    x\nab\=offset=2,ph,dfa
+
+/(*ANY)(?m)^a/utf,alt_circumflex
+    aa\na\=offset=3
+    aa\na\=offset=3,dfa
+    \x{2028}\=ph
+    \x{2028}\=ph,dfa
+
+/(*ANYCRLF)(?m)(?<=^A)B/utf
+    \r\nAB\=offset=3
+    \r\nAB\=offset=3,dfa
+
 # End of testinput5

@@ -2187,15 +2187,15 @@ No match
 
 /^/m,utf,newline=any
     \x{dc00}a\=offset=1,no_jit
-No match
+Failed: error -27: UTF-32 error: code points 0xd800-0xdfff are not defined at offset 0
 
 /^/m,utf,newline=anycrlf
     \x{dc00}a\=offset=1,no_jit
-No match
+Failed: error -27: UTF-32 error: code points 0xd800-0xdfff are not defined at offset 0
 
 /(?<=^a)x/m,utf,newline=any
     \x{dc00}ax\=offset=2,no_jit
-No match
+Failed: error -27: UTF-32 error: code points 0xd800-0xdfff are not defined at offset 0
 
 /^a/m,utf,newline=any,match_invalid_utf
     \x{dc00}a

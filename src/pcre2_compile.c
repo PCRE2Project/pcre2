@@ -3462,7 +3462,7 @@ parse_regex(PCRE2_SPTR ptr, uint32_t options, uint32_t xoptions, BOOL *has_lookb
 
   if ((xoptions & PCRE2_EXTRA_MATCH_LINE) != 0)
   {
-    *parsed_pattern++ = META_CIRCUMFLEX;
+    *parsed_pattern++ = META_CIRCUMFLEX | (options & PCRE2_MULTILINE);
     *parsed_pattern++ = META_NOCAPTURE;
   }
   else if ((xoptions & PCRE2_EXTRA_MATCH_WORD) != 0)
@@ -4136,7 +4136,7 @@ parse_regex(PCRE2_SPTR ptr, uint32_t options, uint32_t xoptions, BOOL *has_lookb
       /* ---- Single-character special items ---- */
 
     case CHAR_CIRCUMFLEX_ACCENT:
-      *parsed_pattern++ = META_CIRCUMFLEX;
+      *parsed_pattern++ = META_CIRCUMFLEX | (options & PCRE2_MULTILINE);
       break;
 
     case CHAR_DOLLAR_SIGN:
@@ -6490,6 +6490,27 @@ version_condition_is_true(const uint32_t *pptr)
 }
 
 
+
+/*************************************************
+*      Backward extent of simple assertions      *
+*************************************************/
+
+/* ANY and ANYCRLF can inspect both characters of CRLF. \A does not read a
+character, but retains its one-character registration for partial matching. */
+
+static int
+get_implicit_lookbehind(uint32_t meta, compile_block *cb)
+{
+  if (meta == (META_CIRCUMFLEX | PCRE2_MULTILINE))
+    return cb->nltype == NLTYPE_FIXED ? (int)cb->nllen : 2;
+  if (meta == (META_ESCAPE | ESC_A) || meta == (META_ESCAPE | ESC_b) ||
+      meta == (META_ESCAPE | ESC_B))
+    return 1;
+  return 0;
+}
+
+
+
 /*************************************************
 *           Compile one branch                   *
 *************************************************/
@@ -6718,6 +6739,9 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
     case META_CIRCUMFLEX:
       if ((options & PCRE2_MULTILINE) != 0)
       {
+        int extent = get_implicit_lookbehind(*pptr, cb);
+        if (extent > cb->max_lookbehind)
+          cb->max_lookbehind = extent;
         if (firstcuflags == REQ_UNSET)
           zerofirstcuflags = firstcuflags = REQ_NONE;
         *code++ = OP_CIRCM;
@@ -10290,7 +10314,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *extraptr, int *errcodeptr
     uint32_t group = 0;
     uint32_t itemlength = 0;
     uint32_t itemminlength = 0;
-    int itemextra = 0;
+    int itemextra = get_implicit_lookbehind(*pptr, cb);
     BOOL isbackref = FALSE;
     BOOL isconditional = FALSE;
 
@@ -10849,6 +10873,13 @@ check_lookbehinds(uint32_t *pptr, uint32_t **retptr, BOOL stop_at_alt, int *maxp
   {
     if (*pptr < META_END)
       continue; // Literal
+
+    if (maxptr != NULL)
+    {
+      int extent = get_implicit_lookbehind(*pptr, cb);
+      if (extent > maxlookbehind)
+        maxlookbehind = extent;
+    }
 
     switch (META_CODE(*pptr))
     {

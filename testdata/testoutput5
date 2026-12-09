@@ -4276,6 +4276,7 @@ No match
 
 /^s?c/Iim,utf
 Capture group count = 0
+Max lookbehind = 1
 Options: caseless multiline utf
 First code unit at start or follows newline
 Last code unit = 'c' (caseless)
@@ -8807,5 +8808,71 @@ No match
   )/x,utf
     ABC\=offset=2
  0: C
+
+# Implicit backward reads must contribute inside lookbehinds and lookaheads.
+
+/(?<=\bA)B/utf
+    zAB\=offset=2
+No match
+    zAB\=offset=2,dfa
+No match
+
+/(?<=\BA)B/utf
+    zAB\=offset=2
+ 0: B
+    zAB\=offset=2,dfa
+ 0: B
+
+/(?<=(?=\b)A)B/utf
+    zAB\=offset=2
+No match
+
+/(?<=(?&g))B(?(DEFINE)(?<g>\bA))/utf
+    zAB\=offset=2
+No match
+
+/(?<=(?=(?&g))A)B(?(DEFINE)(?<g>\bA))/utf
+    zAB\=offset=2
+No match
+
+/(?<=\b.)\d/utf,ucp,global
+    \x{100}12
+ 0: 1
+    \x{10000}12
+ 0: 1
+
+/(?<=\B.)\d/utf,ucp,global
+    \x{100}12
+ 0: 2
+    \x{10000}12
+ 0: 2
+
+/(?<=\b.)\d/utf,ucp,ascii_bsw,global
+    \x{100}12
+ 0: 2
+
+/(*ANY)(?m)^abc/utf
+    x\nabc\=offset=2
+ 0: abc
+    x\nab\=offset=2,ph
+Partial match: ab
+    x\nab\=offset=2,ph,dfa
+Partial match: ab
+
+/(*ANY)(?m)^a/utf,alt_circumflex
+    aa\na\=offset=3
+ 0: a
+    aa\na\=offset=3,dfa
+ 0: a
+    \x{2028}\=ph
+Partial match: 
+    \x{2028}\=ph,dfa
+Partial match: 
+
+/(*ANYCRLF)(?m)(?<=^A)B/utf
+    \r\nAB\=offset=3
+ 0: B
+    \r\nAB\=offset=3,dfa
+ 0: B
 
 # End of testinput5

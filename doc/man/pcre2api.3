@@ -3230,14 +3230,19 @@ longer. \f(CI\(rsA\fP also registers a one\-character lookbehind, though it does
 actually inspect the previous character.
 .RS 25
 .sp
+In multiline mode, \f(CI^\fP registers one character for a single\-character
+newline convention, or two for CRLF, ANY, or ANYCRLF. These implicit backward
+extents also contribute when they occur inside lookbehinds or lookaheads.
+.sp
 For example, the pattern \f(CI(?<=a(?<=ba)c)\fP returns 3: the
 outer lookbehind moves back two characters, matches one, then the nested
 lookbehind moves back two more. The bound can be conservative when variable
 lengths or lookaheads are involved, and can exceed the limit of 65535 on an
 individual fixed\-length lookbehind branch. It does not bound unbounded
 backward inspection, such as the regional\-indicator scan performed by
-\f(CI\(rsX\fP, or recursion through nested assertions. It is therefore not a
-general guarantee that earlier subject text can be discarded. See the
+\f(CI\(rsX\fP, or recursion through nested assertions. Nor does it account for
+the origins of captured substrings rescanned by scan substring assertions.
+It is therefore not a general guarantee that earlier subject text can be discarded. See the
 \f(CRpcre2partial\fP
 documentation for a discussion of multi\-segment matching.
 .RE

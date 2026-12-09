@@ -1752,14 +1752,18 @@ largest backward extent, including nested lookbehinds. The third argument should
 integer. The simple assertions <code class="regex rouge"><span class="pcre2-semantic">\b</span></code> and <code class="regex rouge"><span class="pcre2-semantic">\B</span></code> require a one-character lookbehind
 and cause <code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MAXLOOKBEHIND</span></code> to return 1 in the absence of anything
 longer. <code class="regex rouge"><span class="pcre2-semantic">\A</span></code> also registers a one-character lookbehind, though it does not
-actually inspect the previous character.</p><p>For example, the pattern <code class="regex rouge"><span class="pcre2-semantic">(?&lt;=a(?&lt;=ba)c)</span></code> returns 3: the
+actually inspect the previous character.</p><p>In multiline mode, <code class="regex rouge"><span class="pcre2-semantic">^</span></code> registers one character for a single-character
+newline convention, or two for CRLF, ANY, or ANYCRLF. These implicit backward
+extents also contribute when they occur inside lookbehinds or lookaheads.</p>
+<p>For example, the pattern <code class="regex rouge"><span class="pcre2-semantic">(?&lt;=a(?&lt;=ba)c)</span></code> returns 3: the
 outer lookbehind moves back two characters, matches one, then the nested
 lookbehind moves back two more. The bound can be conservative when variable
 lengths or lookaheads are involved, and can exceed the limit of 65535 on an
 individual fixed-length lookbehind branch. It does not bound unbounded
 backward inspection, such as the regional-indicator scan performed by
-<code class="regex rouge"><span class="pcre2-semantic">\X</span></code>, or recursion through nested assertions. It is therefore not a
-general guarantee that earlier subject text can be discarded. See the
+<code class="regex rouge"><span class="pcre2-semantic">\X</span></code>, or recursion through nested assertions. Nor does it account for
+the origins of captured substrings rescanned by scan substring assertions.
+It is therefore not a general guarantee that earlier subject text can be discarded. See the
 <a href="./pcre2partial.html"><code>pcre2partial</code></a>
 documentation for a discussion of multi-segment matching.</p></dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MINLENGTH</span></code></span></dt><dd>If a minimum length for matching subject strings was computed, its value is
 returned. Otherwise the returned value is 0. This value is not computed when

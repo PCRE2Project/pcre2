@@ -550,12 +550,14 @@ Subject length lower bound = 1
 
 /(^a|^b)/Im
 Capture group count = 1
+Max lookbehind = 1
 Options: multiline
 First code unit at start or follows newline
 Subject length lower bound = 1
 
 /(?i)(^a|^b)/Im
 Capture group count = 1
+Max lookbehind = 1
 Options: multiline
 First code unit at start or follows newline
 Subject length lower bound = 1
@@ -659,6 +661,7 @@ Subject length lower bound = 3
 
 /^abc/Im
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 First code unit at start or follows newline
 Last code unit = 'c'
@@ -733,6 +736,7 @@ No match
 
 /(?>^abc)/Im
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 First code unit at start or follows newline
 Last code unit = 'c'
@@ -1347,6 +1351,7 @@ Subject length lower bound = 3
 
 /^ab\n/Igm,aftertext
 Capture group count = 0
+Max lookbehind = 1
 Contains explicit CR or LF match
 Options: multiline
 First code unit at start or follows newline
@@ -3674,6 +3679,7 @@ Subject length lower bound = 2
 
 /^a/Im
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 First code unit at start or follows newline
 Last code unit = 'a'
@@ -6308,6 +6314,7 @@ Subject length lower bound = 1
 
 /^abc/Im,newline=lf
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 Forced newline is LF
 First code unit at start or follows newline
@@ -6331,6 +6338,7 @@ No match
 
 /^abc/Im,newline=crlf
 Capture group count = 0
+Max lookbehind = 2
 Options: multiline
 Forced newline is CRLF
 First code unit at start or follows newline
@@ -6346,6 +6354,7 @@ No match
 
 /^abc/Im,newline=cr
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 Forced newline is CR
 First code unit at start or follows newline
@@ -12295,6 +12304,7 @@ Subject length lower bound = 3
 
 /(?>^abc)/Im
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 First code unit at start or follows newline
 Last code unit = 'c'
@@ -25073,6 +25083,116 @@ No match
 /(?<=A(*FAIL)(?<g>(?<=A)C))|(?&g)/
     AC\=offset=1
  0: C
+
+# Implicit lookbehinds: boundaries, start anchors, and newline conventions.
+
+/(?<=\bA)B/info
+Capture group count = 0
+Max lookbehind = 2
+First code unit = 'B'
+Subject length lower bound = 1
+    zAB\=offset=2
+No match
+
+/(?<=\BA)B/info
+Capture group count = 0
+Max lookbehind = 2
+First code unit = 'B'
+Subject length lower bound = 1
+    zAB\=offset=2
+ 0: B
+
+/(?<=\AA)B/info
+Capture group count = 0
+Max lookbehind = 2
+First code unit = 'B'
+Subject length lower bound = 1
+    AB\=offset=1
+ 0: B
+
+/(*LF)(?m)^a/alt_circumflex,info
+Capture group count = 0
+Max lookbehind = 1
+Options: alt_circumflex
+Forced newline is LF
+First code unit at start or follows newline
+Last code unit = 'a'
+Subject length lower bound = 1
+    \n\=offset=1,ph
+Partial match: 
+    \n\=offset=1,ph,dfa
+Partial match: 
+    \n\=offset=1,ps
+Partial match: 
+
+/(*CRLF)(?m)^a/alt_circumflex,info
+Capture group count = 0
+Max lookbehind = 2
+Options: alt_circumflex
+Forced newline is CRLF
+First code unit at start or follows newline
+Last code unit = 'a'
+Subject length lower bound = 1
+    \r\n\=offset=2,ph
+Partial match: 
+    \r\n\=offset=2,ph,dfa
+Partial match: 
+
+/(*ANY)(?m)(?<=^A)B/info
+Capture group count = 0
+Max lookbehind = 3
+Forced newline is any Unicode newline
+First code unit = 'B'
+Subject length lower bound = 1
+    \r\nAB\=offset=3
+ 0: B
+
+/(*ANYCRLF)(?m)(?<=^A)B/info
+Capture group count = 0
+Max lookbehind = 3
+Forced newline is CR, LF, or CRLF
+First code unit = 'B'
+Subject length lower bound = 1
+    \r\nAB\=offset=3
+ 0: B
+
+/(*CR)(?m)(?<=^A)B/info
+Capture group count = 0
+Max lookbehind = 2
+Forced newline is CR
+First code unit = 'B'
+Subject length lower bound = 1
+    \rAB\=offset=2
+ 0: B
+
+/(*NUL)(?m)(?<=^A)B/info
+Capture group count = 0
+Max lookbehind = 2
+Forced newline is NUL
+First code unit = 'B'
+Subject length lower bound = 1
+    \x00AB\=offset=2
+ 0: B
+
+/(*LF)(?m:(?<=^A))B/info
+Capture group count = 0
+Max lookbehind = 2
+Forced newline is LF
+First code unit = 'B'
+Subject length lower bound = 1
+    \nAB\=offset=2
+ 0: B
+
+/(*LF)(?m:(?-m:(?<=^A)))B/info
+Capture group count = 0
+Max lookbehind = 1
+Forced newline is LF
+First code unit = 'B'
+Subject length lower bound = 1
+    AB\=offset=1
+ 0: B
+    \nAB\=offset=2
+No match
 
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)

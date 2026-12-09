@@ -6160,6 +6160,7 @@ Partial match: 123
 
 /^abc/Im,newline=lf
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 Forced newline is LF
 First code unit at start or follows newline
@@ -6183,6 +6184,7 @@ No match
 
 /^abc/Im,newline=crlf
 Capture group count = 0
+Max lookbehind = 2
 Options: multiline
 Forced newline is CRLF
 First code unit at start or follows newline
@@ -6198,6 +6200,7 @@ No match
     
 /^abc/Im,newline=cr
 Capture group count = 0
+Max lookbehind = 1
 Options: multiline
 Forced newline is CR
 First code unit at start or follows newline

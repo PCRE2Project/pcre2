@@ -2693,14 +2693,20 @@ longer. [.regex]`\A` also registers a one-character lookbehind, though it does n
 actually inspect the previous character.
 
 +
+In multiline mode, [.regex]`^` registers one character for a single-character
+newline convention, or two for CRLF, ANY, or ANYCRLF. These implicit backward
+extents also contribute when they occur inside lookbehinds or lookaheads.
+
++
 For example, the pattern [.regex]`+(?<=a(?<=ba)c)+` returns 3: the
 outer lookbehind moves back two characters, matches one, then the nested
 lookbehind moves back two more. The bound can be conservative when variable
 lengths or lookaheads are involved, and can exceed the limit of 65535 on an
 individual fixed-length lookbehind branch. It does not bound unbounded
 backward inspection, such as the regional-indicator scan performed by
-[.regex]`\X`, or recursion through nested assertions. It is therefore not a
-general guarantee that earlier subject text can be discarded. See the
+[.regex]`\X`, or recursion through nested assertions. Nor does it account for
+the origins of captured substrings rescanned by scan substring assertions.
+It is therefore not a general guarantee that earlier subject text can be discarded. See the
 xref:pcre2partial.adoc[`pcre2partial`]
 documentation for a discussion of multi-segment matching.
 

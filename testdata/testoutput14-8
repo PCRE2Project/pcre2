@@ -175,13 +175,13 @@ No match
 
 /(?<=\ba)x/utf
     \x80ax\=offset=2
- 0: x
+Failed: error -22: UTF-8 error: isolated byte with 0x80 bit set at offset 0
     \x{dc00}ax\=offset=2
 Error -36 (bad UTF-8 offset)
 
 /(?<=\ba)x/utf,ucp
     \x80ax\=offset=2
- 0: x
+Failed: error -22: UTF-8 error: isolated byte with 0x80 bit set at offset 0
     \x{dc00}ax\=offset=2
 Error -36 (bad UTF-8 offset)
 
@@ -208,19 +208,19 @@ Error -36 (bad UTF-8 offset)
 
 /^/m,utf,newline=any
     \x80a\=offset=1
-No match
+Failed: error -22: UTF-8 error: isolated byte with 0x80 bit set at offset 0
     \x{dc00}a\=offset=1
 Error -36 (bad UTF-8 offset)
 
 /^/m,utf,newline=anycrlf
     \x80a\=offset=1
-No match
+Failed: error -22: UTF-8 error: isolated byte with 0x80 bit set at offset 0
     \x{dc00}a\=offset=1
 Error -36 (bad UTF-8 offset)
 
 /(?<=^a)x/m,utf,newline=any
     \x80ax\=offset=2
-No match
+Failed: error -22: UTF-8 error: isolated byte with 0x80 bit set at offset 0
     \x{dc00}ax\=offset=2
 Error -36 (bad UTF-8 offset)
 

@@ -9029,4 +9029,43 @@ a)"xI
 /(?<=A(*FAIL)(?<g>(?<=A)C))|(?&g)/
     AC\=offset=1
 
+# Implicit lookbehinds: boundaries, start anchors, and newline conventions.
+
+/(?<=\bA)B/info
+    zAB\=offset=2
+
+/(?<=\BA)B/info
+    zAB\=offset=2
+
+/(?<=\AA)B/info
+    AB\=offset=1
+
+/(*LF)(?m)^a/alt_circumflex,info
+    \n\=offset=1,ph
+    \n\=offset=1,ph,dfa
+    \n\=offset=1,ps
+
+/(*CRLF)(?m)^a/alt_circumflex,info
+    \r\n\=offset=2,ph
+    \r\n\=offset=2,ph,dfa
+
+/(*ANY)(?m)(?<=^A)B/info
+    \r\nAB\=offset=3
+
+/(*ANYCRLF)(?m)(?<=^A)B/info
+    \r\nAB\=offset=3
+
+/(*CR)(?m)(?<=^A)B/info
+    \rAB\=offset=2
+
+/(*NUL)(?m)(?<=^A)B/info
+    \x00AB\=offset=2
+
+/(*LF)(?m:(?<=^A))B/info
+    \nAB\=offset=2
+
+/(*LF)(?m:(?-m:(?<=^A)))B/info
+    AB\=offset=1
+    \nAB\=offset=2
+
 # End of testinput2

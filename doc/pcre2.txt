@@ -3042,6 +3042,13 @@ INFORMATION ABOUT A COMPILED PATTERN
                                     though it does not actually inspect the
                                     previous character.
 
+                                    In multiline mode, ^ registers one
+                                    character for a single-character newline
+                                    convention, or two for CRLF, ANY, or
+                                    ANYCRLF. These implicit backward extents
+                                    also contribute when they occur inside
+                                    lookbehinds or lookaheads.
+
                                     For example, the pattern (?<=a(?<=ba)c)
                                     returns 3: the outer lookbehind moves back
                                     two characters, matches one, then the
@@ -3053,10 +3060,12 @@ INFORMATION ABOUT A COMPILED PATTERN
                                     It does not bound unbounded backward
                                     inspection, such as the regional-indicator
                                     scan performed by \X, or recursion through
-                                    nested assertions. It is therefore not a
-                                    general guarantee that earlier subject
-                                    text can be discarded. See the
-                                    pcre2partial documentation for a
+                                    nested assertions. Nor does it account for
+                                    the origins of captured substrings
+                                    rescanned by scan substring assertions. It
+                                    is therefore not a general guarantee that
+                                    earlier subject text can be discarded. See
+                                    the pcre2partial documentation for a
                                     discussion of multi-segment matching.
 
            PCRE2_INFO_MINLENGTH     If a minimum length for matching subject
@@ -7483,10 +7492,16 @@ MULTI-SEGMENT MATCHING WITH pcre2_match()
        extent of lookbehinds in a pattern, including nesting. The value
        returned by calling pcre2_pattern_info() with the
        PCRE2_INFO_MAXLOOKBEHIND option is in characters, not code units. For
-       example, (?<=(?<!b)a) returns two. This is not a general bound on all
-       backward inspection: \X can inspect an arbitrarily long preceding run
-       of regional indicators, and recursion through assertions can also have
-       unbounded backward extent.
+       example, (?<=(?<!b)a) returns two. The bound also includes the
+       preceding context needed by multiline ^, whether or not
+       PCRE2_ALT_CIRCUMFLEX is set. That option allows the anchor to match
+       immediately after a newline at the end of the subject; it is not
+       required for matching after a newline within the subject. This is not a
+       general bound on all backward inspection: \X can inspect an arbitrarily
+       long preceding run of regional indicators, and recursion through
+       assertions can also have unbounded backward extent. Scan substring
+       assertions can revisit earlier captures and inspect text before them;
+       their capture origins are not included in this bound either.
 
        In a non-UTF or a 32-bit case, moving back is just a subtraction, but
        in UTF-8 or UTF-16 you have to count characters while moving back

@@ -45,6 +45,13 @@ and therefore unsupported by pcre2_dfa_match(). Lookbehinds in callable groups
 skipped inline by (DEFINE),
 (*ACCEPT), or (*FAIL) are now length-checked.
 
+7. Registered the implicit backward extent of multiline ^ (including both
+characters of CRLF), and included ^, \b, \B, and \A when computing the
+additional extent of nested assertions. This fixes missed and false matches at
+non-zero UTF offsets, including partial matches after an internal newline.
+With PCRE2_ALT_CIRCUMFLEX, it also restores empty partial matches immediately
+after a final newline. UTF validation now includes the newly required prefix.
+
 
 Version 10.49 28-September-2026
 -------------------------------
