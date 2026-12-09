@@ -886,4 +886,45 @@
     b\x{85}a
     b\x{2028}\xc2
 
+# Case forcing in pcre2_substitute() copies invalid UTF-8 sequences unchanged,
+# or passes them to the case callout. Such text can come from the subject outside
+# the match, or from a capture that starts or ends part-way through a character.
+
+/\C/g,utf,substitute_extended,replace=\U$0
+    \x{e9}a
+
+# Each inserted item is checked separately, so a character split between two
+# items is not case-forced.
+
+/(\C)(\C\C)/utf,substitute_extended,replace=<\U$1$2>
+    \x{1e01}
+
+/\C/utf,substitute_extended,substitute_case_callout,replace=\u$0
+    \x{e9}a
+
+/b/utf,substitute_extended,replace=<\U$`>
+    a\xd0b\=offset=2
+    a\xd0b\=offset=2,substitute_case_callout
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'\E|\L$`\E>
+    A\xc3\x89\xe9\x80Bx\xb5c\xd0
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'>
+    x\x{1e01}\x{10428}\xe1\xb8\xf0\x90\x90
+    x\xc0\x80a\xffb\xf8c\xed\xa0\x80d\xf4\x90\x80\x80e\xc3
+    x\xe1\x80
+    x\xc1\xa1a\xe0\x81\xa1b\xf0\x80\x81\xa1c
+    x\xf5\x80\x80\x80c
+    x\xc3a\xf0\x90\x80c
+
+/x/match_invalid_utf,substitute_extended,replace=<\u$'|\l\U$'|\u\L$_>
+    x\x80ab
+    x\xd0ab
+
+/x/match_invalid_utf,substitute_extended,substitute_case_callout,replace=<\l\U$'|\U$'|\u$'>
+    x\x80ab
+    x\xd0ab
+    x\x{e9}ab
+    x\x{10428}ab
+
 # End of testinput10

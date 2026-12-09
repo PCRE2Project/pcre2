@@ -2138,6 +2138,10 @@ groups it captures for use later:</p>
       (?|(?&lt;short&gt;Sat)urday|(?&lt;short&gt;Sun)day) ) )
   # Call the routine. Matches "Saturday,Sat" or "Sunday,Sun".
   (?&amp;weekendday(&lt;short&gt;)),\k&lt;short&gt; )</span></code></pre></div>
+<p>If <code class="regex rouge"><span class="pcre2-semantic">(*ACCEPT)</span></code> ends the called group, the listed groups are returned as they
+are at that point. Any groups that are still open, and were opened within the
+call, are closed first, as described for <code class="regex rouge"><span class="pcre2-semantic">(*ACCEPT)</span></code> below. For example,
+<code class="regex rouge"><span class="pcre2-semantic">(?&amp;r(2))b\2(?(DEFINE)(?&lt;r&gt;(a(*ACCEPT)x)))</span></code> matches <code class="subject rouge"><span class="pcre2-semantic">aba</span></code>.</p>
 <p>This feature is not available using the Oniguruma syntax <code class="regex rouge"><span class="pcre2-semantic">\g&lt;...&gt;</span></code> or <code class="regex rouge"><span class="pcre2-semantic">\g'...'</span></code>
 below.</p></section>
 <section class="doc-section level-2"><h3 id="_oniguruma_subroutine_syntax">Oniguruma subroutine syntax</h3><p>For compatibility with Oniguruma, the non-Perl syntax <code class="regex rouge"><span class="pcre2-semantic">\g</span></code> followed by a name or

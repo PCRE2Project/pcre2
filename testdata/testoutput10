@@ -2306,4 +2306,63 @@ No match
     b\x{2028}\xc2
 No match
 
+# Case forcing in pcre2_substitute() copies invalid UTF-8 sequences unchanged,
+# or passes them to the case callout. Such text can come from the subject outside
+# the match, or from a capture that starts or ends part-way through a character.
+
+/\C/g,utf,substitute_extended,replace=\U$0
+    \x{e9}a
+ 3: \x{e9}A
+
+# Each inserted item is checked separately, so a character split between two
+# items is not case-forced.
+
+/(\C)(\C\C)/utf,substitute_extended,replace=<\U$1$2>
+    \x{1e01}
+ 1: <\x{1e01}>
+
+/\C/utf,substitute_extended,substitute_case_callout,replace=\u$0
+    \x{e9}a
+ 1: \x{e9}a
+
+/b/utf,substitute_extended,replace=<\U$`>
+    a\xd0b\=offset=2
+ 1: a\x{d0}<A\x{d0}>
+    a\xd0b\=offset=2,substitute_case_callout
+ 1: a\x{d0}<B\x{d0}>
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'\E|\L$`\E>
+    A\xc3\x89\xe9\x80Bx\xb5c\xd0
+ 1: A\x{c9}\x{e9}\x{80}B<\x{b5}C\x{d0}|a\x{e9}\x{e9}\x{80}b>\x{b5}c\x{d0}
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'>
+    x\x{1e01}\x{10428}\xe1\xb8\xf0\x90\x90
+ 1: <\x{1e00}\x{10400}\x{e1}\x{b8}\x{f0}\x{90}\x{90}>\x{1e01}\x{10428}\x{e1}\x{b8}\x{f0}\x{90}\x{90}
+    x\xc0\x80a\xffb\xf8c\xed\xa0\x80d\xf4\x90\x80\x80e\xc3
+ 1: <\x{c0}\x{80}A\x{ff}B\x{f8}C\x{d800}D\x{110000}E\x{c3}>\x{c0}\x{80}a\x{ff}b\x{f8}c\x{d800}d\x{110000}e\x{c3}
+    x\xe1\x80
+ 1: <\x{e1}\x{80}>\x{e1}\x{80}
+    x\xc1\xa1a\xe0\x81\xa1b\xf0\x80\x81\xa1c
+ 1: <\x{c1}\x{a1}A\x{e0}\x{81}\x{a1}B\x{f0}\x{80}\x{81}\x{a1}C>\x{c1}\x{a1}a\x{e0}\x{81}\x{a1}b\x{f0}\x{80}\x{81}\x{a1}c
+    x\xf5\x80\x80\x80c
+ 1: <\x{140000}C>\x{140000}c
+    x\xc3a\xf0\x90\x80c
+ 1: <\x{c3}A\x{f0}\x{90}\x{80}C>\x{c3}a\x{f0}\x{90}\x{80}c
+
+/x/match_invalid_utf,substitute_extended,replace=<\u$'|\l\U$'|\u\L$_>
+    x\x80ab
+ 1: <\x{80}ab|\x{80}AB|X\x{80}ab>\x{80}ab
+    x\xd0ab
+ 1: <\x{d0}ab|\x{d0}AB|X\x{d0}ab>\x{d0}ab
+
+/x/match_invalid_utf,substitute_extended,substitute_case_callout,replace=<\l\U$'|\U$'|\u$'>
+    x\x80ab
+ 1: <\x{80}Bb|\x{80}Bb|\x{80}ab>\x{80}ab
+    x\xd0ab
+ 1: <\x{d0}Bb|\x{d0}Bb|\x{d0}ab>\x{d0}ab
+    x\x{e9}ab
+ 1: <\x{e9}Bb|\x{e9}Bb|\x{e9}ab>\x{e9}ab
+    x\x{10428}ab
+ 1: <\x{10428}Bb|\x{10428}Bb|\x{10428}ab>\x{10428}ab
+
 # End of testinput10

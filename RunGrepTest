@@ -1007,6 +1007,29 @@ echo "RC=$?" >>testtrygrep
 (cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts --om-capture=4294967295 -m1 -o1 '(pattern)' testdata/grepinput) >>testtrygrep 2>&1
 echo "RC=$?" >>testtrygrep
 
+echo "---------------------------- Test 163 -----------------------------" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -t 'the' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -t 'nomatch' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -tc 'the' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -tH 'the' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -tL 'nomatch' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'the' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'nomatch' <"$srcdir/testdata/grepinputv" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'the' testdata/grepinputv) >>testtrygrep
+echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -qt 'nomatch' testdata/grepinputv) >>testtrygrep
+echo "RC=$?" >>testtrygrep
+printf 'hit\nabcdefghijklmnop\n' >testtemp1grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -t --buffer-size=4 --max-buffer-size=4 'hit' <testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+
 
 # Now compare the results.
 
@@ -1335,6 +1358,13 @@ echo "RC=$?" >>testtrygrep
 
 printf '%c--------------------------- Test N8 -----------------------------\r\n' - >>testtrygrep
 $valgrind $vjs "$pcre2grep" $pcre2grep_opts -na --newline=anycrlf "^a" "$srcdir/testdata/grepinputBad8_Trail" >>testtrygrep
+echo "RC=$?" >>testtrygrep
+
+printf '%c--------------------------- Test N9 -----------------------------\r\n' - >>testtrygrep
+printf 'abc\rdef\r\nghi\njkl\rmno\rpqr\r' >testNinputgrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -B1 -n -N CR "ghi" testNinputgrep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -C1 -n -N CR "^mno" testNinputgrep >>testtrygrep
 echo "RC=$?" >>testtrygrep
 
 echo "" >>testtrygrep

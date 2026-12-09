@@ -4836,6 +4836,11 @@ groups it captures for use later:
 .fi
 .ss \n[.ss] 0
 .sp
+If \f(CI(*ACCEPT)\fP ends the called group, the listed groups are returned as they
+are at that point. Any groups that are still open, and were opened within the
+call, are closed first, as described for \f(CI(*ACCEPT)\fP below. For example,
+\f(CI(?&r(2))b\(rs2(?(DEFINE)(?<r>(a(*ACCEPT)x)))\fP matches \f(CIaba\fP.
+.sp
 This feature is not available using the Oniguruma syntax \f(CI\(rsg<...>\fP or \f(CI\(rsg\*(Aq...\*(Aq\fP
 below.
 .SS "Oniguruma subroutine syntax"
