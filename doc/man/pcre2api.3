@@ -4899,6 +4899,12 @@ special casing rules such as using different lower case Greek sigmas in the
 middle and ends of words (as defined in the Unicode file
 \f(CRSpecialCasing.txt\fP).
 .sp
+Text inserted from the subject is not necessarily valid UTF: the subject may
+have been matched with \f(CBPCRE2_MATCH_INVALID_UTF\fP, the part before the
+starting offset may not have been checked, and \f(CI\(rsC\fP can split a
+character. When case forcing, each invalid sequence of code units is copied
+unchanged, and counts as a character that has no case.
+.sp
 Note that case forcing sequences such as \f(CI\(rsU...\(rsE\fP do not nest. For example,
 the result of processing \f(CI\(rsUaa\(rsLBB\(rsEcc\(rsE\fP is \f(CIAAbbcc\fP; the final \f(CI\(rsE\fP has no
 effect. Note also that the \f(CBPCRE2_ALT_BSUX\fP and \f(CBPCRE2_EXTRA_ALT_BSUX\fP options do
@@ -5160,7 +5166,8 @@ library would be:
 .ss \n[.ss] 0
 .sp
 The first and second arguments of the case callout function are the Unicode
-string to transform.
+string to transform. In UTF mode, this string may contain invalid UTF if it was
+inserted from the subject (see case forcing above).
 .sp
 The third and fourth arguments are the output buffer and its capacity.
 .sp

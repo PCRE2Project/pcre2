@@ -2768,6 +2768,11 @@ than 127. However, only simple case folding, as determined by the Unicode file
 special casing rules such as using different lower case Greek sigmas in the
 middle and ends of words (as defined in the Unicode file
 <code>SpecialCasing.txt</code>).</p>
+<p>Text inserted from the subject is not necessarily valid UTF: the subject may
+have been matched with <code class="constant pcre2-api rouge"><span class="no">PCRE2_MATCH_INVALID_UTF</span></code>, the part before the
+starting offset may not have been checked, and <code class="regex rouge"><span class="pcre2-semantic">\C</span></code> can split a
+character. When case forcing, each invalid sequence of code units is copied
+unchanged, and counts as a character that has no case.</p>
 <p>Note that case forcing sequences such as <code class="repl rouge"><span class="pcre2-semantic">\U...\E</span></code> do not nest. For example,
 the result of processing <code class="repl rouge"><span class="pcre2-semantic">\Uaa\LBB\Ecc\E</span></code> is <code class="repl rouge"><span class="pcre2-semantic">AAbbcc</span></code>; the final <code class="repl rouge"><span class="pcre2-semantic">\E</span></code> has no
 effect. Note also that the <code class="constant pcre2-api rouge"><span class="no">PCRE2_ALT_BSUX</span></code> and <code class="constant pcre2-api rouge"><span class="no">PCRE2_EXTRA_ALT_BSUX</span></code> options do
@@ -2915,7 +2920,8 @@ library would be:</p>
   <span class="k">return</span> <span class="nv">r</span><span class="p">;</span>
 <span class="p">}</span></code></pre></div>
 <p>The first and second arguments of the case callout function are the Unicode
-string to transform.</p>
+string to transform. In UTF mode, this string may contain invalid UTF if it was
+inserted from the subject (see case forcing above).</p>
 <p>The third and fourth arguments are the output buffer and its capacity.</p>
 <p>The fifth is one of the constants <code class="constant pcre2-api rouge"><span class="no">PCRE2_SUBSTITUTE_CASE_LOWER</span></code>,
 <code class="constant pcre2-api rouge"><span class="no">PCRE2_SUBSTITUTE_CASE_UPPER</span></code>, or <code class="constant pcre2-api rouge"><span class="no">PCRE2_SUBSTITUTE_CASE_TITLE_FIRST</span></code>.
