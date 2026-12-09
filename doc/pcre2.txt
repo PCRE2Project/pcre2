@@ -4526,6 +4526,14 @@ CREATING A NEW STRING WITH SUBSTITUTIONS
        different lower case Greek sigmas in the middle and ends of words (as
        defined in the Unicode file SpecialCasing.txt).
 
+       In UTF mode, text inserted from the subject is not necessarily valid
+       UTF: the subject may have been matched with PCRE2_MATCH_INVALID_UTF,
+       the part before the starting offset may not have been checked, and \C
+       can split a character. Unless there is a case callout (see below), each
+       invalid sequence of code units is copied unchanged, and counts as a
+       character that has no case. Each inserted item is checked separately,
+       so a character that is split between two items is not case-forced.
+
        Note that case forcing sequences such as \U...\E do not nest. For
        example, the result of processing \Uaa\LBB\Ecc\E is AAbbcc; the final
        \E has no effect. Note also that the PCRE2_ALT_BSUX and
@@ -4734,7 +4742,10 @@ CREATING A NEW STRING WITH SUBSTITUTIONS
        }
 
        The first and second arguments of the case callout function are the
-       Unicode string to transform.
+       Unicode string to transform. In UTF mode, it may contain invalid UTF
+       from text inserted from the subject (see case forcing above). For \u,
+       \l and \l\U, an invalid sequence may be passed on its own as the first
+       character.
 
        The third and fourth arguments are the output buffer and its capacity.
 

@@ -293,7 +293,94 @@ pessimistic_case_inflation(PCRE2_SIZE len)
   return (len >> 3u) + 10;
 }
 
-/* Case transformation behaviour if no callout is passed. */
+/* Text that is case-forced need not be valid UTF, even in UTF mode: it may come
+from an unchecked part of the subject, or begin or end part-way through a
+character (for example, after \C). GETCHARINC_INVALID reads the next character
+from a non-empty span without looking beyond its end, and advances eptr past it.
+If the code units do not start a valid character, it sets c to
+PCRE2_CHAR_INVALID and advances eptr past the invalid sequence: its maximal
+subpart in UTF-8 (see below), or one code unit in UTF-16 and UTF-32. */
+
+#ifdef SUPPORT_UNICODE
+
+#define PCRE2_CHAR_INVALID ((uint32_t)-1)
+
+#if PCRE2_CODE_UNIT_WIDTH == 8
+#define MIN_UTF8_LEAD_BYTE 0xc2u /* Smallest lead byte of a valid character */
+#define MAX_UTF8_LEAD_BYTE 0xf4u /* Largest lead byte of a valid character */
+
+/* An invalid sequence is consumed as its "maximal subpart" (Unicode Standard,
+section 3.9): the longest prefix that could start a valid character, or one
+byte if there is none. As in the Standard's Table 3-7, the lead byte range and
+the second byte's range exclude overlong forms, surrogates, and values above
+U+10FFFF; later bytes are any continuation byte. */
+
+#define GETCHARINC_INVALID(c, eptr, end)                                                 \
+  do                                                                                     \
+  {                                                                                      \
+    c = *eptr++;                                                                         \
+    if (c > MAX_UTF_SINGLE_CU)                                                           \
+    {                                                                                    \
+      if (c < MIN_UTF8_LEAD_BYTE || c > MAX_UTF8_LEAD_BYTE)                              \
+        c = PCRE2_CHAR_INVALID; /* Cannot start a valid character */                     \
+      else                                                                               \
+      {                                                                                  \
+        /* Second byte range: not overlong (E0, F0), surrogate (ED) or too large (F4) */ \
+        uint32_t lo_ = (c == 0xe0u) ? 0xa0u : (c == 0xf0u) ? 0x90u : 0x80u;              \
+        uint32_t hi_ = (c == 0xedu) ? 0x9fu : (c == 0xf4u) ? 0x8fu : 0xbfu;              \
+        uint32_t extra_ = PRIV(utf8_table4)[c & 0x3fu]; /* Continuation bytes: 1 to 3 */ \
+        uint32_t i_ = 0;                                                                 \
+        c &= (uint32_t)PRIV(utf8_table3)[extra_]; /* Data bits of the lead byte */       \
+        for (; i_ < extra_ && i_ < (PCRE2_SIZE)((end) - eptr); i_++)                     \
+        {                                                                                \
+          uint32_t b_ = eptr[i_];                                                        \
+          if (i_ == 0 ? (b_ < lo_ || b_ > hi_) : !NOT_FIRSTCU(b_))                       \
+            break;                                                                       \
+          c = (c << 6) | (b_ & 0x3fu);                                                   \
+        }                                                                                \
+        if (i_ < extra_)                                                                 \
+          c = PCRE2_CHAR_INVALID; /* Consume only the maximal subpart */                 \
+        eptr += i_;                                                                      \
+      }                                                                                  \
+    }                                                                                    \
+  } while (0)
+
+#elif PCRE2_CODE_UNIT_WIDTH == 16
+#define GETCHARINC_INVALID(c, eptr, end)                       \
+  do                                                           \
+  {                                                            \
+    c = *eptr++;                                               \
+    if (HAS_EXTRALEN(c) && eptr < (end) && NOT_FIRSTCU(*eptr)) \
+    {                                                          \
+      /* High surrogate followed by a low surrogate */         \
+      GETUTF16INC(c, eptr);                                    \
+    }                                                          \
+    else if (HAS_EXTRALEN(c) || NOT_FIRSTCU(c))                \
+    {                                                          \
+      /* Unpaired surrogate */                                 \
+      c = PCRE2_CHAR_INVALID;                                  \
+    }                                                          \
+  } while (0)
+
+#else
+#define UTF_SURROGATE_MIN 0xd800u
+#define UTF_SURROGATE_MAX 0xdfffu
+
+#define GETCHARINC_INVALID(c, eptr, end)                                              \
+  do                                                                                  \
+  {                                                                                   \
+    (void)(end);                                                                      \
+    c = *eptr++;                                                                      \
+    if (c > MAX_UTF_CODE_POINT || (c >= UTF_SURROGATE_MIN && c <= UTF_SURROGATE_MAX)) \
+      c = PCRE2_CHAR_INVALID;                                                         \
+  } while (0)
+#endif
+
+#endif /* SUPPORT_UNICODE */
+
+/* Case transformation behaviour if no callout is passed. In UTF mode, each
+invalid sequence read by GETCHARINC_INVALID is copied unchanged, and counts as
+one character that has no case. */
 
 static PCRE2_SIZE
 default_substitute_case_callout(PCRE2_SPTR input, PCRE2_SIZE input_len, PCRE2_UCHAR *output,
@@ -354,10 +441,22 @@ default_substitute_case_callout(PCRE2_SPTR input, PCRE2_SIZE input_len, PCRE2_UC
   while (input < input_end)
   {
     uint32_t ch;
-    GETCHARINCTEST(ch, input);
 
 #ifdef SUPPORT_UNICODE
-    if ((utf || ucp) && ch >= 128)
+    PCRE2_SPTR ch_start = input;
+
+    if (utf)
+      GETCHARINC_INVALID(ch, input, input_end);
+    else
+#endif
+      ch = *input++;
+
+#ifdef SUPPORT_UNICODE
+    if (utf && ch == PCRE2_CHAR_INVALID)
+    {
+      /* Copied unchanged below. */
+    }
+    else if ((utf || ucp) && ch >= 128)
     {
       uint32_t type = UCD_CHARTYPE(ch);
       if (PRIV(ucp_gentype)[type] == ucp_L && type != (next_to_upper ? ucp_Lu : ucp_Ll))
@@ -381,7 +480,13 @@ default_substitute_case_callout(PCRE2_SPTR input, PCRE2_SIZE input_len, PCRE2_UC
     PCRE2_UCHAR temp[6];
     unsigned int chlen;
 #ifdef SUPPORT_UNICODE
-    if (utf)
+    if (utf && ch == PCRE2_CHAR_INVALID)
+    {
+      chlen = (unsigned int)(input - ch_start); // The whole invalid sequence
+      PCRE2_ASSERT(chlen <= 3);                 // A maximal subpart is at most 3 units
+      memcpy(temp, ch_start, CU2BYTES(chlen));
+    }
+    else if (utf)
       chlen = PRIV(ord2utf)(ch, temp);
     else
 #endif
@@ -446,7 +551,7 @@ do_case_copy(PCRE2_UCHAR *input_output, PCRE2_SIZE input_len, PCRE2_SIZE output_
   int ch1_to_case;
   int rest_to_case;
 
-#if PCRE2_CODE_UNIT_WIDTH == 32 || !defined(SUPPORT_UNICODE)
+#ifndef SUPPORT_UNICODE
   (void)utf; // Avoid compiler warning.
 #endif
 
@@ -497,7 +602,12 @@ do_case_copy(PCRE2_UCHAR *input_output, PCRE2_SIZE input_len, PCRE2_SIZE output_
     PCRE2_SPTR ch_end = input;
     uint32_t ch;
 
-    GETCHARINCTEST(ch, ch_end);
+#ifdef SUPPORT_UNICODE
+    if (utf)
+      GETCHARINC_INVALID(ch, ch_end, input + input_len);
+    else
+#endif
+      ch = *ch_end++;
     (void)ch;
     PCRE2_ASSERT(ch_end <= input + input_len && ch_end - input <= 6);
     ch1_len = ch_end - input;
@@ -1860,5 +1970,14 @@ PTREXIT:
   *blength = (PCRE2_SIZE)(ptr - replacement);
   goto EXIT;
 }
+
+/* These #undefs are here to enable unity builds with CMake. */
+
+#undef PCRE2_CHAR_INVALID
+#undef UTF_SURROGATE_MIN
+#undef UTF_SURROGATE_MAX
+#undef MIN_UTF8_LEAD_BYTE
+#undef MAX_UTF8_LEAD_BYTE
+#undef GETCHARINC_INVALID
 
 /* End of pcre2_substitute.c */
