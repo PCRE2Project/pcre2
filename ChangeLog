@@ -32,6 +32,14 @@ variable. They used to wrap silently, so that a large -o group number could
 become negative and read outside the ovector, and --buffer-size could make the
 size of the main buffer wrap.
 
+6. (#1078) In pcre2_substitute() in UTF mode, case forcing (\U, \L, \u, \l)
+could read beyond the end of inserted text that was not valid UTF, or that
+started or ended part-way through a character. Such text can be inserted from
+parts of the subject that were not checked (with PCRE2_MATCH_INVALID_UTF or a
+non-zero starting offset), or from a capture that \C splits. Each character is
+now validated within the inserted text, and code units that are not part of a
+valid character are copied unchanged.
+
 
 Version 10.49 28-September-2026
 -------------------------------
