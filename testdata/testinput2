@@ -8982,4 +8982,51 @@ a)"xI
 /(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)/
     a\=callout_capture
 
+# Consumed lengths and additional backward extents are independent.
+
+/(?<=(?<=A).?)\d/global
+    A12
+    A12\=offset=2
+
+/(?<=(?<=A{65535})B{65535})C/info
+
+/(?<=(?<=ABC)D|XYZ)E/info
+    ABCDE\=offset=4
+    XYZE\=offset=3
+
+/(?<=A?(?<=ZA)B)C/info
+    ZABC\=offset=3
+
+/(?<=(?<=A{1000}).?)B/max_varlookbehind=1,info
+
+/(?(DEFINE)(a))(?<=A(?(1)B))C/
+    AC\=offset=1
+
+/(?<=(?&g))C(?(DEFINE)(?<g>(?<=A)B))/
+    ABC\=offset=2
+
+/(?<=(?(VERSION>=10.0)A))B/max_varlookbehind=0
+    AB
+
+# A backreference uses the captured length, not its assertions.
+
+/(?<g>(?<=ABC)D)..(?<=\k<g>)E/info
+    ABCDxDE
+
+# A nested DEFINE body is length-checked even when not called inline.
+
+/(?<=a(?(DEFINE)(?<=b+)))x/
+
+/(?<=a(?(DEFINE)(?<g>(?<=b))))x(?&g)/
+    ax\=offset=1
+
+/(?<=A(?(DEFINE)(?<g>(?<=A)C)))(?&g)/
+    AC\=offset=1
+
+/(?<=A(*ACCEPT)(?<g>(?<=A)C))(?&g)/
+    AC\=offset=1
+
+/(?<=A(*FAIL)(?<g>(?<=A)C))|(?&g)/
+    AC\=offset=1
+
 # End of testinput2

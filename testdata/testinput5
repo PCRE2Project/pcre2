@@ -3748,4 +3748,115 @@
     ---\x{10428}\x{10429}\x{1042a}z
     ---\x{10428}\x{10429}\x{1042a}z\=dfa
 
+# Nested assertions must not lose subject context when matching from an offset.
+
+/(?<=(?<=A).?)\d/utf,ucp,global
+    A12
+    A12\=offset=2
+
+/(?<=A(?<=BA)C)D/utf
+    BACD\=offset=3
+    BACD\=offset=3,dfa
+
+/(?<=(?<!B)A)C/utf
+    BAC\=offset=2
+    BAC\=offset=2,dfa
+
+/(?<=(?:(?<=A)B){1,2})C/utf
+    ABC\=offset=2
+
+/(?<=(?:(?<=A)B|Z))C/utf
+    ABC\=offset=2
+    ABC\=offset=2,dfa
+
+/(?<=(?=(?<=A))B)C/utf
+    ABC\=offset=2
+    ABC\=offset=2,dfa
+
+/(?<=(?!(?<!A))B)C/utf
+    ABC\=offset=2
+    ABC\=offset=2,dfa
+
+/(?<=(*naplb:A)B)C/utf
+    ABC\=offset=2
+
+/(?<=(?&g))C(?(DEFINE)(?<g>(?<=A)B))/utf
+    ABC\=offset=2
+
+/(?<=(?&g))C|(?<=(?&g))D(?(DEFINE)(?<g>(?<=A)B))/utf
+    ABD\=offset=2
+
+/(?<=(?=(?&g))B)C(?(DEFINE)(?<g>(?<=A)B))/utf
+    ABC\=offset=2
+
+/(?<=(?(?<=A)B|Z))C/utf
+    ABC\=offset=2
+    ABC\=offset=2,dfa
+
+/(?<=A(?(?=B)B))C/utf
+    AC\=offset=1
+    ABC\=offset=2
+    AC\=offset=1,dfa
+
+/(?(DEFINE)(a))(?<=A(?(1)B))C/utf
+    AC\=offset=1
+
+/(?<=A?(?<=ZA)B)C/utf
+    ZABC\=offset=3
+
+/(?<=(?<=A{65535})B)C/utf
+    \[A]{65535}BC\=offset=65536
+    \[A]{65535}BC\=offset=65536,dfa
+    BC\=offset=1,dfa
+
+# Offsets are code units; the backward extent is measured in characters.
+
+/(?<=(?<=\x{10000}).?)\d/utf,ucp,global
+    \x{10000}12
+
+/(?<=.(?<=\x{10000}\x{100})C)D/utf,global
+    \x{10000}\x{100}CD\x{10000}\x{100}CD
+
+/(?<=(?<!a)a)b/utf
+    aaab\=offset=3
+    aaab\=offset=3,dfa
+
+# Groups skipped during length calculation may be called elsewhere.
+
+/(?<=A(?(DEFINE)(?<g>(?<=A)C)))(?&g)/utf
+    AC\=offset=1
+
+/(?<=A(*ACCEPT)(?<g>(?<=A)C))(?&g)/utf
+    AC\=offset=1
+
+/(?<=A(*FAIL)(?<g>(?<=A)C))|(?&g)/utf
+    AC\=offset=1
+
+# Repeated calls in lookaheads reuse the same finite backward extent.
+
+/(?<=(?=(?&g0))B)C (?(DEFINE)
+    (?<g0>(?&g1)|(?&g1))
+    (?<g1>(?&g2)|(?&g2))
+    (?<g2>(?&g3)|(?&g3))
+    (?<g3>(?&g4)|(?&g4))
+    (?<g4>(?&g5)|(?&g5))
+    (?<g5>(?&g6)|(?&g6))
+    (?<g6>(?&g7)|(?&g7))
+    (?<g7>(?&g8)|(?&g8))
+    (?<g8>(?&g9)|(?&g9))
+    (?<g9>(?&g10)|(?&g10))
+    (?<g10>(?&g11)|(?&g11))
+    (?<g11>(?<=A)B|Z(?&g11))
+  )/x,utf
+    ABC\=offset=2
+    ZBC\=offset=2
+
+# A cyclic call cut from one entry point must not hide an assertion at another.
+
+/(?<=B(?=(?&gA)))C | (?<=(?=(?&gB))B)C (?(DEFINE)
+    (?<gA>(?<=A)B | (?=Q)(?&gB))
+    (?<gB>(?&gA)|Z)
+  )/x,utf
+    ABC\=offset=2
+
 # End of testinput5

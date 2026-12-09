@@ -96,14 +96,14 @@ static int compile_regex(uint32_t, uint32_t, PCRE2_UCHAR **, uint32_t **, int *,
                          uint32_t *, uint32_t *, uint32_t *, uint32_t *, branch_chain *,
                          open_capitem *, compile_block *, PCRE2_SIZE *);
 
-static int get_branchlength(uint32_t **, int *, int *, int *, parsed_recurse_check *,
+static int get_branchlength(uint32_t **, int *, int *, int *, int *, parsed_recurse_check *,
                             compile_block *);
 
-static BOOL set_lookbehind_lengths(uint32_t **, int *, int *, parsed_recurse_check *,
+static BOOL set_lookbehind_lengths(uint32_t **, int *, int *, int *, parsed_recurse_check *,
                                    compile_block *);
 
-static int check_lookbehinds(uint32_t *, uint32_t **, parsed_recurse_check *, compile_block *,
-                             int *);
+static int check_lookbehinds(uint32_t *, uint32_t **, BOOL, int *, parsed_recurse_check *,
+                             compile_block *, int *);
 
 
 /*************************************************
@@ -138,6 +138,7 @@ capturing groups, to improve performance. A default is created on the stack of
 this size. */
 
 #define GROUPINFO_DEFAULT_SIZE 256
+#define GROUPINFO_SIZE         4
 
 /* The overrun tests check for a slightly smaller size so that they detect the
 overrun before it actually does run off the end of the data block. */
@@ -246,7 +247,7 @@ static unsigned char meta_extra_lengths[] = {
 
 /* Types for skipping parts of a parsed pattern. */
 
-enum { PSKIP_ALT, PSKIP_CLASS, PSKIP_KET };
+enum { PSKIP_CLASS, PSKIP_KET };
 
 /* Values and flags for the unsigned xxcuflags variables that accompany xxcu
 variables, which are concerned with first and required code units. A value
@@ -6480,6 +6481,15 @@ first_significant_code(PCRE2_SPTR code, BOOL skipassert)
 
 
 
+static BOOL
+version_condition_is_true(const uint32_t *pptr)
+{
+  if (pptr[1] > 0)
+    return PCRE2_MAJOR > pptr[2] || (PCRE2_MAJOR == pptr[2] && PCRE2_MINOR >= pptr[3]);
+  return PCRE2_MAJOR == pptr[2] && PCRE2_MINOR == pptr[3];
+}
+
+
 /*************************************************
 *           Compile one branch                   *
 *************************************************/
@@ -7312,14 +7322,7 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
 
     case META_COND_VERSION:
       bravalue = OP_COND;
-      if (pptr[1] > 0)
-        code[1 + LINK_SIZE] =
-            ((PCRE2_MAJOR > pptr[2]) || (PCRE2_MAJOR == pptr[2] && PCRE2_MINOR >= pptr[3]))
-                ? OP_TRUE
-                : OP_FALSE;
-      else
-        code[1 + LINK_SIZE] =
-            (PCRE2_MAJOR == pptr[2] && PCRE2_MINOR == pptr[3]) ? OP_TRUE : OP_FALSE;
+      code[1 + LINK_SIZE] = version_condition_is_true(pptr) ? OP_TRUE : OP_FALSE;
       skipunits = 1;
       pptr += 3;
       goto GROUP_PROCESS_NOTE_EMPTY;
@@ -9992,22 +9995,18 @@ find_firstassertedcu(PCRE2_SPTR code, uint32_t *flags, uint32_t inassert)
 *             Skip in parsed pattern             *
 *************************************************/
 
-/* This function is called to skip parts of the parsed pattern when finding the
-length of a lookbehind branch. It is called after (*ACCEPT) and (*FAIL) to find
-the end of the branch; it is called to skip over an internal lookaround or
-(DEFINE) group; and it is also called to skip to the end of a class, during
-which it will never encounter nested groups (however extended classes can
-themselves be nested, with their own class-nesting level).
+/* This function is called to skip over a group or class while finding the
+length of a lookbehind branch. Classes never contain groups, but extended
+classes can themselves be nested, with their own class-nesting level.
 
-When called to find the end of a branch or group, pptr must point to the first
-meta code inside the branch, not the branch-starting code. In other cases it
-can point to the item that causes the function to be called.
+To find the end of a group, pptr must point to the first item inside the group,
+not the group-starting code. To find the end of a class, it points to the
+class-starting code.
 
 Arguments:
   pptr       current pointer to skip from
   skiptype   PSKIP_CLASS when skipping to end of class
-             PSKIP_ALT when META_ALT ends the skip
-             PSKIP_KET when only META_KET ends the skip
+             PSKIP_KET when skipping to end of group
 
 Returns:     new value of pptr
              NULL if META_END is reached - should never occur
@@ -10096,11 +10095,6 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
       nestlevel++;
       break;
 
-    case META_ALT:
-      if (nestlevel == 0 && skiptype == PSKIP_ALT)
-        return pptr;
-      break;
-
     case META_KET:
       if (nestlevel == 0)
         return pptr;
@@ -10127,6 +10121,24 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
 *       Find length of a parsed group            *
 *************************************************/
 
+/* Find the first capturing group with the given number. The parser has already
+checked the number, and subroutine calls use the first group when numbers are
+duplicated. */
+
+static uint32_t *
+find_parsed_group(uint32_t group, compile_block *cb)
+{
+  uint32_t *pptr;
+  for (pptr = cb->parsed_pattern; *pptr != META_END; pptr++)
+  {
+    if (META_CODE(*pptr) == META_BIGVALUE)
+      pptr++;
+    else if (*pptr == (META_CAPTURE | group))
+      break;
+  }
+  return pptr;
+}
+
 /* This is called for nested groups within a branch of a lookbehind whose
 length is being computed. On entry, the pointer must be at the first element
 after the group initializing code. On exit it points to OP_KET. Caching is used
@@ -10135,10 +10147,12 @@ to improve processing speed when the same capturing group occurs many times.
 Arguments:
   pptrptr     pointer to pointer in the parsed pattern
   minptr      where to return the minimum length
+  extraptr    where to return the extent before the start of the group
   isinline    FALSE if a reference or recursion; TRUE for inline group
+  isconditional TRUE for a conditional group (which may have an implicit empty branch)
   errcodeptr  pointer to the errorcode
   lcptr       pointer to the loop counter
-  group       number of captured group or -1 for a non-capturing group
+  group       number of captured group or 0 for a non-capturing group
   recurses    chain of recurse_check to catch mutual recursion
   cb          pointer to the compile data
 
@@ -10146,13 +10160,17 @@ Returns:      the maximum group length or a negative number
 */
 
 static int
-get_grouplength(uint32_t **pptrptr, int *minptr, BOOL isinline, int *errcodeptr, int *lcptr,
-                int group, parsed_recurse_check *recurses, compile_block *cb)
+get_grouplength(uint32_t **pptrptr, int *minptr, int *extraptr, BOOL isinline, BOOL isconditional,
+                int *errcodeptr, int *lcptr, int group, parsed_recurse_check *recurses,
+                compile_block *cb)
 {
-  uint32_t *gi = cb->groupinfo + 2 * group;
-  int branchlength, branchminlength;
+  uint32_t *gi = cb->groupinfo + GROUPINFO_SIZE * group;
+  int branchlength, branchminlength, branchextra;
   int grouplength = -1;
   int groupminlength = INT_MAX;
+  int groupextra = 0;
+  BOOL had_alt = FALSE;
+  uint64_t cycle_count = cb->lookbehind_cycle_count;
 
   /* The cache can be used only if there is no possibility of there being two
   groups with the same number. We do not need to set the end pointer for a group
@@ -10169,6 +10187,7 @@ get_grouplength(uint32_t **pptrptr, int *minptr, BOOL isinline, int *errcodeptr,
       if (isinline)
         *pptrptr = parsed_skip(*pptrptr, PSKIP_KET);
       *minptr = gi[1];
+      *extraptr = gi[2];
       return groupinfo & GI_FIXED_LENGTH_MASK;
     }
   }
@@ -10177,25 +10196,35 @@ get_grouplength(uint32_t **pptrptr, int *minptr, BOOL isinline, int *errcodeptr,
 
   for (;;)
   {
-    branchlength = get_branchlength(pptrptr, &branchminlength, errcodeptr, lcptr, recurses, cb);
+    branchlength =
+        get_branchlength(pptrptr, &branchminlength, &branchextra, errcodeptr, lcptr, recurses, cb);
     if (branchlength < 0)
       goto ISNOTFIXED;
     if (branchlength > grouplength)
       grouplength = branchlength;
     if (branchminlength < groupminlength)
       groupminlength = branchminlength;
+    if (branchextra > groupextra)
+      groupextra = branchextra;
     if (**pptrptr == META_KET)
       break;
     *pptrptr += 1; // Skip META_ALT
+    had_alt = TRUE;
   }
 
-  if (group > 0)
+  if (isconditional && !had_alt)
+    groupminlength = 0;
+
+  /* An extent that cut a call to an outer frame can depend on the call chain. */
+  if (group > 0 && cycle_count == cb->lookbehind_cycle_count)
   {
     gi[0] |= (uint32_t)(GI_SET_FIXED_LENGTH | grouplength);
     gi[1] = groupminlength;
+    gi[2] = groupextra;
   }
 
   *minptr = groupminlength;
+  *extraptr = groupextra;
   return grouplength;
 
 ISNOTFIXED:
@@ -10217,6 +10246,7 @@ first element inside the branch. On exit it is set to point to the ALT or KET.
 Arguments:
   pptrptr     pointer to pointer in the parsed pattern
   minptr      where to return the minimum length
+  extraptr    where to return the extent before the start of the branch
   errcodeptr  pointer to error code
   lcptr       pointer to loop counter
   recurses    chain of recurse_check to catch mutual recursion
@@ -10226,11 +10256,12 @@ Returns:      the maximum length, or a negative value on error
 */
 
 static int
-get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
+get_branchlength(uint32_t **pptrptr, int *minptr, int *extraptr, int *errcodeptr, int *lcptr,
                  parsed_recurse_check *recurses, compile_block *cb)
 {
   int branchlength = 0;
   int branchminlength = 0;
+  int branchextra = 0;
   int grouplength, groupminlength;
   uint32_t lastitemlength = 0;
   uint32_t lastitemminlength = 0;
@@ -10259,6 +10290,9 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
     uint32_t group = 0;
     uint32_t itemlength = 0;
     uint32_t itemminlength = 0;
+    int itemextra = 0;
+    BOOL isbackref = FALSE;
+    BOOL isconditional = FALSE;
 
     if (*pptr < META_END)
     {
@@ -10273,14 +10307,14 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
       case META_ALT:
         goto EXIT;
 
-        /* (*ACCEPT) and (*FAIL) terminate the branch, but we must skip to the
-        actual termination. */
+        /* (*ACCEPT) and (*FAIL) terminate the branch. Later captures may still
+        be called as subroutines, so register their lookbehinds before skipping. */
 
       case META_ACCEPT:
       case META_FAIL:
-        pptr = parsed_skip(pptr, PSKIP_ALT);
-        if (pptr == NULL)
-          goto PARSED_SKIP_FAILED;
+        *errcodeptr = check_lookbehinds(pptr + 1, &pptr, TRUE, NULL, recurses, cb, lcptr);
+        if (*errcodeptr != 0)
+          return -1;
         goto EXIT;
 
       case META_MARK:
@@ -10365,7 +10399,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
       case META_LOOKAHEADNOT:
       case META_LOOKAHEAD_NA:
       case META_SCS:
-        *errcodeptr = check_lookbehinds(pptr + 1, &pptr, recurses, cb, lcptr);
+        *errcodeptr = check_lookbehinds(pptr + 1, &pptr, FALSE, &itemextra, recurses, cb, lcptr);
         if (*errcodeptr != 0)
           return -1;
 
@@ -10405,7 +10439,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
       case META_LOOKBEHIND:
       case META_LOOKBEHINDNOT:
       case META_LOOKBEHIND_NA:
-        if (!set_lookbehind_lengths(&pptr, errcodeptr, lcptr, recurses, cb))
+        if (!set_lookbehind_lengths(&pptr, &itemextra, errcodeptr, lcptr, recurses, cb))
           return -1;
         break;
 
@@ -10416,6 +10450,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
         and whether or not this name is duplicated. */
 
       case META_BACKREF_BYNAME:
+        isbackref = TRUE;
         if ((cb->external_options & PCRE2_MATCH_UNSET_BACKREF) != 0)
           goto ISNOTFIXED;
         PCRE2_FALLTHROUGH /* Fall through */
@@ -10458,6 +10493,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
         64-bit systems. */
 
       case META_BACKREF:
+        isbackref = TRUE;
         if ((cb->external_options & PCRE2_MATCH_UNSET_BACKREF) != 0 ||
             (cb->external_flags & PCRE2_DUPCAPUSED) != 0)
           goto ISNOTFIXED;
@@ -10488,13 +10524,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
 
         if (group == 0)
           goto ISNOTFIXED; // Local recursion
-        for (gptr = cb->parsed_pattern; *gptr != META_END; gptr++)
-        {
-          if (META_CODE(*gptr) == META_BIGVALUE)
-            gptr++;
-          else if (*gptr == (META_CAPTURE | group))
-            break;
-        }
+        gptr = find_parsed_group(group, cb);
 
         /* We must start the search for the end of the group at the first meta code
         inside the group. Otherwise it will be treated as an enclosed group. */
@@ -10513,13 +10543,12 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
         this_recurse.groupptr = gptr;
 
         /* We do not need to know the position of the end of the group, that is,
-        gptr is not used after the call to get_grouplength(). Setting the second
-        argument FALSE stops it scanning for the end when the length can be found
-        in the cache. */
+        gptr is not used after the call to get_grouplength(). Setting isinline
+        FALSE stops it scanning for the end when the length is cached. */
 
         gptr++;
-        grouplength = get_grouplength(&gptr, &groupminlength, FALSE, errcodeptr, lcptr, group,
-                                      &this_recurse, cb);
+        grouplength = get_grouplength(&gptr, &groupminlength, &itemextra, FALSE, FALSE, errcodeptr,
+                                      lcptr, group, &this_recurse, cb);
         if (grouplength < 0)
         {
           if (*errcodeptr == 0)
@@ -10529,14 +10558,18 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
 
         itemlength = grouplength;
         itemminlength = groupminlength;
+        if (isbackref)
+          itemextra = 0; // Backreferences do not execute the group's assertions.
         break;
 
-        /* A (DEFINE) group is never obeyed inline and so it does not contribute to
-        the length of this branch. Skip from the following item to the next
-        unpaired ket. */
+        /* A (DEFINE) group contributes no inline length, but lookbehinds in its
+        callable groups still need their lengths set. */
 
       case META_COND_DEFINE:
-        pptr = parsed_skip(pptr + 1, PSKIP_KET);
+        *errcodeptr =
+            check_lookbehinds(pptr + 1 + SIZEOFFSET, &pptr, FALSE, NULL, recurses, cb, lcptr);
+        if (*errcodeptr != 0)
+          return -1;
         break;
 
         /* Check other nested groups - advance past the initial data for each type
@@ -10546,14 +10579,17 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
       case META_COND_NUMBER:
       case META_COND_RNAME:
       case META_COND_RNUMBER:
+        isconditional = TRUE;
         pptr += 2 + SIZEOFFSET;
         goto CHECK_GROUP;
 
       case META_COND_ASSERT:
+        isconditional = TRUE;
         pptr += 1;
         goto CHECK_GROUP;
 
       case META_COND_VERSION:
+        isconditional = !version_condition_is_true(pptr);
         pptr += 4;
         goto CHECK_GROUP;
 
@@ -10566,8 +10602,8 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
       case META_SCRIPT_RUN:
         pptr++;
       CHECK_GROUP:
-        grouplength =
-            get_grouplength(&pptr, &groupminlength, TRUE, errcodeptr, lcptr, group, recurses, cb);
+        grouplength = get_grouplength(&pptr, &groupminlength, &itemextra, TRUE, isconditional,
+                                      errcodeptr, lcptr, group, recurses, cb);
         if (grouplength < 0)
           return -1;
         itemlength = grouplength;
@@ -10623,6 +10659,12 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
       }
     }
 
+    /* A nested assertion may precede the start of this branch. Subtract the
+    minimum progress, not the maximum: an optional prefix may consume nothing. */
+
+    if (itemextra - branchminlength > branchextra)
+      branchextra = itemextra - branchminlength;
+
     /* Add the item length to the branchlength, checking for integer overflow and
     for the branch length exceeding the overall limit. Later, if there is at
     least one variable-length branch in the group, there is a test for the
@@ -10645,6 +10687,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
 EXIT:
   *pptrptr = pptr;
   *minptr = branchminlength;
+  *extraptr = branchextra;
   return branchlength;
 
 /* LCOV_EXCL_START */
@@ -10673,6 +10716,7 @@ get_branchlength() as an "extra" value.
 
 Arguments:
   pptrptr     pointer to pointer in the parsed pattern
+  maxptr      where to return the total backward extent, including nesting
   errcodeptr  pointer to error code
   lcptr       pointer to loop counter
   recurses    chain of recurse_check to catch mutual recursion
@@ -10683,7 +10727,7 @@ Returns:      TRUE if all is well
 */
 
 static BOOL
-set_lookbehind_lengths(uint32_t **pptrptr, int *errcodeptr, int *lcptr,
+set_lookbehind_lengths(uint32_t **pptrptr, int *maxptr, int *errcodeptr, int *lcptr,
                        parsed_recurse_check *recurses, compile_block *cb)
 {
   PCRE2_SIZE offset;
@@ -10692,8 +10736,13 @@ set_lookbehind_lengths(uint32_t **pptrptr, int *errcodeptr, int *lcptr,
   int maxlength = 0;
   int minlength = INT_MAX;
   BOOL variable = FALSE;
+  int maxlookbehind = 0;
 
   READPLUSOFFSET(offset, bptr); // Offset for error messages
+  /* On a repeated scan, the first offset word may already hold the minimum
+  length. Do not use an out-of-range offset for an error on that scan. */
+  if (offset > (PCRE2_SIZE)(cb->end_pattern - cb->start_pattern))
+    offset = 0;
   *pptrptr += SIZEOFFSET;
 
   /* Each branch can have a different maximum length, but we can keep only a
@@ -10702,10 +10751,11 @@ set_lookbehind_lengths(uint32_t **pptrptr, int *errcodeptr, int *lcptr,
 
   do
   {
-    int branchlength, branchminlength;
+    int branchlength, branchminlength, branchextra;
 
     *pptrptr += 1;
-    branchlength = get_branchlength(pptrptr, &branchminlength, errcodeptr, lcptr, recurses, cb);
+    branchlength =
+        get_branchlength(pptrptr, &branchminlength, &branchextra, errcodeptr, lcptr, recurses, cb);
 
     if (branchlength < 0)
     {
@@ -10723,8 +10773,8 @@ set_lookbehind_lengths(uint32_t **pptrptr, int *errcodeptr, int *lcptr,
       minlength = branchminlength;
     if (branchlength > maxlength)
       maxlength = branchlength;
-    if (branchlength > cb->max_lookbehind)
-      cb->max_lookbehind = branchlength;
+    if (branchlength + branchextra > maxlookbehind)
+      maxlookbehind = branchlength + branchextra;
     *bptr |= branchlength; // branchlength never more than 65535
     bptr = *pptrptr;
   } while (META_CODE(*bptr) == META_ALT);
@@ -10751,6 +10801,9 @@ set_lookbehind_lengths(uint32_t **pptrptr, int *errcodeptr, int *lcptr,
     gbptr[1] = LOOKBEHIND_MAX;
   }
 
+  if (maxlookbehind > cb->max_lookbehind)
+    cb->max_lookbehind = maxlookbehind;
+  *maxptr = maxlookbehind;
   return TRUE;
 }
 
@@ -10766,26 +10819,29 @@ set_lookbehind_lengths() for each one. At the start, the errorcode is zero and
 the error offset is marked unset. The enables the functions above not to
 override settings from deeper nestings.
 
-This function is called recursively from get_branchlength() for lookaheads in
-order to process any lookbehinds that they may contain. It stops when it hits a
-non-nested closing parenthesis in this case, returning a pointer to it.
+Recursive calls scan lookaheads and otherwise skipped groups or branches.
+They stop at a closing parenthesis (or, for a branch, an alternation) at the
+initial nesting level.
 
 Arguments
-  pptr      points to where to start (start of pattern or start of lookahead)
-  retptr    if not NULL, return the ket pointer here
-  recurses  chain of recurse_check to catch mutual recursion
-  cb        points to the compile block
-  lcptr     points to loop counter
+  pptr         points to the start of the scan
+  retptr       if not NULL, return the terminating KET or ALT pointer here
+  stop_at_alt  if TRUE, also stop at an unnested ALT
+  maxptr       if not NULL, return a bound on the backward extent here
+  recurses     chain of recurse_check to catch mutual recursion
+  cb           points to the compile block
+  lcptr        points to loop counter
 
 Returns:    0 on success, or an errorcode (cb->erroroffset will be set)
 */
 
 static int
-check_lookbehinds(uint32_t *pptr, uint32_t **retptr, parsed_recurse_check *recurses,
-                  compile_block *cb, int *lcptr)
+check_lookbehinds(uint32_t *pptr, uint32_t **retptr, BOOL stop_at_alt, int *maxptr,
+                  parsed_recurse_check *recurses, compile_block *cb, int *lcptr)
 {
   int errorcode = 0;
   int nestlevel = 0;
+  int maxlookbehind = 0;
 
   cb->erroroffset = PCRE2_UNSET;
 
@@ -10812,14 +10868,14 @@ check_lookbehinds(uint32_t *pptr, uint32_t **retptr, parsed_recurse_check *recur
         pptr += 1; // Skip prop data
       break;
 
+    case META_ALT:
+      if (stop_at_alt && nestlevel == 0)
+        goto SCAN_EXIT;
+      break;
+
     case META_KET:
       if (--nestlevel < 0)
-      {
-        if (retptr != NULL)
-          *retptr = pptr;
-        return 0;
-      }
-
+        goto SCAN_EXIT;
       break;
 
     case META_ATOMIC:
@@ -10835,7 +10891,6 @@ check_lookbehinds(uint32_t *pptr, uint32_t **retptr, parsed_recurse_check *recur
       break;
 
     case META_ACCEPT:
-    case META_ALT:
     case META_ASTERISK:
     case META_ASTERISK_PLUS:
     case META_ASTERISK_QUERY:
@@ -10869,14 +10924,97 @@ check_lookbehinds(uint32_t *pptr, uint32_t **retptr, parsed_recurse_check *recur
       break;
 
     case META_OFFSET:
-    case META_RECURSE:
       pptr += SIZEOFFSET;
       break;
 
     case META_BACKREF_BYNAME:
-    case META_RECURSE_BYNAME:
       pptr += 1 + SIZEOFFSET;
       break;
+
+    case META_RECURSE:
+    case META_RECURSE_BYNAME:
+      {
+        uint32_t group = META_DATA(*pptr);
+        uint32_t meta = META_CODE(*pptr);
+        uint32_t length = 0;
+        PCRE2_SIZE offset;
+        uint32_t *gptr;
+        parsed_recurse_check *r;
+        parsed_recurse_check this_recurse;
+
+        if (meta == META_RECURSE_BYNAME)
+          length = *(++pptr);
+        GETPLUSOFFSET(offset, pptr);
+
+        /* At top level all groups are scanned anyway. Inside a lookahead,
+        calls must also contribute to its enclosing lookbehind's extent. */
+
+        if (maxptr == NULL)
+          break;
+        if (meta == META_RECURSE_BYNAME)
+        {
+          named_group *ng = PRIV(compile_find_named_group)(cb->start_pattern + offset, length, cb);
+          if (ng == NULL)
+          {
+            cb->erroroffset = offset;
+            return ERR15;
+          }
+          group = ng->number;
+        }
+        if (group > cb->bracount)
+        {
+          cb->erroroffset = offset;
+          return ERR15;
+        }
+
+        gptr = group == 0 ? cb->parsed_pattern : find_parsed_group(group, cb);
+        for (r = recurses; r != NULL; r = r->prev)
+          if (r->groupptr == gptr)
+            break;
+        /* Cycles can have unbounded backward extent. As with \X, this finite
+        bound does not describe that case; do not loop while computing it.
+        A direct self-call in a numbered group is cut every time that group is
+        scanned. Cuts to earlier frames may depend on the caller, so the
+        affected summaries must not be cached. */
+
+        if (r != NULL)
+        {
+          if (r != recurses || group == 0)
+            cb->lookbehind_cycle_count++;
+          break;
+        }
+
+        /* This summary allows arbitrary consumed lengths, so it is distinct
+        from the cache used for calls that consume within a lookbehind. Zero
+        denotes an unset entry; other values encode the extent plus one. */
+        uint32_t *summary = cb->groupinfo + GROUPINFO_SIZE * group + 3;
+        if (*summary != 0)
+        {
+          int extra = (int)(*summary - 1);
+          if (extra > maxlookbehind)
+            maxlookbehind = extra;
+          break;
+        }
+
+        if ((*lcptr)++ > 2000)
+        {
+          cb->erroroffset = offset;
+          return ERR35;
+        }
+        this_recurse.prev = recurses;
+        this_recurse.groupptr = gptr;
+        uint64_t cycle_count = cb->lookbehind_cycle_count;
+        int extra;
+        errorcode =
+            check_lookbehinds(gptr + (group != 0), NULL, FALSE, &extra, &this_recurse, cb, lcptr);
+        if (errorcode != 0)
+          return errorcode;
+        if (cycle_count == cb->lookbehind_cycle_count)
+          *summary = (uint32_t)extra + 1;
+        if (extra > maxlookbehind)
+          maxlookbehind = extra;
+        break;
+      }
 
     case META_COND_DEFINE:
       pptr += SIZEOFFSET;
@@ -10933,12 +11071,22 @@ check_lookbehinds(uint32_t *pptr, uint32_t **retptr, parsed_recurse_check *recur
     case META_LOOKBEHIND:
     case META_LOOKBEHINDNOT:
     case META_LOOKBEHIND_NA:
-      if (!set_lookbehind_lengths(&pptr, &errorcode, lcptr, recurses, cb))
-        return errorcode;
+      {
+        int extra;
+        if (!set_lookbehind_lengths(&pptr, &extra, &errorcode, lcptr, recurses, cb))
+          return errorcode;
+        if (extra > maxlookbehind)
+          maxlookbehind = extra;
+      }
       break;
     }
   }
 
+SCAN_EXIT:
+  if (retptr != NULL)
+    *retptr = pptr;
+  if (maxptr != NULL)
+    *maxptr = maxlookbehind;
   return 0;
 }
 
@@ -11473,7 +11621,8 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
 
   /* If there are any lookbehinds, scan the parsed pattern to figure out their
   lengths. Workspace is needed to remember whether numbered groups are or are not
-  of limited length, and if limited, what the minimum and maximum lengths are.
+  of limited length, and if limited, what the minimum and maximum lengths and
+  additional backward extents are.
   This caching saves re-computing the length of any group that is referenced more
   than once, which is particularly relevant when recursion is involved.
   Unnumbered groups do not have this exposure because they cannot be referenced.
@@ -11484,10 +11633,11 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
   if (has_lookbehind)
   {
     int loopcount = 0;
-    if (cb.bracount >= GROUPINFO_DEFAULT_SIZE / 2)
+    cb.lookbehind_cycle_count = 0;
+    if (cb.bracount >= GROUPINFO_DEFAULT_SIZE / GROUPINFO_SIZE)
     {
-      cb.groupinfo = ccontext->memctl.malloc((2 * (cb.bracount + 1)) * sizeof(uint32_t),
-                                             ccontext->memctl.memory_data);
+      cb.groupinfo = ccontext->memctl.malloc(
+          (GROUPINFO_SIZE * (cb.bracount + 1)) * sizeof(uint32_t), ccontext->memctl.memory_data);
       if (cb.groupinfo == NULL)
       {
         errorcode = ERR21;
@@ -11496,8 +11646,8 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
       }
     }
 
-    memset(cb.groupinfo, 0, (2 * cb.bracount + 1) * sizeof(uint32_t));
-    errorcode = check_lookbehinds(cb.parsed_pattern, NULL, NULL, &cb, &loopcount);
+    memset(cb.groupinfo, 0, (GROUPINFO_SIZE * (cb.bracount + 1)) * sizeof(uint32_t));
+    errorcode = check_lookbehinds(cb.parsed_pattern, NULL, FALSE, NULL, NULL, &cb, &loopcount);
     if (errorcode != 0)
       goto HAD_CB_ERROR;
   }
@@ -11657,6 +11807,7 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
   re->top_backref = 0;
   re->name_entry_size = cb.name_entry_size;
   re->name_count = cb.names_found;
+  re->reserved = 0;
   re->optimization_flags = optim_flags;
 
   /* Also initializve the padding after the last field, optimization_flags, so

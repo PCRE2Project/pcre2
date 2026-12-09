@@ -171,11 +171,11 @@ No match
 
 /(?<=(?<=.)b)c/utf
     \x80bc\=offset=2
-No match
+ 0: c
     \x{dc00}bc\=offset=2
-No match
+Failed: error -27: UTF-32 error: code points 0xd800-0xdfff are not defined at offset 0
     \xf0bc\=offset=2
-No match
+ 0: c
 
 # \X inspects regional indicators before the UTF-checked part of the subject.
 

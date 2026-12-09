@@ -3223,20 +3223,21 @@ defaulted by the caller of the match function.
 .ad l
 A lookbehind assertion moves back a certain number of characters (not code
 units) when it starts to process each of its branches. This request returns the
-largest of these backward moves. The third argument should point to a \f(CRuint32_t\fP
+largest backward extent, including nested lookbehinds. The third argument should point to a \f(CRuint32_t\fP
 integer. The simple assertions \f(CI\(rsb\fP and \f(CI\(rsB\fP require a one\-character lookbehind
 and cause \f(CBPCRE2_INFO_MAXLOOKBEHIND\fP to return 1 in the absence of anything
 longer. \f(CI\(rsA\fP also registers a one\-character lookbehind, though it does not
 actually inspect the previous character.
 .RS 25
 .sp
-Note that this information is useful for multi\-segment matching only
-if the pattern contains no nested lookbehinds. For example, the pattern
-\f(CI(?<=a(?<=ba)c)\fP returns a maximum lookbehind of 2, but when it is processed, the
-first lookbehind moves back by two characters, matches one character, then the
-nested lookbehind also moves back by two characters. This puts the matching
-point three characters earlier than it was at the start.
-\f(CBPCRE2_INFO_MAXLOOKBEHIND\fP is really only useful as a debugging tool. See the
+For example, the pattern \f(CI(?<=a(?<=ba)c)\fP returns 3: the
+outer lookbehind moves back two characters, matches one, then the nested
+lookbehind moves back two more. The bound can be conservative when variable
+lengths or lookaheads are involved, and can exceed the limit of 65535 on an
+individual fixed\-length lookbehind branch. It does not bound unbounded
+backward inspection, such as the regional\-indicator scan performed by
+\f(CI\(rsX\fP, or recursion through nested assertions. It is therefore not a
+general guarantee that earlier subject text can be discarded. See the
 \f(CRpcre2partial\fP
 documentation for a discussion of multi\-segment matching.
 .RE

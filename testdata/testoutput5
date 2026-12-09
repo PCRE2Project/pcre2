@@ -8657,4 +8657,155 @@ Failed: error 167 at offset 12: non-hex character in \x{} (closing brace missing
     ---\x{10428}\x{10429}\x{1042a}z\=dfa
  0: \x{10428}\x{10429}\x{1042a}z
 
+# Nested assertions must not lose subject context when matching from an offset.
+
+/(?<=(?<=A).?)\d/utf,ucp,global
+    A12
+ 0: 1
+ 0: 2
+    A12\=offset=2
+ 0: 2
+
+/(?<=A(?<=BA)C)D/utf
+    BACD\=offset=3
+ 0: D
+    BACD\=offset=3,dfa
+ 0: D
+
+/(?<=(?<!B)A)C/utf
+    BAC\=offset=2
+No match
+    BAC\=offset=2,dfa
+No match
+
+/(?<=(?:(?<=A)B){1,2})C/utf
+    ABC\=offset=2
+ 0: C
+
+/(?<=(?:(?<=A)B|Z))C/utf
+    ABC\=offset=2
+ 0: C
+    ABC\=offset=2,dfa
+ 0: C
+
+/(?<=(?=(?<=A))B)C/utf
+    ABC\=offset=2
+ 0: C
+    ABC\=offset=2,dfa
+ 0: C
+
+/(?<=(?!(?<!A))B)C/utf
+    ABC\=offset=2
+ 0: C
+    ABC\=offset=2,dfa
+ 0: C
+
+/(?<=(*naplb:A)B)C/utf
+    ABC\=offset=2
+ 0: C
+
+/(?<=(?&g))C(?(DEFINE)(?<g>(?<=A)B))/utf
+    ABC\=offset=2
+ 0: C
+
+/(?<=(?&g))C|(?<=(?&g))D(?(DEFINE)(?<g>(?<=A)B))/utf
+    ABD\=offset=2
+ 0: D
+
+/(?<=(?=(?&g))B)C(?(DEFINE)(?<g>(?<=A)B))/utf
+    ABC\=offset=2
+ 0: C
+
+/(?<=(?(?<=A)B|Z))C/utf
+    ABC\=offset=2
+ 0: C
+    ABC\=offset=2,dfa
+ 0: C
+
+/(?<=A(?(?=B)B))C/utf
+    AC\=offset=1
+ 0: C
+    ABC\=offset=2
+ 0: C
+    AC\=offset=1,dfa
+Failed: error -42: pattern contains an item that is not supported for DFA matching
+
+/(?(DEFINE)(a))(?<=A(?(1)B))C/utf
+    AC\=offset=1
+ 0: C
+
+/(?<=A?(?<=ZA)B)C/utf
+    ZABC\=offset=3
+ 0: C
+
+/(?<=(?<=A{65535})B)C/utf
+    \[A]{65535}BC\=offset=65536
+ 0: C
+    \[A]{65535}BC\=offset=65536,dfa
+ 0: C
+    BC\=offset=1,dfa
+No match
+
+# Offsets are code units; the backward extent is measured in characters.
+
+/(?<=(?<=\x{10000}).?)\d/utf,ucp,global
+    \x{10000}12
+ 0: 1
+ 0: 2
+
+/(?<=.(?<=\x{10000}\x{100})C)D/utf,global
+    \x{10000}\x{100}CD\x{10000}\x{100}CD
+ 0: D
+ 0: D
+
+/(?<=(?<!a)a)b/utf
+    aaab\=offset=3
+No match
+    aaab\=offset=3,dfa
+No match
+
+# Groups skipped during length calculation may be called elsewhere.
+
+/(?<=A(?(DEFINE)(?<g>(?<=A)C)))(?&g)/utf
+    AC\=offset=1
+ 0: C
+
+/(?<=A(*ACCEPT)(?<g>(?<=A)C))(?&g)/utf
+    AC\=offset=1
+ 0: C
+
+/(?<=A(*FAIL)(?<g>(?<=A)C))|(?&g)/utf
+    AC\=offset=1
+ 0: C
+
+# Repeated calls in lookaheads reuse the same finite backward extent.
+
+/(?<=(?=(?&g0))B)C (?(DEFINE)
+    (?<g0>(?&g1)|(?&g1))
+    (?<g1>(?&g2)|(?&g2))
+    (?<g2>(?&g3)|(?&g3))
+    (?<g3>(?&g4)|(?&g4))
+    (?<g4>(?&g5)|(?&g5))
+    (?<g5>(?&g6)|(?&g6))
+    (?<g6>(?&g7)|(?&g7))
+    (?<g7>(?&g8)|(?&g8))
+    (?<g8>(?&g9)|(?&g9))
+    (?<g9>(?&g10)|(?&g10))
+    (?<g10>(?&g11)|(?&g11))
+    (?<g11>(?<=A)B|Z(?&g11))
+  )/x,utf
+    ABC\=offset=2
+ 0: C
+    ZBC\=offset=2
+No match
+
+# A cyclic call cut from one entry point must not hide an assertion at another.
+
+/(?<=B(?=(?&gA)))C | (?<=(?=(?&gB))B)C (?(DEFINE)
+    (?<gA>(?<=A)B | (?=Q)(?&gB))
+    (?<gB>(?&gA)|Z)
+  )/x,utf
+    ABC\=offset=2
+ 0: C
+
 # End of testinput5

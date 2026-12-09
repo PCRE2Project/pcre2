@@ -721,12 +721,13 @@ typedef struct pcre2_real_code {
   uint32_t last_codeunit;         // This codeunit must be seen
   uint16_t bsr_convention;        // What \R matches
   uint16_t newline_convention;    // What is a newline?
-  uint16_t max_lookbehind;        // Longest lookbehind (characters)
+  uint32_t max_lookbehind;        // Maximum backward extent, including nesting (characters)
   uint16_t minlength;             // Minimum length of match
   uint16_t top_bracket;           // Highest numbered group
   uint16_t top_backref;           // Highest numbered back reference
   uint16_t name_entry_size;       // Size (code units) of table entries
   uint16_t name_count;            // Number of name entries in the table
+  uint16_t reserved;              // Initialized alignment padding for serialization
   uint32_t optimization_flags;    // Optimizations enabled at compile time
 } pcre2_real_code;
 
@@ -873,6 +874,7 @@ typedef struct compile_block {
   uint32_t *parsed_pattern;                 // Parsed pattern buffer
   uint32_t *parsed_pattern_end;             // Parsed pattern should not get here
   uint32_t *groupinfo;                      // Group info vector
+  uint64_t lookbehind_cycle_count;          // Detect context-dependent extent scans
   uint32_t top_backref;                     // Maximum back reference
   uint32_t backref_map;                     // Bitmap of low back refs
   uint32_t nltype;                          // Newline type

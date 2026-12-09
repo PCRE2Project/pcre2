@@ -4106,9 +4106,9 @@ pcre2_dfa_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
           check_subject--;
       }
 #else  /* In the 32-bit library, one code unit equals one character. */
-      check_subject -= re->max_lookbehind;
-      if (check_subject < subject)
-        check_subject = subject;
+      check_subject = start_offset >= re->max_lookbehind
+                          ? check_subject - re->max_lookbehind
+                          : subject;
 #endif /* PCRE2_CODE_UNIT_WIDTH != 32 */
     }
 

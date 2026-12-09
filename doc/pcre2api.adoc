@@ -2686,20 +2686,21 @@ const:PCRE2_INFO_MAXLOOKBEHIND::
 
 A lookbehind assertion moves back a certain number of characters (not code
 units) when it starts to process each of its branches. This request returns the
-largest of these backward moves. The third argument should point to a type:uint32_t
+largest backward extent, including nested lookbehinds. The third argument should point to a type:uint32_t
 integer. The simple assertions [.regex]`\b` and [.regex]`\B` require a one-character lookbehind
 and cause const:PCRE2_INFO_MAXLOOKBEHIND to return 1 in the absence of anything
 longer. [.regex]`\A` also registers a one-character lookbehind, though it does not
 actually inspect the previous character.
 
 +
-Note that this information is useful for multi-segment matching only
-if the pattern contains no nested lookbehinds. For example, the pattern
-[.regex]`+(?<=a(?<=ba)c)+` returns a maximum lookbehind of 2, but when it is processed, the
-first lookbehind moves back by two characters, matches one character, then the
-nested lookbehind also moves back by two characters. This puts the matching
-point three characters earlier than it was at the start.
-const:PCRE2_INFO_MAXLOOKBEHIND is really only useful as a debugging tool. See the
+For example, the pattern [.regex]`+(?<=a(?<=ba)c)+` returns 3: the
+outer lookbehind moves back two characters, matches one, then the nested
+lookbehind moves back two more. The bound can be conservative when variable
+lengths or lookaheads are involved, and can exceed the limit of 65535 on an
+individual fixed-length lookbehind branch. It does not bound unbounded
+backward inspection, such as the regional-indicator scan performed by
+[.regex]`\X`, or recursion through nested assertions. It is therefore not a
+general guarantee that earlier subject text can be discarded. See the
 xref:pcre2partial.adoc[`pcre2partial`]
 documentation for a discussion of multi-segment matching.
 

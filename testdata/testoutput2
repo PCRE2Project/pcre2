@@ -19047,7 +19047,7 @@ Subject length lower bound = 1
 
 /(?<=(?<=a)b)c.*/I
 Capture group count = 0
-Max lookbehind = 1
+Max lookbehind = 2
 First code unit = 'c'
 Subject length lower bound = 1
     abc\=ph
@@ -19075,7 +19075,7 @@ Subject length lower bound = 0
 
 /(?<=a(?<=a|ba)c)/I
 Capture group count = 0
-Max lookbehind = 2
+Max lookbehind = 3
 May match empty string
 Subject length lower bound = 0
 
@@ -19087,7 +19087,7 @@ Subject length lower bound = 0
 
 /(?<=(?<=a)b)(?<!abcd)(?<=(?<=a)bcde)/I
 Capture group count = 0
-Max lookbehind = 4
+Max lookbehind = 5
 May match empty string
 Subject length lower bound = 0
 
@@ -24985,6 +24985,94 @@ Callout 1: last capture = 2
  0: a
  1: a
  2: a
+
+# Consumed lengths and additional backward extents are independent.
+
+/(?<=(?<=A).?)\d/global
+    A12
+ 0: 1
+ 0: 2
+    A12\=offset=2
+ 0: 2
+
+/(?<=(?<=A{65535})B{65535})C/info
+Capture group count = 0
+Max lookbehind = 131070
+First code unit = 'C'
+Subject length lower bound = 1
+
+/(?<=(?<=ABC)D|XYZ)E/info
+Capture group count = 0
+Max lookbehind = 4
+First code unit = 'E'
+Subject length lower bound = 1
+    ABCDE\=offset=4
+ 0: E
+    XYZE\=offset=3
+ 0: E
+
+/(?<=A?(?<=ZA)B)C/info
+Capture group count = 0
+Max lookbehind = 4
+First code unit = 'C'
+Subject length lower bound = 1
+    ZABC\=offset=3
+ 0: C
+
+/(?<=(?<=A{1000}).?)B/max_varlookbehind=1,info
+Capture group count = 0
+Max lookbehind = 1001
+First code unit = 'B'
+Subject length lower bound = 1
+
+/(?(DEFINE)(a))(?<=A(?(1)B))C/
+    AC\=offset=1
+ 0: C
+
+/(?<=(?&g))C(?(DEFINE)(?<g>(?<=A)B))/
+    ABC\=offset=2
+ 0: C
+
+/(?<=(?(VERSION>=10.0)A))B/max_varlookbehind=0
+    AB
+ 0: B
+
+# A backreference uses the captured length, not its assertions.
+
+/(?<g>(?<=ABC)D)..(?<=\k<g>)E/info
+Capture group count = 1
+Max back reference = 1
+Max lookbehind = 3
+Named capture groups:
+  g   1
+First code unit = 'D'
+Last code unit = 'E'
+Subject length lower bound = 4
+    ABCDxDE
+ 0: DxDE
+ 1: D
+
+# A nested DEFINE body is length-checked even when not called inline.
+
+/(?<=a(?(DEFINE)(?<=b+)))x/
+Failed: error 125 at offset 15: length of lookbehind assertion is not limited
+        here: ...(?(DEFINE) |-->| (?<=b+)))x
+
+/(?<=a(?(DEFINE)(?<g>(?<=b))))x(?&g)/
+    ax\=offset=1
+No match
+
+/(?<=A(?(DEFINE)(?<g>(?<=A)C)))(?&g)/
+    AC\=offset=1
+ 0: C
+
+/(?<=A(*ACCEPT)(?<g>(?<=A)C))(?&g)/
+    AC\=offset=1
+ 0: C
+
+/(?<=A(*FAIL)(?<g>(?<=A)C))|(?&g)/
+    AC\=offset=1
+ 0: C
 
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)

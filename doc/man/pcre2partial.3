@@ -395,13 +395,13 @@ entire segment, you must find some heuristic way of choosing.
 .sp
 If you know the approximate length of the matching substrings, you can use that
 to decide how much text to retain. The only lookbehind information that is
-currently available via the API is the length of the longest individual
-lookbehind in a pattern, but this can be misleading if there are nested
-lookbehinds. The value returned by calling \f(CBpcre2_pattern_info()\fP with the
-\f(CBPCRE2_INFO_MAXLOOKBEHIND\fP option is the maximum number of characters (not code
-units) that any individual lookbehind moves back when it is processed. A
-pattern such as \f(CI(?<=(?<!b)a)\fP has a maximum lookbehind value of one, but
-inspects two characters before its starting point.
+available via the API is a bound on the backward extent of lookbehinds in a
+pattern, including nesting. The value returned by calling
+\f(CBpcre2_pattern_info()\fP with the \f(CBPCRE2_INFO_MAXLOOKBEHIND\fP option is in
+characters, not code units. For example, \f(CI(?<=(?<!b)a)\fP returns two.
+This is not a general bound on all backward inspection: \f(CI\(rsX\fP can
+inspect an arbitrarily long preceding run of regional indicators, and
+recursion through assertions can also have unbounded backward extent.
 .sp
 In a non\-UTF or a 32\-bit case, moving back is just a subtraction, but in
 UTF\-8 or UTF\-16 you have to count characters while moving back through the code
@@ -494,9 +494,8 @@ Therefore, \f(CBPCRE2_DFA_RESTART\fP does not remove the need to keep earlier su
 data. In order to perform a bumpalong and continue matching at the next
 character, all subject data from the current match start must be retained,
 together with enough preceding data to satisfy the requirements of lookbehind
-assertions (remembering as above that \f(CBPCRE2_INFO_MAXLOOKBEHIND\fP only describes
-the buffer requirement of a single lookbehind, and nested lookbehinds can read
-back further from the match start). This makes streaming match processing
+assertions (remembering the limitations of \f(CBPCRE2_INFO_MAXLOOKBEHIND\fP
+described above). This makes streaming match processing
 using \f(CBPCRE2_DFA_RESTART\fP challenging, and the application cannot easily set a
 bound on the number of chunks to buffer. For multi\-segment searching that is
 intended to produce the same result as searching the whole subject, it is

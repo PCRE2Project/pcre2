@@ -3031,29 +3031,31 @@ INFORMATION ABOUT A COMPILED PATTERN
                                     certain number of characters (not code
                                     units) when it starts to process each of
                                     its branches. This request returns the
-                                    largest of these backward moves. The third
-                                    argument should point to a uint32_t
-                                    integer. The simple assertions \b and \B
-                                    require a one-character lookbehind and
-                                    cause PCRE2_INFO_MAXLOOKBEHIND to return 1
-                                    in the absence of anything longer. \A also
+                                    largest backward extent, including nested
+                                    lookbehinds. The third argument should
+                                    point to a uint32_t integer. The simple
+                                    assertions \b and \B require a
+                                    one-character lookbehind and cause
+                                    PCRE2_INFO_MAXLOOKBEHIND to return 1 in
+                                    the absence of anything longer. \A also
                                     registers a one-character lookbehind,
                                     though it does not actually inspect the
                                     previous character.
 
-                                    Note that this information is useful for
-                                    multi-segment matching only if the pattern
-                                    contains no nested lookbehinds. For
-                                    example, the pattern (?<=a(?<=ba)c)
-                                    returns a maximum lookbehind of 2, but
-                                    when it is processed, the first lookbehind
-                                    moves back by two characters, matches one
-                                    character, then the nested lookbehind also
-                                    moves back by two characters. This puts
-                                    the matching point three characters
-                                    earlier than it was at the start.
-                                    PCRE2_INFO_MAXLOOKBEHIND is really only
-                                    useful as a debugging tool. See the
+                                    For example, the pattern (?<=a(?<=ba)c)
+                                    returns 3: the outer lookbehind moves back
+                                    two characters, matches one, then the
+                                    nested lookbehind moves back two more. The
+                                    bound can be conservative when variable
+                                    lengths or lookaheads are involved, and
+                                    can exceed the limit of 65535 on an
+                                    individual fixed-length lookbehind branch.
+                                    It does not bound unbounded backward
+                                    inspection, such as the regional-indicator
+                                    scan performed by \X, or recursion through
+                                    nested assertions. It is therefore not a
+                                    general guarantee that earlier subject
+                                    text can be discarded. See the
                                     pcre2partial documentation for a
                                     discussion of multi-segment matching.
 
@@ -7477,14 +7479,14 @@ MULTI-SEGMENT MATCHING WITH pcre2_match()
 
        If you know the approximate length of the matching substrings, you can
        use that to decide how much text to retain. The only lookbehind
-       information that is currently available via the API is the length of
-       the longest individual lookbehind in a pattern, but this can be
-       misleading if there are nested lookbehinds. The value returned by
-       calling pcre2_pattern_info() with the PCRE2_INFO_MAXLOOKBEHIND option
-       is the maximum number of characters (not code units) that any
-       individual lookbehind moves back when it is processed. A pattern such
-       as (?<=(?<!b)a) has a maximum lookbehind value of one, but inspects two
-       characters before its starting point.
+       information that is available via the API is a bound on the backward
+       extent of lookbehinds in a pattern, including nesting. The value
+       returned by calling pcre2_pattern_info() with the
+       PCRE2_INFO_MAXLOOKBEHIND option is in characters, not code units. For
+       example, (?<=(?<!b)a) returns two. This is not a general bound on all
+       backward inspection: \X can inspect an arbitrarily long preceding run
+       of regional indicators, and recursion through assertions can also have
+       unbounded backward extent.
 
        In a non-UTF or a 32-bit case, moving back is just a subtraction, but
        in UTF-8 or UTF-16 you have to count characters while moving back
@@ -7563,15 +7565,14 @@ MULTI-SEGMENT MATCHING WITH pcre2_dfa_match()
        subject data. In order to perform a bumpalong and continue matching at
        the next character, all subject data from the current match start must
        be retained, together with enough preceding data to satisfy the
-       requirements of lookbehind assertions (remembering as above that
-       PCRE2_INFO_MAXLOOKBEHIND only describes the buffer requirement of a
-       single lookbehind, and nested lookbehinds can read back further from
-       the match start). This makes streaming match processing using
-       PCRE2_DFA_RESTART challenging, and the application cannot easily set a
-       bound on the number of chunks to buffer. For multi-segment searching
-       that is intended to produce the same result as searching the whole
-       subject, it is usually simpler to avoid PCRE2_DFA_RESTART and run a
-       fresh match, using either matching function, over the retained text.
+       requirements of lookbehind assertions (remembering the limitations of
+       PCRE2_INFO_MAXLOOKBEHIND described above). This makes streaming match
+       processing using PCRE2_DFA_RESTART challenging, and the application
+       cannot easily set a bound on the number of chunks to buffer. For
+       multi-segment searching that is intended to produce the same result as
+       searching the whole subject, it is usually simpler to avoid
+       PCRE2_DFA_RESTART and run a fresh match, using either matching
+       function, over the retained text.
 
    Author
        Philip Hazel
@@ -10005,6 +10006,12 @@ ASSERTIONS
        the escape sequence \K (see above) can be used instead of a lookbehind
        assertion at the start of a pattern to get round the length limit
        restriction.
+
+       A conditional group with only a yes branch can match an empty string
+       when its condition is false. For example, the branch in (?<=A(?(?=B)B))
+       can consume either one or two characters, so it is subject to the
+       variable-length limit. If pcre2_dfa_match() encounters this assertion,
+       it reports PCRE2_ERROR_DFA_UITEM.
 
        In UTF-8 and UTF-16 modes, PCRE2 does not allow the \C escape (which
        matches a single code unit even in a UTF mode) to appear in lookbehind

@@ -32,6 +32,19 @@ variable. They used to wrap silently, so that a large -o group number could
 become negative and read outside the ovector, and --buffer-size could make the
 size of the main buffer wrap.
 
+6. Fixed the backward extent calculation for nested lookbehinds, including
+nesting through groups, lookaheads, and subroutine calls. The calculation now
+keeps consumed minimum and maximum lengths separate from additional backward
+extent, and the compiled pattern can retain extents larger than 65535
+characters. This fixes missed matches and false matches on valid UTF subjects
+when a non-zero starting offset (including global matching) is used. An
+ill-formed character in the newly included prefix now causes a UTF error.
+Also accounted for the implicit empty alternative of a one-branch conditional in
+a lookbehind. This can make a previously fixed-length assertion variable-length
+and therefore unsupported by pcre2_dfa_match(). Lookbehinds in callable groups
+skipped inline by (DEFINE),
+(*ACCEPT), or (*FAIL) are now length-checked.
+
 
 Version 10.49 28-September-2026
 -------------------------------

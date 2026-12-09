@@ -1748,17 +1748,18 @@ should point to a <code class="type pcre2-api rouge"><span class="kt">uint32_t</
 limit will only be used during matching if it is less than the limit set or
 defaulted by the caller of the match function.</dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MAXLOOKBEHIND</span></code></span></dt><dd><p>A lookbehind assertion moves back a certain number of characters (not code
 units) when it starts to process each of its branches. This request returns the
-largest of these backward moves. The third argument should point to a <code class="type pcre2-api rouge"><span class="kt">uint32_t</span></code>
+largest backward extent, including nested lookbehinds. The third argument should point to a <code class="type pcre2-api rouge"><span class="kt">uint32_t</span></code>
 integer. The simple assertions <code class="regex rouge"><span class="pcre2-semantic">\b</span></code> and <code class="regex rouge"><span class="pcre2-semantic">\B</span></code> require a one-character lookbehind
 and cause <code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MAXLOOKBEHIND</span></code> to return 1 in the absence of anything
 longer. <code class="regex rouge"><span class="pcre2-semantic">\A</span></code> also registers a one-character lookbehind, though it does not
-actually inspect the previous character.</p><p>Note that this information is useful for multi-segment matching only
-if the pattern contains no nested lookbehinds. For example, the pattern
-<code class="regex rouge"><span class="pcre2-semantic">(?&lt;=a(?&lt;=ba)c)</span></code> returns a maximum lookbehind of 2, but when it is processed, the
-first lookbehind moves back by two characters, matches one character, then the
-nested lookbehind also moves back by two characters. This puts the matching
-point three characters earlier than it was at the start.
-<code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MAXLOOKBEHIND</span></code> is really only useful as a debugging tool. See the
+actually inspect the previous character.</p><p>For example, the pattern <code class="regex rouge"><span class="pcre2-semantic">(?&lt;=a(?&lt;=ba)c)</span></code> returns 3: the
+outer lookbehind moves back two characters, matches one, then the nested
+lookbehind moves back two more. The bound can be conservative when variable
+lengths or lookaheads are involved, and can exceed the limit of 65535 on an
+individual fixed-length lookbehind branch. It does not bound unbounded
+backward inspection, such as the regional-indicator scan performed by
+<code class="regex rouge"><span class="pcre2-semantic">\X</span></code>, or recursion through nested assertions. It is therefore not a
+general guarantee that earlier subject text can be discarded. See the
 <a href="./pcre2partial.html"><code>pcre2partial</code></a>
 documentation for a discussion of multi-segment matching.</p></dd></div><div class="dlist-item"><dt><span><code class="constant pcre2-api rouge"><span class="no">PCRE2_INFO_MINLENGTH</span></code></span></dt><dd>If a minimum length for matching subject strings was computed, its value is
 returned. Otherwise the returned value is 0. This value is not computed when

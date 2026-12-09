@@ -2630,6 +2630,12 @@ value set by the calling program (default macroval:MAX_VARLOOKBEHIND characters)
 can be used instead of a lookbehind assertion at the start of a pattern to get
 round the length limit restriction.
 
+A conditional group with only a yes branch can match an empty string when its
+condition is false. For example, the branch in
+[.regex]`+(?<=A(?(?=B)B))+` can consume either one or two characters, so it is
+subject to the variable-length limit. If func:pcre2_dfa_match() encounters this
+assertion, it reports const:PCRE2_ERROR_DFA_UITEM.
+
 In UTF-8 and UTF-16 modes, PCRE2 does not allow the [.regex]`+\C+` escape (which matches a
 single code unit even in a UTF mode) to appear in lookbehind assertions,
 because it makes it impossible to calculate the length of the lookbehind. The
