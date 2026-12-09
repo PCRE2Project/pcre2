@@ -10731,6 +10731,11 @@ RECURSIVE PATTERNS
          # Call the routine. Matches "Saturday,Sat" or "Sunday,Sun".
          (?&weekendday(<short>)),\k<short> )
 
+       If (*ACCEPT) ends the called group, the listed groups are returned as
+       they are at that point. Any groups that are still open, and were opened
+       within the call, are closed first, as described for (*ACCEPT) below.
+       For example, (?&r(2))b\2(?(DEFINE)(?<r>(a(*ACCEPT)x))) matches aba.
+
        This feature is not available using the Oniguruma syntax \g<...> or
        \g'...' below.
 
