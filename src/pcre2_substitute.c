@@ -298,13 +298,12 @@ from an unchecked part of the subject, or begin or end part-way through a
 character (for example, after \C). GETCHARINC_INVALID reads the next character
 from a non-empty span without looking beyond its end, and advances eptr past it.
 If the code units do not start a valid character, it sets c to
-PCRE2_CHAR_INVALID and advances eptr by one code unit. */
+PCRE2_CHAR_INVALID and advances eptr past the invalid sequence: its maximal
+subpart in UTF-8 (see below), or one code unit in UTF-16 and UTF-32. */
 
 #ifdef SUPPORT_UNICODE
 
 #define PCRE2_CHAR_INVALID ((uint32_t)-1)
-#define UTF_SURROGATE_MIN  0xd800u
-#define UTF_SURROGATE_MAX  0xdfffu
 
 #if PCRE2_CODE_UNIT_WIDTH == 8
 #define MIN_UTF8_LEAD_BYTE 0xc2u /* Smallest lead byte of a valid character */
@@ -323,7 +322,7 @@ U+10FFFF; later bytes are any continuation byte. */
     if (c > MAX_UTF_SINGLE_CU)                                                           \
     {                                                                                    \
       if (c < MIN_UTF8_LEAD_BYTE || c > MAX_UTF8_LEAD_BYTE)                              \
-        c = PCRE2_CHAR_INVALID; /* Not a lead byte */                                    \
+        c = PCRE2_CHAR_INVALID; /* Cannot start a valid character */                     \
       else                                                                               \
       {                                                                                  \
         /* Second byte range: not overlong (E0, F0), surrogate (ED) or too large (F4) */ \
@@ -332,7 +331,7 @@ U+10FFFF; later bytes are any continuation byte. */
         uint32_t extra_ = PRIV(utf8_table4)[c & 0x3fu]; /* Continuation bytes: 1 to 3 */ \
         uint32_t i_ = 0;                                                                 \
         c &= (uint32_t)PRIV(utf8_table3)[extra_]; /* Data bits of the lead byte */       \
-        for (; i_ < extra_ && i_ < (PCRE2_SIZE)(end - eptr); i_++)                       \
+        for (; i_ < extra_ && i_ < (PCRE2_SIZE)((end) - eptr); i_++)                     \
         {                                                                                \
           uint32_t b_ = eptr[i_];                                                        \
           if (i_ == 0 ? (b_ < lo_ || b_ > hi_) : !NOT_FIRSTCU(b_))                       \
@@ -347,23 +346,26 @@ U+10FFFF; later bytes are any continuation byte. */
   } while (0)
 
 #elif PCRE2_CODE_UNIT_WIDTH == 16
-#define GETCHARINC_INVALID(c, eptr, end)                     \
-  do                                                         \
-  {                                                          \
-    c = *eptr++;                                             \
-    if (HAS_EXTRALEN(c) && eptr < end && NOT_FIRSTCU(*eptr)) \
-    {                                                        \
-      /* High surrogate followed by a low surrogate */       \
-      GETUTF16INC(c, eptr);                                  \
-    }                                                        \
-    else if (HAS_EXTRALEN(c) || NOT_FIRSTCU(c))              \
-    {                                                        \
-      /* Unpaired surrogate */                               \
-      c = PCRE2_CHAR_INVALID;                                \
-    }                                                        \
+#define GETCHARINC_INVALID(c, eptr, end)                       \
+  do                                                           \
+  {                                                            \
+    c = *eptr++;                                               \
+    if (HAS_EXTRALEN(c) && eptr < (end) && NOT_FIRSTCU(*eptr)) \
+    {                                                          \
+      /* High surrogate followed by a low surrogate */         \
+      GETUTF16INC(c, eptr);                                    \
+    }                                                          \
+    else if (HAS_EXTRALEN(c) || NOT_FIRSTCU(c))                \
+    {                                                          \
+      /* Unpaired surrogate */                                 \
+      c = PCRE2_CHAR_INVALID;                                  \
+    }                                                          \
   } while (0)
 
 #else
+#define UTF_SURROGATE_MIN 0xd800u
+#define UTF_SURROGATE_MAX 0xdfffu
+
 #define GETCHARINC_INVALID(c, eptr, end)                                              \
   do                                                                                  \
   {                                                                                   \
@@ -376,9 +378,9 @@ U+10FFFF; later bytes are any continuation byte. */
 
 #endif /* SUPPORT_UNICODE */
 
-/* Case transformation behaviour if no callout is passed. In UTF mode, a code
-unit that does not start a valid character is copied unchanged, and counts as
-one character for single-character case forcing. */
+/* Case transformation behaviour if no callout is passed. In UTF mode, each
+invalid sequence read by GETCHARINC_INVALID is copied unchanged, and counts as
+one character that has no case. */
 
 static PCRE2_SIZE
 default_substitute_case_callout(PCRE2_SPTR input, PCRE2_SIZE input_len, PCRE2_UCHAR *output,

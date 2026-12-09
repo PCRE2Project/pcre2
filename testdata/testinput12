@@ -815,11 +815,14 @@
 /^a/m,utf,newline=any,match_invalid_utf
     \x{dc00}a
 
-# Case forcing in pcre2_substitute() copies code units that are not part of a
-# valid UTF character unchanged. Such text can come from the subject outside the
-# match, or (in 16-bit mode) from a capture that splits a surrogate pair.
+# Case forcing in pcre2_substitute() copies invalid UTF sequences unchanged, or
+# passes them to the case callout. Such text can come from the subject outside
+# the match, or (in 16-bit mode) from a capture that splits a surrogate pair.
 
 /\C/g,utf,substitute_extended,replace=\U$0
+    \x{10428}a
+
+/\C/utf,substitute_extended,substitute_case_callout,replace=\u$0
     \x{10428}a
 
 /x/match_invalid_utf,substitute_extended,replace=<\U$'\E|\L$`\E>

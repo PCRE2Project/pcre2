@@ -848,12 +848,18 @@
     \x80a
     \x80\x80a
 
-# Case forcing in pcre2_substitute() copies code units that are not part of a
-# valid UTF-8 character unchanged. Such text can come from the subject outside
+# Case forcing in pcre2_substitute() copies invalid UTF-8 sequences unchanged,
+# or passes them to the case callout. Such text can come from the subject outside
 # the match, or from a capture that starts or ends part-way through a character.
 
 /\C/g,utf,substitute_extended,replace=\U$0
     \x{e9}a
+
+# Each inserted item is checked separately, so a character split between two
+# items is not case-forced.
+
+/(\C)(\C\C)/utf,substitute_extended,replace=<\U$1$2>
+    \x{1e01}
 
 /\C/utf,substitute_extended,substitute_case_callout,replace=\u$0
     \x{e9}a

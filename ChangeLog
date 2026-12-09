@@ -33,12 +33,14 @@ become negative and read outside the ovector, and --buffer-size could make the
 size of the main buffer wrap.
 
 6. (#1078) In pcre2_substitute() in UTF mode, case forcing (\U, \L, \u, \l)
-could read beyond the end of inserted text that was not valid UTF, or that
-started or ended part-way through a character. Such text can be inserted from
-parts of the subject that were not checked (with PCRE2_MATCH_INVALID_UTF or a
-non-zero starting offset), or from a capture that \C splits. Each character is
-now validated within the inserted text, and code units that are not part of a
-valid character are copied unchanged.
+assumed that inserted text was valid UTF. Such text can come from a subject
+matched with PCRE2_MATCH_INVALID_UTF, from the part before the starting offset,
+which is not necessarily checked, or from a capture that \C splits. A character
+truncated at the end of the text was read beyond its end, and with a case
+callout, \u, \l or \l\U could then underflow a length. In 8-bit mode, an
+invalid sequence could decode to a value above U+10FFFF, which was looked up
+beyond the end of the Unicode tables. Invalid sequences are now copied
+unchanged, or passed to the case callout if there is one.
 
 
 Version 10.49 28-September-2026
