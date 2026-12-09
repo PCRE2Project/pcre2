@@ -24447,6 +24447,49 @@ No match
     aa
  0: aa
 
+# Within a call, an assertion keeps its captures whether or not the call has a
+# return list. Only the listed groups are returned from the call.
+
+/^(?:L(?&r(2))\2|N(?&r))$(?(DEFINE)(?<r>(?=(a(*ACCEPT)b))a(?(2)Y|N)))/
+    LaYa
+ 0: LaYa
+ 1: <unset>
+ 2: a
+    NaY
+ 0: NaY
+\= Expect no match
+    LaNa
+No match
+    NaN
+No match
+
+# The capture is kept within the inner call, which does not return it, so the
+# outer call returns it unset.
+
+/^(?&r(3))(?(3)Y|N)$(?(DEFINE)(?<r>(?&s))(?<s>(?=(a(*ACCEPT)b))a(?(3)Y|N)))/
+    aYN
+ 0: aYN
+\= Expect no match
+    aNN
+No match
+
+# (*ACCEPT) in a call within an assertion ends the call, which returns only the
+# listed groups to the assertion.
+
+/^(?1)$(?(DEFINE)((?=(?2))a(?(3)Y|N))((a(*ACCEPT)b)))/
+    aN
+ 0: aN
+\= Expect no match
+    aY
+No match
+
+/^(?1)$(?(DEFINE)((?=(?2(3)))a(?(3)Y|N))((a(*ACCEPT)b)))/
+    aY
+ 0: aY
+\= Expect no match
+    aN
+No match
+
 # Test each syntax used for recursion
 
 /(?(R)(Sat)urday|(?R(1)),\1)/
