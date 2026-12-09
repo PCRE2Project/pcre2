@@ -109,6 +109,7 @@ def run_case(args, source_dir, build_dir, shared):
     subprocess.run(configure, check=True)
     subprocess.run([
         'cmake', '--build', str(build_dir), '--config', args.build_type,
+        '--parallel', str(os.cpu_count() or 1),
     ], check=True)
     executable = find_executable(build_dir, args.build_type)
     subprocess.run([str(executable)], check=True)

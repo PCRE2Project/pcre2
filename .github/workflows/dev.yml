@@ -207,7 +207,7 @@ jobs:
         run: make -j$(nproc)
 
       - name: Test
-        run: (set +e; make check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
+        run: (set +e; make -j$(nproc) check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
 
       - name: Install
         run: |
@@ -266,7 +266,7 @@ jobs:
         run: make -j$(nproc)
 
       - name: Test
-        run: (set +e; make check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
+        run: (set +e; make -j$(nproc) check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
 
 
       - name: Install
@@ -358,7 +358,7 @@ jobs:
           CC='clang' cmake $CMAKE_FLAGS -G Ninja -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=ON -DPCRE2_DEBUG=ON -DPCRE2_SUPPORT_LIBREADLINE=ON -DCMAKE_C_FLAGS="$CFLAGS_GCC_STYLE" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_BUILD_TYPE=MinSizeRel -B build
 
       - name: Build
-        run: ninja -C build
+        run: ninja -C build -j$(nproc)
 
       - name: Test
         run: cd build && ctest -j$(nproc) --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
@@ -386,7 +386,7 @@ jobs:
         run: cmake $CMAKE_FLAGS -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2GREP_SUPPORT_CALLOUT_FORK=OFF -DPCRE2_DEBUG=ON -DPCRE2_NEWLINE=ANYCRLF -DPCRE2_STATIC_PIC=ON -DPCRE2_SUPPORT_BSR_ANYCRLF=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_C_FLAGS="$CFLAGS_MSVC" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -B build -A Win32
 
       - name: Build
-        run: cmake --build build --config RelWithDebInfo
+        run: cmake --build build --config RelWithDebInfo --parallel $env:NUMBER_OF_PROCESSORS
 
       - name: Test
         run: cd build && ctest -C RelWithDebInfo -j $env:NUMBER_OF_PROCESSORS --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
@@ -407,13 +407,13 @@ jobs:
         run: cmake $CMAKE_FLAGS -DPCRE2_SUPPORT_JIT=OFF -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2_DEBUG=ON -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DCMAKE_C_FLAGS="$CFLAGS_MSVC" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -B build -A x64
 
       - name: Build
-        run: cmake --build build --config Debug
+        run: cmake --build build --config Debug --parallel $env:NUMBER_OF_PROCESSORS
 
       - name: Test
         run: cd build && ctest -C Debug -j $env:NUMBER_OF_PROCESSORS --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
 
   bigbird:
-    # Job to execute ManyConfigTests
+    # Job to execute RunManyConfigTest.py
     name: manyconfig
     runs-on: ubuntu-latest
     if: github.event_name != 'workflow_dispatch' || (inputs.job_id == 'all' || inputs.job_id == 'bigbird')
@@ -431,9 +431,7 @@ jobs:
           submodules: true
 
       - name: Run
-        run: |
-          ./autogen.sh
-          ./maint/ManyConfigTests
+        run: ./maint/RunManyConfigTest.py --jobs 2
 
   camel:
     # Job to execute RunPerlTest. "Camel bird" is another name for an ostrich (and it's Perl's logo).
@@ -520,7 +518,7 @@ jobs:
 
       - name: Build
         shell: msys2 {0}
-        run: ninja -C build
+        run: ninja -C build -j$(nproc)
 
       - name: Test
         shell: msys2 {0}
@@ -549,9 +547,6 @@ jobs:
           # The only really widely-deployed non-x86 archicture, at least that's likely
           # to be running PCRE2.
           - arch: "aarch64"
-            distro: "ubuntu_latest"
-          # Not used by anyone yet, really, but potentially the "next big thing".
-          - arch: "riscv64"
             distro: "ubuntu_latest"
     runs-on: ubuntu-latest
     permissions:
@@ -593,12 +588,12 @@ jobs:
             set -e
             cmake $CMAKE_FLAGS -G Ninja -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=ON -DPCRE2_DEBUG=ON -DCMAKE_C_FLAGS="$CFLAGS_GCC_STYLE" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -B build
             cd build
-            ninja
+            ninja -j$(nproc)
             ctest -j$(nproc) --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
 
   coelacanth:
-    # Tests with: cross-compilation and qemu-user, for the JIT backends that no
-    # other job covers. A coelacanth is a fish that was thought to be extinct.
+    # Cross-compile with host tools and use qemu-user only for testing.
+    # A coelacanth is a fish that was thought to be extinct.
     name: QEMU ${{ matrix.config.name }}
     runs-on: ubuntu-latest
     container:
@@ -625,6 +620,7 @@ jobs:
           # ABI to ppc64.
           - { name: powerpc,     triple: powerpc-linux-gnu,           qemu: ppc,         libc: powerpc,    container: "ubuntu:26.04" }
           - { name: powerpc64,   triple: powerpc64-linux-gnu,         qemu: ppc64,       libc: ppc64,      container: "ubuntu:26.04" }
+          - { name: riscv64,     triple: riscv64-linux-gnu,           qemu: riscv64,     libc: riscv64,    container: "ubuntu:26.04" }
           # These cross compilers come from Debian, which currently has no
           # maintainer for the MIPS cross toolchain packages, so they have not
           # been rebuilt for the release that Ubuntu 26.04 is based on. Hence
@@ -700,7 +696,8 @@ jobs:
       - name: Test (pcre2posix program)
         run: qemu-${{ matrix.config.qemu }} ./pcre2posix_test -v
 
-      # RunGrepTest is skipped as it does not have a "-sim" flag yet.
+      - name: Test (pcre2grep test script)
+        run: ./RunGrepTest -sim qemu-${{ matrix.config.qemu }}
 
   bison:
     # Tests with: meson. Bison sounds like 'boson'.
@@ -737,10 +734,10 @@ jobs:
         run: meson setup build ${{ runner.os == 'Windows' && '--vsenv' || '' }} --buildtype=release --prefix="${{ github.workspace }}/install-dir" --libdir=lib -Ddefault_library=both -Dpcre2_build_pcre2_16=true -Dpcre2_build_pcre2_32=true -Dpcre2_build_tests=true -Dpcre2_debug=enabled -Dpcre2_support_jit=enabled -Dwerror=true
 
       - name: Build
-        run: meson compile -C build
+        run: meson compile -C build -j $(python -c 'import os; print(os.cpu_count() or 1)')
 
       - name: Test
-        run: meson test -C build --print-errorlogs
+        run: meson test -C build -j $(python -c 'import os; print(os.cpu_count() or 1)') --print-errorlogs
 
       - name: Install
         run: meson install -C build
@@ -775,10 +772,10 @@ jobs:
         run: meson setup build --buildtype=release --prefix="${{ github.workspace }}/install-dir" --libdir=lib -Ddefault_library=both -Dpcre2_build_pcre2_16=true -Dpcre2_build_pcre2_32=true -Dpcre2_build_tests=true -Dpcre2_support_jit=enabled -Dwerror=true
 
       - name: Build
-        run: meson compile -C build
+        run: meson compile -C build -j$(nproc)
 
       - name: Test
-        run: meson test -C build --print-errorlogs
+        run: meson test -C build -j$(nproc) --print-errorlogs
 
       - name: Install
         run: meson install -C build

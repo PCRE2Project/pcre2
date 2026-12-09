@@ -809,7 +809,7 @@ if get_option('pcre2_build_tests')
       workdir: meson.project_build_root(),
       timeout: -1,
     )
-    if build_grep and not meson.is_cross_build() and not ebcdic
+    if build_grep and not ebcdic
       test(
         'pcre2_grep_test',
         test_runner,
@@ -818,20 +818,16 @@ if get_option('pcre2_build_tests')
           '--srcdir',
           meson.project_source_root(),
           '--pcre2test',
-          pcre2test.full_path(),
+          pcre2test,
           '--pcre2grep',
-          pcre2grep.full_path(),
+          pcre2grep,
         ],
-        depends: [pcre2test, pcre2grep],
         workdir: meson.project_build_root(),
         timeout: -1,
       )
     endif
   else
     message('Skipping pcre2_test: host binaries cannot run without an exe_wrapper.')
-  endif
-  if build_grep and meson.is_cross_build()
-    message('Skipping pcre2_grep_test: the grep harness does not support cross builds.')
   endif
   if jit_enabled
     test('pcre2_jit_test', pcre2_jit_test, timeout: -1)

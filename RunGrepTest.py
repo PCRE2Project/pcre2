@@ -3,6 +3,8 @@
 # Run pcre2grep tests. The assumption is that the PCRE2 tests check the library
 # itself. What we are checking here is the file handling and options that are
 # supported by pcre2grep. This script must be run in the build directory.
+# Use -sim "command options" to prefix target executables with a simulator.
+# MESON_EXE_WRAPPER supplies the default; simulator words are split on whitespace.
 
 import difflib
 import os
@@ -41,11 +43,18 @@ pcre2grep = os.environ.get("pcre2grep", None) or ("./pcre2grep.exe" if os.name =
 pcre2test = os.environ.get("pcre2test", None) or ("./pcre2test.exe" if os.name == "nt" else "./pcre2test")
 
 valgrind = []
+sim = os.environ.get("MESON_EXE_WRAPPER", "").split()
 srcdir = os.environ.get("srcdir", "")
 arguments = iter(sys.argv[1:])
 for argument in arguments:
     if argument in ("valgrind", "-valgrind", "--valgrind"):
         valgrind = ["valgrind", "-q", "--leak-check=no", "--smc-check=all-non-file", "--error-exitcode=70"]
+    elif argument in ("sim", "-sim", "--sim"):
+        try:
+            sim = next(arguments).split()
+        except StopIteration:
+            print(f"Missing argument after '{argument}'")
+            sys.exit(1)
     elif argument in ("srcdir", "-srcdir", "--srcdir"):
         try:
             srcdir = next(arguments)
@@ -87,22 +96,21 @@ pcre2grep_is_exe = pcre2grep.lower().endswith(".exe")
 # ------ Helper functions for invoking pcre2grep ------
 
 
-def invoke(*args, cwd=None, stdin=None, stdout=None, stderr=None, use_valgrind=True, use_vjs=False):
-    command = [str(argument) for argument in args]
-    if valgrind and use_valgrind:
-        command = [*valgrind, *(vjs if use_vjs else []), *command]
-    return subprocess.run(command, cwd=cwd, stdin=stdin, stdout=stdout, stderr=stderr, check=False).returncode
+def run_target(args, *, use_valgrind=True, use_vjs=True, **kwargs):
+    wrapper = valgrind + (vjs if use_vjs else []) if valgrind and use_valgrind else []
+    return subprocess.run([*sim, *wrapper, *(str(arg) for arg in args)], check=False, **kwargs)
+
+
+def invoke(*args, use_vjs=False, **kwargs):
+    return run_target(args, use_vjs=use_vjs, **kwargs).returncode
 
 
 def output(arguments, cwd=builddir, stdin=None, stderr=None, transform=None, append_returncode=True, use_vjs=True):
     with open("testtrygrep", "ab") as stream:
-        process = subprocess.run(valgrind + (vjs if use_vjs else []) + [str(argument) for argument in arguments],
-                                 cwd=cwd,
-                                 input=stdin if isinstance(stdin, bytes) else None,
-                                 stdin=stdin if hasattr(stdin, "read") else None,
-                                 stdout=subprocess.PIPE,
-                                 stderr=stderr,
-                                 check=False)
+        process = run_target(arguments, use_vjs=use_vjs, cwd=cwd,
+                             input=stdin if isinstance(stdin, bytes) else None,
+                             stdin=stdin if hasattr(stdin, "read") else None,
+                             stdout=subprocess.PIPE, stderr=stderr)
         data = process.stdout if transform is None else transform(process.stdout)
         stream.write(data)
         if append_returncode:
@@ -144,8 +152,8 @@ def compare(expected, actual):
 
 # Print the version header
 
-pcre2grep_version = subprocess.run([pcre2grep, "-V"], stdout=subprocess.PIPE,
-                                   check=False).stdout.decode("latin-1").strip()
+pcre2grep_version = run_target([pcre2grep, "-V"], stdout=subprocess.PIPE,
+                               use_valgrind=False).stdout.decode("latin-1").strip()
 print(f"Testing {pcre2grep_version}" + (" using valgrind" if valgrind else ""))
 
 # If this test is being run from "make check", srcdir will be set in the
@@ -183,7 +191,8 @@ with open(os.devnull, "wb") as null:
 
 # Check default newline convention. If it does not include LF, force LF.
 
-nl = subprocess.run([pcre2test, "-C", "newline"], stdout=subprocess.PIPE, check=False).stdout.decode("latin-1").strip()
+nl = run_target([pcre2test, "-C", "newline"], stdout=subprocess.PIPE,
+                use_valgrind=False).stdout.decode("latin-1").strip()
 if nl not in ("LF", "ANY", "ANYCRLF"):
     pcre2grep_args = [pcre2grep, "-N", "LF"]
     print("Default newline setting forced to LF")
@@ -200,11 +209,9 @@ if pcre2grep_is_exe:
 
 
 def supports(text):
-    help_process = subprocess.run(valgrind + vjs + [*pcre2grep_args, "--help"], stdout=subprocess.PIPE, check=False)
-    return subprocess.run(valgrind + vjs + [*pcre2grep_args, "-q", text],
-                          input=help_process.stdout,
-                          stdout=subprocess.DEVNULL,
-                          check=False).returncode == 0
+    help_process = run_target([*pcre2grep_args, "--help"], stdout=subprocess.PIPE)
+    return run_target([*pcre2grep_args, "-q", text], input=help_process.stdout,
+                      stdout=subprocess.DEVNULL).returncode == 0
 
 
 # ------ Function to run and check a special pcre2grep arguments test -------
@@ -723,13 +730,11 @@ output([*pcre2grep_args, "--colour=always", "--allow-lookaround-bsk", r"(?=[ac]\
 with open("testtrygrep", "ab") as output_file:
     environment = os.environ.copy()
     environment["GREP_COLORS"] = "ms=1;20"
-    process = subprocess.run(
-        valgrind + vjs +
+    process = run_target(
         [*pcre2grep_args, "--colour=always", "--allow-lookaround-bsk", r"(?=[ac]\K)", "testNinputgrep"],
         stdout=output_file,
         stderr=subprocess.STDOUT,
-        env=environment,
-        check=False)
+        env=environment)
     output_file.write(f"RC={process.returncode}\n".encode("latin-1"))
 
 write_test_output(b"---------------------------- Test 126 -----------------------------\n")
@@ -881,12 +886,8 @@ else:
     environment.pop("LC_ALL", None)
     environment["LC_CTYPE"] = "locale.bad"
     with open("testtrygrep", "ab") as stream:
-        process = subprocess.run(valgrind + vjs + [*pcre2grep_args, "abc", os.devnull],
-                                 cwd=srcdir,
-                                 stdout=stream,
-                                 stderr=subprocess.STDOUT,
-                                 env=environment,
-                                 check=False)
+        process = run_target([*pcre2grep_args, "abc", os.devnull], cwd=srcdir,
+                             stdout=stream, stderr=subprocess.STDOUT, env=environment)
         stream.write(f"RC={process.returncode}\n".encode("latin-1"))
 
 write_test_output(b"---------------------------- Test 151 -----------------------------\n")
@@ -915,12 +916,11 @@ output([*pcre2grep_args, "--posix-pattern-file", "--file", builddir / "testtemp1
 write_test_output(b"---------------------------- Test 157 -----------------------------\n")
 Path("testtemp1grep").write_bytes(b"spaces \n")
 with open(builddir / "testtemp2grep", "wb") as stream:
-    process = subprocess.run(valgrind + vjs + [
+    process = run_target([
         *pcre2grep_args, "-o", "--posix-pattern-file", f"--file={builddir / 'testtemp1grep'}", "./testdata/grepinputv"
     ],
                              cwd=srcdir,
-                             stdout=stream,
-                             check=False)
+                             stdout=stream)
 if process.returncode == 0:
     output([*pcre2grep_args, "-q", "s ", builddir / "testtemp2grep"], cwd=srcdir)
 else:

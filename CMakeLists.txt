@@ -1492,18 +1492,26 @@ MESSAGE(\" \")
 
   find_package(Python3 3.7 COMPONENTS Interpreter)
 
+  set(pcre2_test_sim_args "")
+  if(CMAKE_CROSSCOMPILING AND CMAKE_CROSSCOMPILING_EMULATOR)
+    list(JOIN CMAKE_CROSSCOMPILING_EMULATOR " " pcre2_test_sim)
+    set(pcre2_test_sim_args --sim "${pcre2_test_sim}")
+  endif()
+
   if(Python3_FOUND)
+    # Invoke host Python by path so CTest does not apply the target emulator.
     add_test(
       NAME pcre2_test
       COMMAND
-        Python3::Interpreter "${PROJECT_SOURCE_DIR}/RunTest.py" --srcdir "${PROJECT_SOURCE_DIR}" --pcre2test
-        "$<TARGET_FILE:pcre2test>"
+        "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/RunTest.py" --srcdir "${PROJECT_SOURCE_DIR}" --pcre2test
+        "$<TARGET_FILE:pcre2test>" ${pcre2_test_sim_args}
       WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
     )
   elseif(UNIX)
     add_test(
       NAME pcre2_test
       COMMAND sh "${PROJECT_SOURCE_DIR}/RunTest" --srcdir "${PROJECT_SOURCE_DIR}" --pcre2test "$<TARGET_FILE:pcre2test>"
+              ${pcre2_test_sim_args}
       WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
     )
   else()
@@ -1515,8 +1523,8 @@ MESSAGE(\" \")
       add_test(
         NAME pcre2_grep_test
         COMMAND
-          Python3::Interpreter "${PROJECT_SOURCE_DIR}/RunGrepTest.py" --srcdir "${PROJECT_SOURCE_DIR}" --pcre2test
-          "$<TARGET_FILE:pcre2test>" --pcre2grep "$<TARGET_FILE:pcre2grep>"
+          "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/RunGrepTest.py" --srcdir "${PROJECT_SOURCE_DIR}" --pcre2test
+          "$<TARGET_FILE:pcre2test>" --pcre2grep "$<TARGET_FILE:pcre2grep>" ${pcre2_test_sim_args}
         WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
       )
     elseif(UNIX)
@@ -1524,7 +1532,7 @@ MESSAGE(\" \")
         NAME pcre2_grep_test
         COMMAND
           sh "${PROJECT_SOURCE_DIR}/RunGrepTest" --srcdir "${PROJECT_SOURCE_DIR}" --pcre2test "$<TARGET_FILE:pcre2test>"
-          --pcre2grep "$<TARGET_FILE:pcre2grep>"
+          --pcre2grep "$<TARGET_FILE:pcre2grep>" ${pcre2_test_sim_args}
         WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
       )
     else()
