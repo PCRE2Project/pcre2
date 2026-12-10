@@ -677,4 +677,11 @@ Partial match:
 
 #endif
 
+# A {0} group is compiled as OP_SKIPZERO. It must not be absorbed into the
+# following groups when the JIT stack is sized.
+
+/^(?>(?:)){0}(?>(?:)){119}/jit
+    a
+ 0:  (JIT)
+
 # End of testinput17
