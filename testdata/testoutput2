@@ -25472,6 +25472,18 @@ Callout 1: last capture = 2
  0: z
  1: 
 
+# The same applies to the outer subject end that a variable-length non-atomic
+# lookbehind saves. Here a copy inside a scan substring is discarded by
+# (*THEN), and an earlier copy, scanning the whole subject, is then retried.
+
+/((?:(*naplb:\w?)(\w{1,3})(*scs:(2)\w(?1))\z(*THEN)\d|)|\w)$/
+    ab21
+ 0: 1
+ 1: 1
+    b1xa
+ 0: a
+ 1: a
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

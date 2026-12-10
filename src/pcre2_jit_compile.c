@@ -2246,7 +2246,6 @@ get_bracket_private_data_count(compiler_common *common, PCRE2_SPTR cc)
   case OP_ASSERTBACK:
   case OP_ASSERTBACK_NOT:
   case OP_ASSERT_NA:
-  case OP_ASSERTBACK_NA:
   case OP_ONCE:
   case OP_SCRIPT_RUN:
   case OP_BRAPOS:
@@ -2257,6 +2256,12 @@ get_bracket_private_data_count(compiler_common *common, PCRE2_SPTR cc)
   case OP_SCBRAPOS:
   case OP_COND:
     count = 1;
+    break;
+
+  case OP_ASSERTBACK_NA:
+    /* A variable-length lookbehind also saves the outer STR_END in the
+    next slot. */
+    count = PRIVATE_DATA(cc + 1) != 0 ? 2 : 1;
     break;
 
   case OP_ASSERT_SCS:
