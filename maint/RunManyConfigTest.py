@@ -42,10 +42,10 @@ GCC_WARNINGS = (
     "-Wstrict-prototypes -Warray-bounds -Wformat-overflow=2 -Wformat-truncation=1"
 )
 
-# Weights are local GCC/Valgrind wall times rounded to 10 seconds, including
+# Weights are single-CPU GCC/Valgrind wall times rounded to 10 seconds, including
 # worktree setup and cleanup. They are only used to prioritize queued work.
 MAIN_CONFIGS = (
-    ("", 20),
+    ("", 10),
     ("--disable-static", 10),
     ("--disable-shared", 10),
     ("--disable-unicode --disable-shared --enable-never-backslash-C", 10),
@@ -60,7 +60,7 @@ MAIN_CONFIGS = (
     ("--enable-pcre2-16 --disable-shared", 10),
     ("--disable-unicode --enable-pcre2-32", 20),
     ("--enable-pcre2-32 --disable-shared", 10),
-    ("--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-shared", 20),
+    ("--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-shared", 10),
     ("--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 10),
 )
 
@@ -69,12 +69,12 @@ JIT_CONFIGS = (
     ("--enable-jit --disable-shared", 20),
     ("--enable-jit --with-link-size=3 --disable-shared", 20),
     ("--enable-jit --enable-pcre2-16 --disable-shared", 30),
-    ("--disable-unicode --enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 20),
+    ("--disable-unicode --enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 10),
     ("--enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 20),
     ("--enable-jit --enable-pcre2-16 --with-link-size=3 --disable-shared", 30),
     ("--enable-jit --enable-pcre2-16 --with-link-size=4 --disable-shared", 30),
     ("--enable-jit --enable-pcre2-32 --disable-shared", 30),
-    ("--disable-unicode --enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared", 20),
+    ("--disable-unicode --enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared", 10),
     ("--enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared", 20),
     ("--enable-jit --enable-pcre2-32 --with-link-size=4 --disable-shared", 30),
     ("--enable-jit --enable-pcre2-32 --enable-pcre2-16 --disable-pcre2-8 "
@@ -88,12 +88,12 @@ EBCDIC_CONFIGS = (
 EBCDIC_JIT = "--disable-unicode --enable-jit --enable-ebcdic --enable-ebcdic-ignoring-compiler"
 
 VALGRIND_MAIN = (
-    ("--disable-shared", 180),
-    ("--with-link-size=3 --enable-pcre2-16 --enable-pcre2-32 --disable-shared", 220),
+    ("--disable-shared", 170),
+    ("--with-link-size=3 --enable-pcre2-16 --enable-pcre2-32 --disable-shared", 210),
 )
 VALGRIND_JIT = (
-    ("--enable-jit --disable-shared", 770),
-    ("--enable-jit --enable-pcre2-16 --enable-pcre2-32", 500),
+    ("--enable-jit --disable-shared", 750),
+    ("--enable-jit --enable-pcre2-16 --enable-pcre2-32", 530),
 )
 
 PLUS = {
@@ -312,7 +312,7 @@ def plan_configurations(groups, gcc, base_flags):
     if gcc and "main" in groups:
         # Optimisation and the sanitizers exercise additional compiler diagnostics.
         heading("Maximally configured test with -O2")
-        config(maximal, set_flags(f"-O2 {base_flags}"), 60)
+        config(maximal, set_flags(f"-O2 {base_flags}"), 50)
         sanitizer_flags = f"-O0 {base_flags} -no-pie -fno-PIE"
         if "asan" in groups:
             heading("Maximally configured test with -fsanitize=address")
@@ -323,8 +323,8 @@ def plan_configurations(groups, gcc, base_flags):
             sanitizer = "-fsanitize=undefined -fno-sanitize=alignment -std=gnu99"
             messages.append(f"------- Maximally configured test with {sanitizer} -------")
             flags = set_flags(f"{sanitizer_flags} {sanitizer}")
-            for link_size in (2, 4):
-                config(f"{maximal} --with-link-size={link_size}", flags, 60)
+            for link_size, seconds in ((2, 50), (4, 60)):
+                config(f"{maximal} --with-link-size={link_size}", flags, seconds)
 
     heading("CFLAGS for the remaining tests")
     flags = set_flags(f"-O0 {base_flags}")
