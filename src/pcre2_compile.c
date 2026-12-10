@@ -10519,12 +10519,29 @@ if ((ccontext->extra_options &
      (PCRE2_EXTRA_MATCH_WORD|PCRE2_EXTRA_MATCH_LINE)) != 0)
   parsed_size_needed += 4;
 
+/* In a 32-bit environment, a large pattern can overflow the calculation. */
+
 if ((options & PCRE2_AUTO_CALLOUT) != 0)
+  {
+  if (parsed_size_needed >= PCRE2_SIZE_MAX / 5)
+    {
+    *errorptr = ERR20;
+    goto EXIT;
+    }
   parsed_size_needed = (parsed_size_needed + 1) * 5;
+  }
 
 if (parsed_size_needed >= PARSED_PATTERN_DEFAULT_SIZE)
   {
-  uint32_t *heap_parsed_pattern = ccontext->memctl.malloc(
+  uint32_t *heap_parsed_pattern;
+
+  if (parsed_size_needed >= PCRE2_SIZE_MAX / sizeof(uint32_t))
+    {
+    *errorptr = ERR20;
+    goto EXIT;
+    }
+
+  heap_parsed_pattern = ccontext->memctl.malloc(
     (parsed_size_needed + 1) * sizeof(uint32_t), ccontext->memctl.memory_data);
   if (heap_parsed_pattern == NULL)
     {
