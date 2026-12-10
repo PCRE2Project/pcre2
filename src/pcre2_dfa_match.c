@@ -3479,9 +3479,10 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           }
 
           /* Loop to match the subpattern as many times as possible as if it were
-          a complete pattern. */
+          a complete pattern. An iteration that matches an empty string counts as
+          a match, but ends the loop. */
 
-          for (matched_count = 0;; matched_count++)
+          for (matched_count = 0;;)
           {
             rc = internal_dfa_match(mb,                                // fixed match data
                                     code,                              // this subexpression's code
@@ -3505,6 +3506,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
 
             /* Matched: break the loop if zero characters matched. */
 
+            matched_count++;
             charcount = local_offsets[1] - local_offsets[0];
             if (charcount == 0)
               break;
@@ -3529,12 +3531,22 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
 
             next_state_offset = (int)(end_subpattern - start_code + LINK_SIZE + 1);
 
+            /* If we have matched an empty string, add the next state at the
+            current character pointer. This is important so that the duplicate
+            checking kicks in, which is what breaks infinite loops that match an
+            empty string. */
+
+            if (local_ptr == ptr)
+            {
+              ADD_ACTIVE(next_state_offset, 0);
+            }
+
             /* Optimization: if there are no more active states, and there
             are no new states yet set up, then skip over the subject string
             right here, to save looping. Otherwise, set up the new state to swing
             into action when the end of the matched substring is reached. */
 
-            if (i + 1 >= active_count && new_count == 0)
+            else if (i + 1 >= active_count && new_count == 0)
             {
               ptr = local_ptr;
               clen = 0;
