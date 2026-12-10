@@ -8760,6 +8760,13 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
             return 0;
 
           args = (recurse_arguments *)cb->last_data;
+
+          /* After duplicates are removed, args->size is at most 65536.
+          Both recursion items are non-quantifiers, so the loop has already
+          bounded *lengthptr to MAX_PATTERN_SIZE before we get here. */
+          PCRE2_ASSERT(args->size <= MAX_GROUP_NUMBER + 1u);
+          PCRE2_ASSERT(*lengthptr <= MAX_PATTERN_SIZE);
+
           length_prevgroup += (args->size * (1 + IMM2_SIZE));
           *lengthptr += (args->size * (1 + IMM2_SIZE));
           pptr += args->skip_size;

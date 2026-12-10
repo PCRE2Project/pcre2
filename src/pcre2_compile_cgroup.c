@@ -264,9 +264,9 @@ PRIV(compile_find_dupname_details)(PCRE2_SPTR name, uint32_t length, int *indexp
 }
 
 
-/* Process the capture list of scan substring and recurse
-operations. Since at least one argument must be present,
-a 0 return value represents error. */
+/* Process the capture list of scan substring and recurse operations. Return the
+expanded entry count, or 0 on error after setting the error code and offset (at
+least one argument must be present, so 0 cannot be a valid count). */
 
 static size_t
 PRIV(compile_process_capture_list)(uint32_t *pptr, PCRE2_SIZE offset, int *errorcodeptr,
@@ -280,6 +280,8 @@ PRIV(compile_process_capture_list)(uint32_t *pptr, PCRE2_SIZE offset, int *error
 
   while (TRUE)
   {
+    size_t count = 1;
+
     ++pptr;
 
     switch (META_CODE(*pptr))
@@ -306,20 +308,18 @@ PRIV(compile_process_capture_list)(uint32_t *pptr, PCRE2_SIZE offset, int *error
       {
         pptr[-1] = META_CAPTURE_NUMBER;
         pptr[0] = ng->number;
-        size++;
-        continue;
+        break;
       }
 
       /* Remains only for duplicated names. */
       pptr[-1] = META_CAPTURE_NAME;
       pptr[0] = (uint32_t)(ng - cb->named_groups);
-      size++;
       name = ng->name;
 
       while (++ng < end)
         if (ng->name == name)
-          size++;
-      continue;
+          count++;
+      break;
 
     case META_CAPTURE_NUMBER:
       offset += META_DATA(*pptr);
@@ -334,15 +334,21 @@ PRIV(compile_process_capture_list)(uint32_t *pptr, PCRE2_SIZE offset, int *error
 
       if (i > cb->top_backref)
         cb->top_backref = (uint16_t)i;
-      size++;
-      continue;
+      break;
 
     default:
-      break;
+      PCRE2_ASSERT(size > 0);
+      return size;
     }
 
-    PCRE2_ASSERT(size > 0);
-    return size;
+    if (count > PCRE2_SIZE_MAX - size)
+    {
+      *errorcodeptr = ERR20;
+      cb->erroroffset = 0;
+      return 0;
+    }
+
+    size += count;
   }
 }
 
@@ -388,7 +394,7 @@ PRIV(compile_parse_scan_substr_args)(uint32_t *pptr, int *errorcodeptr, compile_
   if (captures == NULL)
   {
     *errorcodeptr = ERR21;
-    READPLUSOFFSET(cb->erroroffset, pptr);
+    cb->erroroffset = 0;
     return NULL;
   }
 
@@ -534,13 +540,20 @@ PRIV(compile_parse_recurse_args)(uint32_t *pptr_start, PCRE2_SIZE offset, int *e
   if (size == 0)
     return FALSE;
 
+  if (size > (PCRE2_SIZE_MAX - sizeof(recurse_arguments)) / sizeof(uint16_t))
+  {
+    *errorcodeptr = ERR20;
+    cb->erroroffset = 0;
+    return FALSE;
+  }
+
   args = cb->cx->memctl.malloc(sizeof(recurse_arguments) + size * sizeof(uint16_t),
                                cb->cx->memctl.memory_data);
 
   if (args == NULL)
   {
     *errorcodeptr = ERR21;
-    cb->erroroffset = offset;
+    cb->erroroffset = 0;
     return FALSE;
   }
 
