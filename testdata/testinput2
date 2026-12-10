@@ -7874,4 +7874,25 @@ a)"xI
 /(?>a(){5462}b)|a/
     a\=jitstack=1024
 
+# An open-ended assertion repeat below the ceiling permits one extra copy.
+# Each successful match must invoke its callout three times.
+
+/\A(?=(?C1)a){2,}.\z/
+    a
+
+/\A(?!(?C1)b){2,}.\z/
+    a
+
+/\A.(?<=(?C1)a){2,}\z/
+    a
+
+/\A.(?<!(?C1)b){2,}\z/
+    a
+
+/\A(?*(?C1)a){2,}.\z/
+    a
+
+/\A.(?<*(?C1)a){2,}\z/
+    a
+
 # End of testinput2
