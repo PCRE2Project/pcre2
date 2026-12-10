@@ -21312,6 +21312,18 @@ No match
         End
 ------------------------------------------------------------------
 
+/^(?:(?<n>a)|(?<n>b)|(?<m>c))(*scs:(<n>,'n',2,<m>,3)[ab])$/dupnames
+    a
+ 0: a
+ 1: a
+    b
+ 0: b
+ 1: <unset>
+ 2: b
+\= Expect no match
+    c
+No match
+
 # Tests for pcre2_set_optimize()
 
 /abc/I,optimization_none
@@ -23112,6 +23124,67 @@ No match
  0: abababababab
  1: ab
 
+# A non-exact possessive range repeat of a back reference needs an extra JIT
+# local for its counter. The JIT used to read the repeat bounds from the wrong
+# offset, and omitted the local if the misread values were equal. The literal
+# after the repeat makes them equal: \x00 for the 8-bit library, and \x1d
+# (OP_CHAR) or \x1e (OP_CHARI) for the 16-bit and 32-bit libraries.
+
+/(a+)\1{2,}+\x00a/
+    aaa\x00a
+ 0: aaa\x00a
+ 1: a
+    xaaaaaa\x00a
+ 0: aaaaaa\x00a
+ 1: aa
+
+/(a+)\1{2,}+\x1da/
+    aaa\x1da
+ 0: aaa\x1da
+ 1: a
+    xaaaaaa\x1da
+ 0: aaaaaa\x1da
+ 1: aa
+
+/(?i)(a+)\1{2,}+\x00a/
+    AaA\x00a
+ 0: AaA\x00a
+ 1: A
+
+/(?i)(a+)\1{2,}+\x1ea/
+    aAa\x1ea
+ 0: aAa\x1ea
+ 1: a
+
+/(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/dupnames
+    aaa\x00a
+ 0: aaa\x00a
+ 1: a
+    bbb\x00a
+ 0: bbb\x00a
+ 1: <unset>
+ 2: b
+
+/(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x1da/dupnames
+    aaa\x1da
+ 0: aaa\x1da
+ 1: a
+    bbb\x1da
+ 0: bbb\x1da
+ 1: <unset>
+ 2: b
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/dupnames
+    AaA\x00a
+ 0: AaA\x00a
+ 1: A
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x1ea/dupnames
+    BbB\x1ea
+ 0: BbB\x1ea
+ 1: <unset>
+ 2: B
+
 # --------------
 
 # Attempt at full coverage of the substitution buffer-management code - not
@@ -24056,6 +24129,61 @@ No match
   abcde
  0: abcde
 
+/^(?1(<n>,'n',<n>,2))(?(DEFINE)((?<n>.)(?<n>.)))/B,dupnames
+------------------------------------------------------------------
+        Bra
+        ^
+        Recurse
+      2 Capture ref
+      3 Capture ref
+        Cond
+        Cond false
+        CBra 1
+        CBra 2
+        Any
+        Ket
+        CBra 3
+        Any
+        Ket
+        Ket
+        Ket
+        Ket
+        End
+------------------------------------------------------------------
+  ab
+ 0: ab
+ 1: <unset>
+ 2: a
+ 3: b
+
+/^(?&r(<n>,'n',2))$(?(DEFINE)(?<r>(?<n>.)(?<n>.)))/B,dupnames
+------------------------------------------------------------------
+        Bra
+        ^
+        Recurse
+      2 Capture ref
+      3 Capture ref
+        $
+        Cond
+        Cond false
+        CBra 1
+        CBra 2
+        Any
+        Ket
+        CBra 3
+        Any
+        Ket
+        Ket
+        Ket
+        Ket
+        End
+------------------------------------------------------------------
+  ab
+ 0: ab
+ 1: <unset>
+ 2: a
+ 3: b
+
 /<(?:[^<>]*?(?:(AB)[^<>]*|)(?:|(?R(1))))+>/
   <aa<bb>cc<dd>ee>
  0: <aa<bb>cc<dd>ee>
@@ -24275,6 +24403,220 @@ No match
  1: ab
     aabbno\=callout_none
  0: no
+
+# (*ACCEPT) in a called group must skip the whole list of returned groups,
+# including groups that were not set by the call, and count only those that
+# are set.
+
+/^(?&r(4))b$(?(DEFINE)(?<r>(a)(*ACCEPT)(b)(c)))/
+    ab
+ 0: ab
+
+/^(?&r(2,4))b$(?(DEFINE)(?<r>(a)(*ACCEPT)(b)(c)))/
+    ab
+ 0: ab
+ 1: <unset>
+ 2: a
+
+/^(?&r(3))b$(?(DEFINE)(?<r>(a)(*ACCEPT)(c)))/
+    ab
+ 0: ab
+
+/^(?&r(2))b$(?(DEFINE)(?<r>(*ACCEPT)(a)))/
+    b
+ 0: b
+
+/^(?&r(1))b$(?(DEFINE)(?<r>(a)(*ACCEPT)x))/
+    ab
+ 0: ab
+
+/(a)(?2(3))\1\3(?(DEFINE)(b(c)(*ACCEPT)x))/
+    abcac
+ 0: abcac
+ 1: a
+ 2: <unset>
+ 3: c
+\= Expect no match
+    abcab
+No match
+
+/(?1(3))(?1(2))(?(DEFINE)((a)(*ACCEPT)|(b)))!/
+    ba!
+ 0: ba!
+ 1: <unset>
+ 2: a
+ 3: b
+
+# A group in a lookahead, called with a list of groups to return, returns them at (*ACCEPT).
+
+/(?=(?<r>(.)(*ACCEPT)x))a(?&r(2))\2$/
+    abb
+ 0: abb
+ 1: a
+ 2: b
+\= Expect no match
+    aba
+No match
+
+# A group returned by an (*ACCEPT) call that is later abandoned is unset.
+
+/^(?:(?&r(2))X|a)(?(2)Y|b)$(?(DEFINE)(?<r>(a)(*ACCEPT)x))/
+    ab
+ 0: ab
+\= Expect no match
+    aY
+No match
+
+/^(?:(?&r(2))X|a)(?(2)Y|b)$(?(DEFINE)(?<r>(a(*ACCEPT)x)))/
+    ab
+ 0: ab
+\= Expect no match
+    aY
+No match
+
+# Groups that are open at (*ACCEPT) in a called group are closed, if they were
+# opened within the call, so that they can be returned. The called group itself
+# and groups opened by the caller are not closed.
+
+/^(?&r(2))b\2$(?(DEFINE)(?<r>(a(*ACCEPT)x)))/
+    aba
+ 0: aba
+ 1: <unset>
+ 2: a
+\= Expect no match
+    abb
+No match
+
+/^(?&r(2,3))\2\3$(?(DEFINE)(?<r>(a(b(*ACCEPT)c))))/
+    ababb
+ 0: ababb
+ 1: <unset>
+ 2: ab
+ 3: b
+
+/^(?&r(3))\3(?(2)x|y)$(?(DEFINE)(?<r>(a(b(*ACCEPT)c))))/
+    abby
+ 0: abby
+ 1: <unset>
+ 2: <unset>
+ 3: b
+\= Expect no match
+    abbx
+No match
+
+/^(?&r(1,2))(?(1)x|y)(?(DEFINE)(?<r>(a(*ACCEPT)b)))/
+    ay
+ 0: ay
+ 1: <unset>
+ 2: a
+\= Expect no match
+    ax
+No match
+
+/^(x(?<r>a(*ACCEPT)b){0}(?&r(1))(?(1)y|z))/
+    xaz
+ 0: xaz
+ 1: xaz
+\= Expect no match
+    xay
+No match
+
+/(?(R)(a(*ACCEPT)x)|(?R(1))b\1)/
+    aba
+ 0: aba
+ 1: a
+
+/^(?&r(3))\3$(?(DEFINE)(?<r>(?&s(3)))(?<s>(a(*ACCEPT)x)))/
+    aa
+ 0: aa
+ 1: <unset>
+ 2: <unset>
+ 3: a
+
+/^(?(DEFINE)(?=(?<r>(a(*ACCEPT)x))))(?&r(2))b\2$/
+    aba
+ 0: aba
+ 1: <unset>
+ 2: a
+
+# Groups closed by (*ACCEPT) are restored when they are not returned.
+
+/^(?&r)b(?(DEFINE)(?<r>(a(*ACCEPT)x)))/
+    ab
+ 0: ab
+
+/^(?&r(2))(?&r)\2$(?(DEFINE)(?<r>(.(*ACCEPT)x)))/
+    aba
+ 0: aba
+ 1: <unset>
+ 2: a
+\= Expect no match
+    abb
+No match
+
+# (*ACCEPT) in an assertion within a called group closes the open groups, as
+# it does outside a called group, and as when they are closed explicitly.
+
+/^(?1)(?(DEFINE)((?=(a(*ACCEPT)b))a(?(2)Y|N)))/
+    aY
+ 0: aY
+\= Expect no match
+    aN
+No match
+
+/^(?1)(?(DEFINE)((?=(a)(*ACCEPT)b)a(?(2)Y|N)))/
+    aY
+ 0: aY
+\= Expect no match
+    aN
+No match
+
+/^(?1)$(?(DEFINE)((?(?=(a(*ACCEPT)b))a\2|c)))/
+    aa
+ 0: aa
+
+# Within a call, an assertion keeps its captures whether or not the call has a
+# return list. Only the listed groups are returned from the call.
+
+/^(?:L(?&r(2))\2|N(?&r))$(?(DEFINE)(?<r>(?=(a(*ACCEPT)b))a(?(2)Y|N)))/
+    LaYa
+ 0: LaYa
+ 1: <unset>
+ 2: a
+    NaY
+ 0: NaY
+\= Expect no match
+    LaNa
+No match
+    NaN
+No match
+
+# The capture is kept within the inner call, which does not return it, so the
+# outer call returns it unset.
+
+/^(?&r(3))(?(3)Y|N)$(?(DEFINE)(?<r>(?&s))(?<s>(?=(a(*ACCEPT)b))a(?(3)Y|N)))/
+    aYN
+ 0: aYN
+\= Expect no match
+    aNN
+No match
+
+# (*ACCEPT) in a call within an assertion ends the call, which returns only the
+# listed groups to the assertion.
+
+/^(?1)$(?(DEFINE)((?=(?2))a(?(3)Y|N))((a(*ACCEPT)b)))/
+    aN
+ 0: aN
+\= Expect no match
+    aY
+No match
+
+/^(?1)$(?(DEFINE)((?=(?2(3)))a(?(3)Y|N))((a(*ACCEPT)b)))/
+    aY
+ 0: aY
+\= Expect no match
+    aN
+No match
 
 # Test each syntax used for recursion
 
@@ -24985,6 +25327,57 @@ Callout 1: last capture = 2
  0: a
  1: a
  2: a
+
+# An open-ended assertion repeat below the ceiling permits one extra copy.
+# Each successful match must invoke its callout three times.
+
+/\A(?=(?C1)a){2,}.\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
+/\A(?!(?C1)b){2,}.\z/
+    a
+--->a
+  1 ^     b
+  1 ^     b
+  1 ^     b
+ 0: a
+
+/\A.(?<=(?C1)a){2,}\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
+/\A.(?<!(?C1)b){2,}\z/
+    a
+--->a
+  1 ^     b
+  1 ^     b
+  1 ^     b
+ 0: a
+
+/\A(?*(?C1)a){2,}.\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
+/\A.(?<*(?C1)a){2,}\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
 
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)

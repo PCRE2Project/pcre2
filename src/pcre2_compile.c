@@ -3264,13 +3264,15 @@ Arguments:
   utf             TRUE in UTF mode
   options         the options bits
 
-Returns:          the number of uint32_t units for parsed_pattern
+Returns:          the number of uint32_t units for parsed_pattern, or
+                  PCRE2_SIZE_MAX if that number cannot be represented
 */
-static ptrdiff_t
+static PCRE2_SIZE
 max_parsed_pattern(PCRE2_SPTR ptr, PCRE2_SPTR ptrend, BOOL utf, uint32_t options)
 {
+  PCRE2_SIZE length = (PCRE2_SIZE)(ptrend - ptr);
   PCRE2_SIZE big32count = 0;
-  ptrdiff_t parsed_size_needed;
+  PCRE2_SIZE parsed_size_needed;
 
   /* When PCRE2_AUTO_CALLOUT is not set, in all but one case the number of
   unsigned 32-bit ints written out to the parsed pattern is bounded by the length
@@ -3291,14 +3293,21 @@ max_parsed_pattern(PCRE2_SPTR ptr, PCRE2_SPTR ptrend, BOOL utf, uint32_t options
   (void)utf; // Avoid compiler warning
 #endif
 
-  parsed_size_needed = (ptrend - ptr) + big32count;
+  /* This cannot overflow: big32count is non-zero only for 32-bit code units, and
+  then both it and length are at most PCRE2_SIZE_MAX / 4. */
+
+  parsed_size_needed = length + big32count;
 
   /* When PCRE2_AUTO_CALLOUT is set we have to assume a numerical callout (4
   elements) for each character. This is overkill, but memory is plentiful these
-  days. */
+  days. In a 32-bit environment, a large pattern can overflow the calculation. */
 
   if ((options & PCRE2_AUTO_CALLOUT) != 0)
-    parsed_size_needed += (ptrend - ptr) * 4;
+  {
+    if (length > (PCRE2_SIZE_MAX - parsed_size_needed) / 4)
+      return PCRE2_SIZE_MAX;
+    parsed_size_needed += length * 4;
+  }
 
   return parsed_size_needed;
 }
@@ -3550,8 +3559,8 @@ parse_regex(PCRE2_SPTR ptr, uint32_t options, uint32_t xoptions, BOOL *has_lookb
     /* Strong post-write check. Won't help in release builds - at this point
     the write has already occurred so it's too late. However, should stop us
     committing unsafe code. */
-    PCRE2_ASSERT((parsed_pattern - parsed_pattern_check) +
-                     (parsed_pattern_extra - parsed_pattern_extra_check) <=
+    PCRE2_ASSERT((PCRE2_SIZE)((parsed_pattern - parsed_pattern_check) +
+                              (parsed_pattern_extra - parsed_pattern_extra_check)) <=
                  max_parsed_pattern(ptr_check, ptr, utf, options));
     parsed_pattern_check = parsed_pattern;
     parsed_pattern_extra_check = parsed_pattern_extra;
@@ -6319,8 +6328,8 @@ parse_regex(PCRE2_SPTR ptr, uint32_t options, uint32_t xoptions, BOOL *has_lookb
 
 PARSED_END:
 
-  PCRE2_ASSERT((parsed_pattern - parsed_pattern_check) +
-                   (parsed_pattern_extra - parsed_pattern_extra_check) <=
+  PCRE2_ASSERT((PCRE2_SIZE)((parsed_pattern - parsed_pattern_check) +
+                            (parsed_pattern_extra - parsed_pattern_extra_check)) <=
                max_parsed_pattern(ptr_check, ptr, utf, options));
 
   /* Manage callout for the final item */
@@ -7713,7 +7722,17 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
     case META_CALLOUT_STRING:
       if (lengthptr != NULL)
       {
-        *lengthptr += pptr[3] + (1 + 4 * LINK_SIZE);
+        /* The string length can be up to UINT32_MAX, so avoid wrapping either
+        the 32-bit sum or *lengthptr. */
+        if (*lengthptr > OFLOW_MAX - (1 + 4 * LINK_SIZE) ||
+            (PCRE2_SIZE)pptr[3] > OFLOW_MAX - (1 + 4 * LINK_SIZE) - *lengthptr)
+        {
+          *errorcodeptr = ERR20;
+          cb->erroroffset = 0;
+          return 0;
+        }
+
+        *lengthptr += (PCRE2_SIZE)pptr[3] + (1 + 4 * LINK_SIZE);
         pptr += 3;
         SKIPOFFSET(pptr);
       }
@@ -8078,12 +8097,15 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
           always a bit pointless, since an assertion could be wrapped with a
           repeated group to achieve the effect. General repetition is now
           permitted, but if the maximum is unlimited it is set to one more than
-          the minimum. */
+          the minimum. When the minimum is MAX_REPEAT_COUNT, one more would be
+          REPEAT_UNLIMITED, so the maximum is set equal to the minimum instead. An
+          assertion must never reach the unlimited repeat code below, which could
+          convert its opcode into a different kind of bracket. */
 
           if (op_previous < OP_ONCE) // Assertion
           {
             if (repeat_max == REPEAT_UNLIMITED)
-              repeat_max = repeat_min + 1;
+              repeat_max = (repeat_min < MAX_REPEAT_COUNT) ? repeat_min + 1 : repeat_min;
           }
 
           /* The case of a zero minimum is special because of the need to stick
@@ -8302,6 +8324,15 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
           {
             PCRE2_UCHAR *ketcode = code - 1 - LINK_SIZE;
             PCRE2_UCHAR *bracode = ketcode - GET(ketcode, 1);
+
+            /* LCOV_EXCL_START */
+            if (*bracode < OP_ONCE)
+            {
+              PCRE2_DEBUG_UNREACHABLE();
+              *errorcodeptr = ERR10; // Unlimited assertion repeat - internal error
+              return 0;
+            }
+            /* LCOV_EXCL_STOP */
 
             /* Convert possessive ONCE brackets to non-capturing */
 
@@ -8760,6 +8791,13 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
             return 0;
 
           args = (recurse_arguments *)cb->last_data;
+
+          /* After duplicates are removed, args->size is at most 65536.
+          Both recursion items are non-quantifiers, so the loop has already
+          bounded *lengthptr to MAX_PATTERN_SIZE before we get here. */
+          PCRE2_ASSERT(args->size <= MAX_GROUP_NUMBER + 1u);
+          PCRE2_ASSERT(*lengthptr <= MAX_PATTERN_SIZE);
+
           length_prevgroup += (args->size * (1 + IMM2_SIZE));
           *lengthptr += (args->size * (1 + IMM2_SIZE));
           pptr += args->skip_size;
@@ -11435,7 +11473,7 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
   /* Ensure that the parsed pattern buffer is big enough. For many smaller
   patterns the vector on the stack (which was set up above) can be used. */
 
-  parsed_size_needed = max_parsed_pattern(ptr, cb.end_pattern, utf, options);
+  parsed_size_needed = 0;
 
   /* Allow for 2x uint32_t at the start and 2 at the end, for
   PCRE2_EXTRA_MATCH_WORD or PCRE2_EXTRA_MATCH_LINE (which are exclusive). */
@@ -11448,10 +11486,29 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
   if ((options & PCRE2_AUTO_CALLOUT) != 0)
     parsed_size_needed += 4;
 
-  parsed_size_needed += 1; // For the final META_END
+  /* Allow for the final META_END. */
+
+  parsed_size_needed += 1;
+
+  /* Add in the main parsed pattern upper bound. */
+
+  PCRE2_SIZE max_parsed_size = max_parsed_pattern(ptr, cb.end_pattern, utf, options);
+  if (max_parsed_size > PCRE2_SIZE_MAX - parsed_size_needed)
+  {
+    *errorptr = ERR20;
+    goto EXIT;
+  }
+
+  parsed_size_needed += max_parsed_size;
 
   if (parsed_size_needed > PARSED_PATTERN_DEFAULT_SIZE)
   {
+    if (parsed_size_needed > PCRE2_SIZE_MAX / sizeof(uint32_t))
+    {
+      *errorptr = ERR20;
+      goto EXIT;
+    }
+
     uint32_t *heap_parsed_pattern = ccontext->memctl.malloc(parsed_size_needed * sizeof(uint32_t),
                                                             ccontext->memctl.memory_data);
     if (heap_parsed_pattern == NULL)

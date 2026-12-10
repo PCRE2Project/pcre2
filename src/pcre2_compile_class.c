@@ -380,6 +380,22 @@ parse_class(uint32_t *ptr, uint32_t options, uint32_t *buffer)
 
   while (TRUE)
   {
+    /* Stop counting once the total is too large to allocate. This does not
+    reject any class size that could be handled, because the final allocation
+    is for at least this many uint32_t entries; compile_optimize_class() then
+    reports the error. It is also sufficient to prevent total_size wrapping
+    during the loop. A caseless UTF range is the only item that adds a
+    significant amount in one iteration: at most 2 for each of up to 3
+    other-case characters, for every character from 0 to U+10FFFF, which is
+    under 7 million. So each iteration only needs total_size to be below
+    SIZE_MAX minus 10 million. */
+
+    if (total_size > PCRE2_SIZE_MAX / sizeof(uint32_t))
+    {
+      PCRE2_ASSERT(buffer == NULL);
+      return total_size;
+    }
+
     switch (META_CODE(*ptr))
     {
     case META_ESCAPE:
@@ -2301,10 +2317,25 @@ compile_class_operand(eclass_context *context, BOOL negated, uint32_t **pptr, PC
       pop_info->length = 1;
       *code_start = pop_info->op_single_type = (*code_start == OP_CLASS) ? ECL_NONE : ECL_ANY;
       memcpy(pop_info->bits.classbits, code_start + 1, 32);
+
       /* Rewind the code pointer, but make sure we adjust *lengthptr, because we
       do need to reserve that space (even though we only use it temporarily). */
       if (lengthptr != NULL)
-        *lengthptr += code - (code_start + 1);
+      {
+        /* The main pattern size check comes after the extended class. Bound
+        the bitmap reservation before adding it; the retained opcode is
+        counted separately below. */
+        PCRE2_SIZE rewind_length = (PCRE2_SIZE)(code - (code_start + 1));
+        if (*lengthptr > MAX_PATTERN_SIZE - rewind_length)
+        {
+          *context->errorcodeptr = ERR20;
+          context->cb->erroroffset = 0;
+          return FALSE;
+        }
+
+        *lengthptr += rewind_length;
+      }
+
       code = code_start + 1;
 
       if (!context->needs_bitmap && *code_start == ECL_NONE)

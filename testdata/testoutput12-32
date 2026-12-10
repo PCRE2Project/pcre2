@@ -2201,4 +2201,46 @@ No match
     \x{dc00}a
 No match
 
+# Case forcing in pcre2_substitute() copies invalid UTF sequences unchanged, or
+# passes them to the case callout. Such text can come from the subject outside
+# the match, or (in 16-bit mode) from a capture that splits a surrogate pair.
+
+/\C/g,utf,substitute_extended,replace=\U$0
+    \x{10428}a
+ 2: \x{10400}A
+
+/\C/utf,substitute_extended,substitute_case_callout,replace=\u$0
+    \x{10428}a
+ 1: \x{10428}a
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'\E|\L$`\E>
+    A\x{dc00}\x{d800}Bx\x{e9}\x{d800}c\x{d800}
+ 1: A\x{dc00}\x{d800}B<\x{c9}\x{d800}C\x{d800}|a\x{dc00}\x{d800}b>\x{e9}\x{d800}c\x{d800}
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'>
+    x\x{d800}\x{d800}\x{dc00}a\x{10428}
+ 1: <\x{d800}\x{d800}\x{dc00}A\x{10400}>\x{d800}\x{d800}\x{dc00}a\x{10428}
+    x\x{110000}a
+ 1: <\x{110000}A>\x{110000}a
+
+/b/utf,substitute_extended,replace=<\U$`>
+    a\x{d800}b\=offset=2
+ 1: a\x{d800}<A\x{d800}>
+    a\x{d800}b\=offset=2,substitute_case_callout
+ 1: a\x{d800}<B\x{d800}>
+
+/x/match_invalid_utf,substitute_extended,replace=<\u$'|\l\U$'>
+    x\x{dc00}ab
+ 1: <\x{dc00}ab|\x{dc00}AB>\x{dc00}ab
+    x\x{d800}ab
+ 1: <\x{d800}ab|\x{d800}AB>\x{d800}ab
+
+/x/match_invalid_utf,substitute_extended,substitute_case_callout,replace=<\l\U$'|\u$'>
+    x\x{dc00}ab
+ 1: <\x{dc00}Bb|\x{dc00}ab>\x{dc00}ab
+    x\x{d800}ab
+ 1: <\x{d800}Bb|\x{d800}ab>\x{d800}ab
+    x\x{10428}ab
+ 1: <\x{10428}Bb|\x{10428}ab>\x{10428}ab
+
 # End of testinput12

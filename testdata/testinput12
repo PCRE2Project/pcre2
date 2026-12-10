@@ -815,4 +815,34 @@
 /^a/m,utf,newline=any,match_invalid_utf
     \x{dc00}a
 
+# Case forcing in pcre2_substitute() copies invalid UTF sequences unchanged, or
+# passes them to the case callout. Such text can come from the subject outside
+# the match, or (in 16-bit mode) from a capture that splits a surrogate pair.
+
+/\C/g,utf,substitute_extended,replace=\U$0
+    \x{10428}a
+
+/\C/utf,substitute_extended,substitute_case_callout,replace=\u$0
+    \x{10428}a
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'\E|\L$`\E>
+    A\x{dc00}\x{d800}Bx\x{e9}\x{d800}c\x{d800}
+
+/x/match_invalid_utf,substitute_extended,replace=<\U$'>
+    x\x{d800}\x{d800}\x{dc00}a\x{10428}
+    x\x{110000}a
+
+/b/utf,substitute_extended,replace=<\U$`>
+    a\x{d800}b\=offset=2
+    a\x{d800}b\=offset=2,substitute_case_callout
+
+/x/match_invalid_utf,substitute_extended,replace=<\u$'|\l\U$'>
+    x\x{dc00}ab
+    x\x{d800}ab
+
+/x/match_invalid_utf,substitute_extended,substitute_case_callout,replace=<\l\U$'|\u$'>
+    x\x{dc00}ab
+    x\x{d800}ab
+    x\x{10428}ab
+
 # End of testinput12

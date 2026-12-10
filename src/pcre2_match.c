@@ -396,6 +396,7 @@ match_ref(PCRE2_SIZE offset, BOOL caseless, int caseopts, heapframe *F, match_bl
 
   eptr = eptr_start = Feptr;
   p = mb->start_subject + Fovector[offset];
+  PCRE2_ASSERT(Fovector[offset] <= Fovector[offset + 1]);
   length = Fovector[offset + 1] - Fovector[offset];
   PCRE2_ASSERT(eptr <= mb->end_subject);
 
@@ -662,6 +663,11 @@ A partial match is returned only if no complete match can be found. */
     }                                                                              \
   } while (0)
 
+
+/* Like BACKCHAR, this is called after backing up by one code unit. Stop at
+start even if it is not the start of a character. */
+
+#define BACKCHAR_TO(eptr, start) ACROSSCHAR((eptr) > (start), (eptr), (eptr)--)
 
 /* These macros are used to implement backtracking. They simulate a recursive
 call to the match() function by means of a local vector of frames which
@@ -937,28 +943,32 @@ NEW_FRAME:
       where we know the starting frame is at the top of the chained frames, in
       this case we have to search back for the relevant frame in case other types
       of group that use chained frames have intervened. Multiple OP_CLOSEs always
-      come innermost first, which matches the chain order. We can ignore this in
-      a recursion, because captures are not passed out of recursions. */
+      come innermost first, which matches the chain order. In a recursion, only
+      groups opened within the recursion are closed (they may be returned to the
+      caller, or kept by an assertion), so the search stops at the recursion's
+      frame. The called group itself, and groups opened by the caller, are not
+      closed. */
 
     case OP_CLOSE:
-      if (Fcurrent_recurse == RECURSE_UNSET)
+      number = GET2(Fecode, 1);
+      offset = Flast_group_offset;
+      for (;;)
       {
-        number = GET2(Fecode, 1);
-        offset = Flast_group_offset;
-        for (;;)
-        {
-          /* Corrupted heapframes?. Trigger an assert and return an error */
-          PCRE2_ASSERT(offset != PCRE2_UNSET);
-          if (offset == PCRE2_UNSET)
-            return PCRE2_ERROR_INTERNAL;
+        /* Corrupted heapframes?. Trigger an assert and return an error */
+        PCRE2_ASSERT(offset != PCRE2_UNSET);
+        if (offset == PCRE2_UNSET)
+          return PCRE2_ERROR_INTERNAL;
 
-          N = (heapframe *)((char *)match_data->heapframes + offset);
-          P = (heapframe *)((char *)N - frame_size);
-          if (N->group_frame_type == (GF_CAPTURE | number))
-            break;
-          offset = P->last_group_offset;
-        }
+        N = (heapframe *)((char *)match_data->heapframes + offset);
+        P = (heapframe *)((char *)N - frame_size);
+        if (N->group_frame_type == (GF_CAPTURE | number) ||
+            GF_IDMASK(N->group_frame_type) == GF_RECURSE)
+          break;
+        offset = P->last_group_offset;
+      }
 
+      if (N->group_frame_type == (GF_CAPTURE | number))
+      {
         offset = (number << 1) - 2;
         Fcapture_last = number;
         Fovector[offset] = P->eptr - mb->start_subject;
@@ -1037,41 +1047,22 @@ NEW_FRAME:
         /* N is now the frame of the recursion; the previous frame is at the
         OP_RECURSE position. Go back there, copying the current subject position
         and mark, and the start_match position (\K might have changed it), and
-        then move on past the OP_RECURSE. */
+        then move on past the OP_RECURSE. If it has a list of groups to return,
+        build the captures in the current frame, as at the end of a recursion,
+        and copy them to the previous frame. */
 
       ACCEPT_IN_RECURSION:
         P->eptr = Feptr;
         P->mark = Fmark;
         P->start_match = Fstart_match;
-        P->ecode += 1 + LINK_SIZE;
-        if (*P->ecode == OP_CREF)
+        Fecode = P->ecode + 1 + LINK_SIZE;
+        if (*Fecode == OP_CREF)
         {
-          PCRE2_SPTR ecode = P->ecode;
-          PCRE2_SIZE *dst = P->ovector;
-          PCRE2_SIZE *src = F->ovector;
-          PCRE2_SIZE max_offset = P->offset_top;
-          PCRE2_SIZE offset_top = Foffset_top;
-
-          do
-          {
-            PCRE2_SIZE ref_offset = (GET2(ecode, 1) << 1) - 2;
-            if (ref_offset > offset_top)
-            {
-              break;
-            }
-            dst[ref_offset] = src[ref_offset];
-            dst[ref_offset + 1] = src[ref_offset + 1];
-            if (src[ref_offset] != PCRE2_UNSET && ref_offset >= max_offset)
-            {
-              max_offset = ref_offset + 2;
-            }
-            ecode += 1 + IMM2_SIZE;
-          }
-          while (*ecode == OP_CREF);
-
-          P->ecode = ecode;
-          P->offset_top = max_offset;
+          recurse_update_offsets(F, P);
+          memcpy(P->ovector, Fovector, Foffset_top * sizeof(PCRE2_SIZE));
+          P->offset_top = Foffset_top;
         }
+        P->ecode = Fecode;
         F = P;
         continue;
       }
@@ -2047,8 +2038,8 @@ NEW_FRAME:
             }
 
             /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-            Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't
-            go too far. */
+            Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+            go past Lstart_eptr. */
 
             if (reptype != REPTYPE_POS)
             {
@@ -2060,7 +2051,7 @@ NEW_FRAME:
                 if (rrc != MATCH_NOMATCH)
                   RRETURN(rrc);
                 Feptr--;
-                BACKCHAR(Feptr);
+                BACKCHAR_TO(Feptr, Lstart_eptr);
               }
             }
           }
@@ -2214,8 +2205,8 @@ NEW_FRAME:
             }
 
             /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-            Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't
-            go too far. */
+            Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+            go past Lstart_eptr. */
 
             if (reptype != REPTYPE_POS)
             {
@@ -2227,7 +2218,7 @@ NEW_FRAME:
                 if (rrc != MATCH_NOMATCH)
                   RRETURN(rrc);
                 Feptr--;
-                BACKCHAR(Feptr);
+                BACKCHAR_TO(Feptr, Lstart_eptr);
               }
             }
           }
@@ -2488,17 +2479,18 @@ NEW_FRAME:
               continue; // No backtracking
 
             /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-            Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't
-            go too far. */
+            Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+            go past Lstart_eptr. */
 
             for (;;)
             {
               RMATCH(Fecode, RM201);
               if (rrc != MATCH_NOMATCH)
                 RRETURN(rrc);
-              if (Feptr-- <= Lstart_eptr)
+              if (Feptr == Lstart_eptr)
                 break; // Tried at original position
-              BACKCHAR(Feptr);
+              Feptr--;
+              BACKCHAR_TO(Feptr, Lstart_eptr);
             }
           }
           else
@@ -2530,11 +2522,13 @@ NEW_FRAME:
             if (reptype == REPTYPE_POS)
               continue; // No backtracking
 
-            while (Feptr >= Lstart_eptr)
+            for (;;)
             {
               RMATCH(Fecode, RM24);
               if (rrc != MATCH_NOMATCH)
                 RRETURN(rrc);
+              if (Feptr == Lstart_eptr)
+                break; // Tried at original position
               Feptr--;
             }
           }
@@ -2675,19 +2669,20 @@ NEW_FRAME:
             continue; // No backtracking
 
           /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-          Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't
-          go too far. */
+          Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+          go past Lstart_eptr. */
 
           for (;;)
           {
             RMATCH(Fecode, RM101);
             if (rrc != MATCH_NOMATCH)
               RRETURN(rrc);
-            if (Feptr-- <= Lstart_eptr)
+            if (Feptr == Lstart_eptr)
               break; // Tried at original position
+            Feptr--;
 #ifdef SUPPORT_UNICODE
             if (utf)
-              BACKCHAR(Feptr);
+              BACKCHAR_TO(Feptr, Lstart_eptr);
 #endif
           }
 
@@ -2831,19 +2826,20 @@ NEW_FRAME:
             continue; // No backtracking
 
           /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-          Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't
-          go too far. */
+          Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+          go past Lstart_eptr. */
 
           for (;;)
           {
             RMATCH(Fecode, RM103);
             if (rrc != MATCH_NOMATCH)
               RRETURN(rrc);
-            if (Feptr-- <= Lstart_eptr)
+            if (Feptr == Lstart_eptr)
               break; // Tried at original position
+            Feptr--;
 #ifdef SUPPORT_UNICODE
             if (utf)
-              BACKCHAR(Feptr);
+              BACKCHAR_TO(Feptr, Lstart_eptr);
 #endif
           }
 
@@ -4603,8 +4599,17 @@ NEW_FRAME:
               RRETURN(MATCH_NOMATCH);
             }
 
+            /* For \C, advance by one code unit, not one character. */
+
+            if (Lctype == OP_ANYBYTE)
+            {
+              Feptr++;
+              continue;
+            }
+
             if (Lctype == OP_ANY && IS_NEWLINE(Feptr))
               RRETURN(MATCH_NOMATCH);
+
             GETCHARINC(fc, Feptr);
             switch (Lctype)
             {
@@ -4621,7 +4626,6 @@ NEW_FRAME:
               break;
 
             case OP_ALLANY:
-            case OP_ANYBYTE:
               break;
 
             case OP_ANYNL:
@@ -5209,8 +5213,8 @@ NEW_FRAME:
             continue; // No backtracking
 
           /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-          Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't
-          go too far. */
+          Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+          go past Lstart_eptr. */
 
           for (;;)
           {
@@ -5221,7 +5225,7 @@ NEW_FRAME:
               RRETURN(rrc);
             Feptr--;
             if (utf)
-              BACKCHAR(Feptr);
+              BACKCHAR_TO(Feptr, Lstart_eptr);
           }
         }
 
@@ -5593,8 +5597,8 @@ NEW_FRAME:
             continue; // No backtracking
 
           /* After \C in UTF mode, Lstart_eptr might be in the middle of a
-          Unicode character. Use <= Lstart_eptr to ensure backtracking doesn't go
-          too far. */
+          Unicode character. Use BACKCHAR_TO to ensure backtracking doesn't
+          go past Lstart_eptr. For \C itself, back up by just one code unit. */
 
           for (;;)
           {
@@ -5604,7 +5608,8 @@ NEW_FRAME:
             if (rrc != MATCH_NOMATCH)
               RRETURN(rrc);
             Feptr--;
-            BACKCHAR(Feptr);
+            if (Lctype != OP_ANYBYTE)
+              BACKCHAR_TO(Feptr, Lstart_eptr);
             if (Lctype == OP_ANYNL && Feptr > Lstart_eptr && *Feptr == CHAR_NL &&
                 Feptr[-1] == CHAR_CR)
               Feptr--;
@@ -6084,7 +6089,8 @@ NEW_FRAME:
       else
       {
         BOOL samelengths = TRUE;
-        Lstart = Feptr; // Starting position
+        Lstart = Feptr; // Position after the minimum repetitions
+        PCRE2_ASSERT(Fovector[Loffset] <= Fovector[Loffset + 1]);
         Llength = Fovector[Loffset + 1] - Fovector[Loffset];
 
         for (i = Lmin; i < Lmax; i++)
@@ -6123,11 +6129,13 @@ NEW_FRAME:
 
         if (samelengths)
         {
-          while (Feptr >= Lstart)
+          for (;;)
           {
             RMATCH(Fecode, RM21);
             if (rrc != MATCH_NOMATCH)
               RRETURN(rrc);
+            if (Feptr == Lstart)
+              break; // Failed after minimal repetition
             Feptr -= Llength;
           }
         }

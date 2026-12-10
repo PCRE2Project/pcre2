@@ -3685,7 +3685,8 @@ may occasionally be useful. However, an assertion that forms the condition for
 a conditional group may not be quantified. PCRE2 used to restrict the
 repetition of assertions, but from release 10.35 the only restriction is that
 an unlimited maximum repetition is changed to be one more than the minimum. For
-example, \f(CI{3,}\fP is treated as \f(CI{3,4}\fP.
+example, \f(CI{3,}\fP is treated as \f(CI{3,4}\fP. As the largest permitted
+repetition count is 65535, \f(CI{65535,}\fP is treated as \f(CI{65535}\fP.
 .SS "Alphabetic assertion names"
 .sp
 Traditionally, symbolic sequences such as \f(CI(?=\fP and \f(CI(?<=\fP have been used to
@@ -4835,6 +4836,11 @@ groups it captures for use later:
 .fam
 .fi
 .ss \n[.ss] 0
+.sp
+If \f(CI(*ACCEPT)\fP ends the called group, the listed groups are returned as they
+are at that point. Any groups that are still open, and were opened within the
+call, are closed first, as described for \f(CI(*ACCEPT)\fP below. For example,
+\f(CI(?&r(2))b\(rs2(?(DEFINE)(?<r>(a(*ACCEPT)x)))\fP matches \f(CIaba\fP.
 .sp
 This feature is not available using the Oniguruma syntax \f(CI\(rsg<...>\fP or \f(CI\(rsg\*(Aq...\*(Aq\fP
 below.

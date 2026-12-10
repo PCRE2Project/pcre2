@@ -1157,8 +1157,7 @@ ref_update_local_size(compiler_common *common, PCRE2_SPTR cc, sljit_s32 current_
   if (*cc >= OP_CRSTAR && *cc <= OP_CRPOSRANGE)
   {
     locals_size += 2 * SSIZE_OF(sw);
-    if (*cc >= OP_CRPOSRANGE &&
-        GET2(cc, 1 + IMM2_SIZE + 1) != GET2(cc, 1 + IMM2_SIZE + 1 + IMM2_SIZE))
+    if (*cc >= OP_CRPOSRANGE && GET2(cc, 1) != GET2(cc, 1 + IMM2_SIZE))
       locals_size += SSIZE_OF(sw);
   }
 
@@ -2119,6 +2118,7 @@ set_private_data_ptrs(compiler_common *common, int *private_data_start, PCRE2_SP
       bracketlen = 1 + LINK_SIZE + IMM2_SIZE;
       break;
 
+    case OP_SKIPZERO:
     case OP_BRAZERO:
     case OP_BRAMINZERO:
     case OP_BRAPOSZERO:
@@ -12551,8 +12551,11 @@ compile_close_matchingpath(compiler_common *common, PCRE2_SPTR cc)
   int offset = GET2(cc, 1);
   BOOL optimized_cbracket = is_optimized_cbracket(common, offset);
 
-  /* Data will be discarded anyway... */
-  if (common->currententry != NULL)
+  /* In a recursion, only groups opened within the called group are closed.
+  They have higher numbers than the called group, which is not closed, nor are
+  the groups that enclose it. Whole pattern recursion (start 0) closes all. */
+  if (common->currententry != NULL && common->currententry->start != 0 &&
+      offset <= (int)GET2(common->start, common->currententry->start + 1 + LINK_SIZE))
     return cc + 1 + IMM2_SIZE;
 
   if (!optimized_cbracket)
@@ -15577,5 +15580,10 @@ pcre2_jit_compile(pcre2_code *code, uint32_t options)
 
 #include "pcre2_jit_match_inc.h"
 #include "pcre2_jit_misc_inc.h"
+
+/* These #undefs are here to enable unity builds with CMake. */
+
+#undef GETCHARINC_INVALID
+#undef GETCHARBACK_INVALID
 
 /* End of pcre2_jit_compile.c */

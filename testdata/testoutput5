@@ -8657,4 +8657,46 @@ Failed: error 167 at offset 12: non-hex character in \x{} (closing brace missing
     ---\x{10428}\x{10429}\x{1042a}z\=dfa
  0: \x{10428}\x{10429}\x{1042a}z
 
+# Caseless back references use one more JIT local in UTF or UCP mode. See the
+# possessive range repeat tests in testinput2; without the start optimization,
+# the missing local overlapped the start of the match.
+
+/(?i)(a+)\1{2,}+\x00a/utf,no_start_optimize
+    aaa\x00a
+ 0: aaa\x{00}a
+ 1: a
+    xyzaaaaaa\x00a
+ 0: aaaaaa\x{00}a
+ 1: aa
+
+/(?i)(a+)\1{2,}+\x{1e}a/utf,no_start_optimize
+    aaa\x{1e}a
+ 0: aaa\x{1e}a
+ 1: a
+    xyzaaaaaa\x{1e}a
+ 0: aaaaaa\x{1e}a
+ 1: aa
+
+/(?i)(a+)\1{2,}+\x00a/ucp,no_start_optimize
+    aaa\x00a
+ 0: aaa\x00a
+ 1: a
+
+/(?i)(a+)\1{2,}+\x1ea/ucp,no_start_optimize
+    aaa\x1ea
+ 0: aaa\x1ea
+ 1: a
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/utf,dupnames,no_start_optimize
+    bbb\x00a
+ 0: bbb\x{00}a
+ 1: <unset>
+ 2: b
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x{1e}a/utf,dupnames,no_start_optimize
+    bbb\x{1e}a
+ 0: bbb\x{1e}a
+ 1: <unset>
+ 2: b
+
 # End of testinput5
