@@ -42,56 +42,58 @@ GCC_WARNINGS = (
     "-Wstrict-prototypes -Warray-bounds -Wformat-overflow=2 -Wformat-truncation=1"
 )
 
+# Weights are local GCC/Valgrind wall times rounded to 10 seconds, including
+# worktree setup and cleanup. They are only used to prioritize queued work.
 MAIN_CONFIGS = (
-    "",
-    "--disable-static",
-    "--disable-shared",
-    "--disable-unicode --disable-shared --enable-never-backslash-C",
-    "--with-link-size=3 --disable-shared --disable-pcre2grep-callout",
-    "--disable-unicode --enable-rebuild-chartables --disable-shared",
-    "--disable-unicode --enable-newline-is-any --disable-shared",
-    "--disable-unicode --enable-newline-is-cr --disable-shared",
-    "--disable-unicode --enable-newline-is-crlf --disable-shared",
-    "--disable-unicode --enable-newline-is-anycrlf --enable-bsr-anycrlf --disable-shared",
-    "--enable-newline-is-any --disable-static",
-    "--disable-unicode --enable-pcre2-16 --enable-debug",
-    "--enable-pcre2-16 --disable-shared",
-    "--disable-unicode --enable-pcre2-32",
-    "--enable-pcre2-32 --disable-shared",
-    "--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-shared",
-    "--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-pcre2-8 --disable-shared",
+    ("", 20),
+    ("--disable-static", 10),
+    ("--disable-shared", 10),
+    ("--disable-unicode --disable-shared --enable-never-backslash-C", 10),
+    ("--with-link-size=3 --disable-shared --disable-pcre2grep-callout", 10),
+    ("--disable-unicode --enable-rebuild-chartables --disable-shared", 10),
+    ("--disable-unicode --enable-newline-is-any --disable-shared", 10),
+    ("--disable-unicode --enable-newline-is-cr --disable-shared", 10),
+    ("--disable-unicode --enable-newline-is-crlf --disable-shared", 10),
+    ("--disable-unicode --enable-newline-is-anycrlf --enable-bsr-anycrlf --disable-shared", 10),
+    ("--enable-newline-is-any --disable-static", 10),
+    ("--disable-unicode --enable-pcre2-16 --enable-debug", 20),
+    ("--enable-pcre2-16 --disable-shared", 10),
+    ("--disable-unicode --enable-pcre2-32", 20),
+    ("--enable-pcre2-32 --disable-shared", 10),
+    ("--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-shared", 20),
+    ("--disable-unicode --enable-pcre2-32 --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 10),
 )
 
 JIT_CONFIGS = (
-    "--disable-unicode --enable-jit --disable-shared",
-    "--enable-jit --disable-shared",
-    "--enable-jit --with-link-size=3 --disable-shared",
-    "--enable-jit --enable-pcre2-16 --disable-shared",
-    "--disable-unicode --enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared",
-    "--enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared",
-    "--enable-jit --enable-pcre2-16 --with-link-size=3 --disable-shared",
-    "--enable-jit --enable-pcre2-16 --with-link-size=4 --disable-shared",
-    "--enable-jit --enable-pcre2-32 --disable-shared",
-    "--disable-unicode --enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared",
-    "--enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared",
-    "--enable-jit --enable-pcre2-32 --with-link-size=4 --disable-shared",
-    "--enable-jit --enable-pcre2-32 --enable-pcre2-16 --disable-pcre2-8 "
-    "--enable-newline-is-anycrlf --enable-bsr-anycrlf --disable-shared",
+    ("--disable-unicode --enable-jit --disable-shared", 20),
+    ("--enable-jit --disable-shared", 20),
+    ("--enable-jit --with-link-size=3 --disable-shared", 20),
+    ("--enable-jit --enable-pcre2-16 --disable-shared", 30),
+    ("--disable-unicode --enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 20),
+    ("--enable-jit --enable-pcre2-16 --disable-pcre2-8 --disable-shared", 20),
+    ("--enable-jit --enable-pcre2-16 --with-link-size=3 --disable-shared", 30),
+    ("--enable-jit --enable-pcre2-16 --with-link-size=4 --disable-shared", 30),
+    ("--enable-jit --enable-pcre2-32 --disable-shared", 30),
+    ("--disable-unicode --enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared", 20),
+    ("--enable-jit --enable-pcre2-32 --disable-pcre2-8 --disable-shared", 20),
+    ("--enable-jit --enable-pcre2-32 --with-link-size=4 --disable-shared", 30),
+    ("--enable-jit --enable-pcre2-32 --enable-pcre2-16 --disable-pcre2-8 "
+     "--enable-newline-is-anycrlf --enable-bsr-anycrlf --disable-shared", 30),
 )
 
 EBCDIC_CONFIGS = (
-    "--disable-unicode --enable-ebcdic --enable-ebcdic-ignoring-compiler --disable-shared",
-    "--disable-unicode --enable-ebcdic --enable-ebcdic-ignoring-compiler --enable-ebcdic-nl25",
+    ("--disable-unicode --enable-ebcdic --enable-ebcdic-ignoring-compiler --disable-shared", 10),
+    ("--disable-unicode --enable-ebcdic --enable-ebcdic-ignoring-compiler --enable-ebcdic-nl25", 10),
 )
 EBCDIC_JIT = "--disable-unicode --enable-jit --enable-ebcdic --enable-ebcdic-ignoring-compiler"
 
 VALGRIND_MAIN = (
-    "--disable-shared",
-    "--with-link-size=3 --enable-pcre2-16 --enable-pcre2-32 --disable-shared",
+    ("--disable-shared", 180),
+    ("--with-link-size=3 --enable-pcre2-16 --enable-pcre2-32 --disable-shared", 220),
 )
 VALGRIND_JIT = (
-    "--enable-jit --disable-shared",
-    "--enable-jit --enable-pcre2-16 --enable-pcre2-32",
+    ("--enable-jit --disable-shared", 770),
+    ("--enable-jit --enable-pcre2-16 --enable-pcre2-32", 500),
 )
 
 PLUS = {
@@ -114,6 +116,7 @@ class TestFailed(Exception):
 class Configuration:
     options: str
     flags: str
+    estimated_seconds: int
     out_of_tree: bool = False
     ebcdic: bool = False
     valgrind: bool = False
@@ -293,8 +296,8 @@ def plan_configurations(groups, gcc, base_flags):
     plan = []
     messages = []
 
-    def config(options, flags, **tests):
-        plan.append((tuple(messages), Configuration(options, flags, **tests)))
+    def config(options, flags, estimated_seconds, **tests):
+        plan.append((tuple(messages), Configuration(options, flags, estimated_seconds, **tests)))
         messages.clear()
 
     def heading(message):
@@ -309,54 +312,54 @@ def plan_configurations(groups, gcc, base_flags):
     if gcc and "main" in groups:
         # Optimisation and the sanitizers exercise additional compiler diagnostics.
         heading("Maximally configured test with -O2")
-        config(maximal, set_flags(f"-O2 {base_flags}"))
+        config(maximal, set_flags(f"-O2 {base_flags}"), 60)
         sanitizer_flags = f"-O0 {base_flags} -no-pie -fno-PIE"
         if "asan" in groups:
             heading("Maximally configured test with -fsanitize=address")
             flags = set_flags(f"{sanitizer_flags} -fsanitize=address")
             for link_size in (2, 4):
-                config(f"{maximal} --with-link-size={link_size}", flags)
+                config(f"{maximal} --with-link-size={link_size}", flags, 60)
         if "usan" in groups:
             sanitizer = "-fsanitize=undefined -fno-sanitize=alignment -std=gnu99"
             messages.append(f"------- Maximally configured test with {sanitizer} -------")
             flags = set_flags(f"{sanitizer_flags} {sanitizer}")
             for link_size in (2, 4):
-                config(f"{maximal} --with-link-size={link_size}", flags)
+                config(f"{maximal} --with-link-size={link_size}", flags, 60)
 
     heading("CFLAGS for the remaining tests")
     flags = set_flags(f"-O0 {base_flags}")
     if "main" in groups:
         if "debug" in groups:
             heading("Maximally configured test with --enable-debug")
-            config(f"{maximal} --enable-debug", flags)
+            config(f"{maximal} --enable-debug", flags, 40)
         heading("Non-JIT tests in the current directory")
-        for options in MAIN_CONFIGS:
-            config(options, flags)
+        for options, seconds in MAIN_CONFIGS:
+            config(options, flags, seconds)
     if "jit" in groups:
         heading("JIT tests in the current directory")
-        for options in JIT_CONFIGS:
-            config(options, flags)
+        for options, seconds in JIT_CONFIGS:
+            config(options, flags, seconds)
     if groups.intersection(("ebcdic", "ebcdicjit")):
         heading("EBCDIC tests in the current directory")
         if "ebcdic" in groups:
-            for options in EBCDIC_CONFIGS:
-                config(options, flags, ebcdic=True)
+            for options, seconds in EBCDIC_CONFIGS:
+                config(options, flags, seconds, ebcdic=True)
         if "ebcdicjit" in groups:
-            config(EBCDIC_JIT, flags, ebcdic=True)
+            config(EBCDIC_JIT, flags, 10, ebcdic=True)
     if "valgrind" in groups:
         heading("Tests in the current directory using valgrind")
         for group, configs in (("mainvalgrind", VALGRIND_MAIN), ("jitvalgrind", VALGRIND_JIT)):
             if group in groups:
-                for index, options in enumerate(configs):
-                    config(f"--enable-valgrind {options}", flags, valgrind=True,
+                for index, (options, seconds) in enumerate(configs):
+                    config(f"--enable-valgrind {options}", flags, seconds, valgrind=True,
                            malloc=index == 0, jit_valgrind=group == "jitvalgrind")
 
     if "tmp" in groups:
         heading("Tests in an out-of-tree build directory")
-        config("--disable-shared", flags, out_of_tree=True)
+        config("--disable-shared", flags, 10, out_of_tree=True)
     if "tmpjit" in groups:
         heading("JIT tests in an out-of-tree build directory")
-        config("--enable-jit --disable-shared", flags, out_of_tree=True)
+        config("--enable-jit --disable-shared", flags, 20, out_of_tree=True)
     return plan
 
 
@@ -444,16 +447,21 @@ def run_suite(groups, dummy, verbose, jobs, build_jobs, commands):
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
         with tempfile.TemporaryDirectory(prefix="pcre2-manyconfig-") as directory:
             with ThreadPoolExecutor(max_workers=jobs) as pool:
-                tasks = []
+                scheduled = range(len(plan))
+                if jobs > 1:
+                    scheduled = sorted(scheduled, key=lambda i: -plan[i][1].estimated_seconds)
+                tasks = {}
                 try:
-                    for _, config in plan:
+                    for index in scheduled:
+                        _, config = plan[index]
                         output = Queue()
                         future = pool.submit(run_configuration, config, repo, revision, directory,
                                              env, cc, verbose, build_jobs, commands.run, output.put)
                         future.add_done_callback(lambda _, queue=output: queue.put(None))
-                        tasks.append((future, output))
-                    for index, ((messages, config), (future, output)) in enumerate(zip(plan, tasks), 1):
-                        progress(index, len(plan), config, messages)
+                        tasks[index] = (future, output)
+                    for index, (messages, config) in enumerate(plan):
+                        future, output = tasks[index]
+                        progress(index + 1, len(plan), config, messages)
                         for chunk in iter(output.get, None):
                             sys.stdout.buffer.write(chunk)
                             sys.stdout.buffer.flush()
@@ -462,7 +470,7 @@ def run_suite(groups, dummy, verbose, jobs, build_jobs, commands):
                     for signum in INTERRUPT_SIGNALS:
                         signal.signal(signum, signal.SIG_IGN)
                     commands.cancel()
-                    for future, _ in tasks:
+                    for future, _ in tasks.values():
                         future.cancel()
                     raise
     heading("All done")

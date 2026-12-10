@@ -89,7 +89,9 @@ RunManyConfigTest.py
   edits). Use --jobs for concurrent configurations and --build-jobs for
   make jobs per configuration, for example --jobs 2 --build-jobs 4.
   Defaults to one configuration at a time and divides available CPUs
-  among configurations for the per-build job count.
+  among configurations for the per-build job count. With multiple workers,
+  the longest estimated configurations are queued first, but logs are
+  printed in the original configuration order.
 
 meson-tests
   A small consumer that uses PCRE2 as a Meson subproject. Run
