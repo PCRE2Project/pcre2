@@ -8843,6 +8843,29 @@ FRAGMENT_RESTART:
       if (mb->verb_skip_ptr > start_match)
       {
         new_start_match = mb->verb_skip_ptr;
+
+        /* If PCRE2_FIRSTLINE is set, the match must start before or at the
+        first newline, but SKIP can move the start past it. Stop if there is a
+        newline before the new start. */
+
+        if (firstline)
+        {
+          PCRE2_SPTR t = start_match;
+          while (t < new_start_match && !IS_NEWLINE(t))
+          {
+            t++;
+#ifdef SUPPORT_UNICODE
+            if (utf)
+              ACROSSCHAR(t < end_subject, t, t++);
+#endif
+          }
+
+          if (t < new_start_match)
+          {
+            rc = MATCH_NOMATCH;
+            goto ENDLOOP;
+          }
+        }
         break;
       }
 

@@ -14613,7 +14613,8 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   void *executable_func;
   sljit_uw executable_size, private_data_length, total_length;
   struct sljit_label *mainloop_label = NULL;
-  struct sljit_label *continue_match_label;
+  struct sljit_label *continue_match_label = NULL;
+  struct sljit_label *no_match_label;
   struct sljit_label *empty_match_found_label = NULL;
   struct sljit_label *empty_match_backtrack_label = NULL;
   struct sljit_label *reset_match_label;
@@ -14623,6 +14624,7 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   struct sljit_jump *empty_match = NULL;
   struct sljit_jump *end_anchor_failed = NULL;
   jump_list *reqcu_not_found = NULL;
+  jump_list *start_past_limit = NULL;
 
   SLJIT_ASSERT(tables);
 
@@ -14933,10 +14935,15 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
         fast_forward_newline(common);
       else if ((re->flags & PCRE2_FIRSTMAPSET) != 0)
         fast_forward_start_bits(common);
+
+      /* In the partial modes the scans for a first code unit or for starting
+      code units stop at match_end_ptr + 1 instead of failing, and no match may
+      start there. */
+      if (mode != PCRE2_JIT_COMPLETE && common->match_end_ptr != 0)
+        add_jump(compiler, &start_past_limit,
+                 CMP(SLJIT_GREATER, STR_PTR, 0, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr));
     }
   }
-  else
-    continue_match_label = LABEL();
 
   if (mode == PCRE2_JIT_COMPLETE && re->minlength > 0 &&
       (re->optimization_flags & PCRE2_OPTIM_START_OPTIMIZE) != 0)
@@ -15121,8 +15128,9 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   }
 
   /* No more remaining characters. */
-  if (reqcu_not_found != NULL)
-    set_jumps(reqcu_not_found, LABEL());
+  no_match_label = LABEL();
+  set_jumps(reqcu_not_found, no_match_label);
+  set_jumps(start_past_limit, no_match_label);
 
   if (mode == PCRE2_JIT_PARTIAL_SOFT)
     CMPTO(SLJIT_NOT_EQUAL, SLJIT_MEM1(SLJIT_SP), common->hit_start, SLJIT_IMM, -1,
@@ -15292,7 +15300,23 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
     set_jumps(common->reset_match, LABEL());
     do_reset_match(common, (re->top_bracket + 1) * 2);
     /* The value of restart_match is in TMP1. */
-    CMPTO(SLJIT_GREATER, STR_PTR, 0, TMP1, 0, continue_match_label);
+    if (mode == PCRE2_JIT_PARTIAL_SOFT)
+    {
+      /* Record a partial match found by the failed attempt. The jump to
+      continue_match_label below bypasses reset_match_label, which does this. */
+      jump = CMP(SLJIT_NOT_EQUAL, SLJIT_MEM1(SLJIT_SP), common->hit_start, SLJIT_IMM, 0);
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->start_used_ptr, SLJIT_IMM, -1);
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->hit_start, TMP1, 0);
+      JUMPHERE(jump);
+    }
+
+    /* (*SKIP) can move the start of the match past the start limit. */
+    if (common->match_end_ptr != 0)
+      CMPTO(SLJIT_GREATER, STR_PTR, 0, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr, no_match_label);
+
+    /* An anchored match is tried at the start position only. */
+    if ((re->overall_options & PCRE2_ANCHORED) == 0)
+      CMPTO(SLJIT_GREATER, STR_PTR, 0, TMP1, 0, continue_match_label);
     JUMPTO(SLJIT_JUMP, reset_match_label);
   }
 #ifdef SUPPORT_UNICODE
