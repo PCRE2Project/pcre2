@@ -83,6 +83,12 @@ invalid starters/continuations, and incomplete sequences. They accept NUL and
 noncharacters. Both recover by consuming the maximal potentially valid prefix,
 or one byte for an invalid starter, and return `UINT32_MAX`.
 
+A failed length check is not permission to consume the remainder. For
+example, `E2 41` at end of input consumes one byte and leaves ASCII `41`;
+`E2 82` at end consumes both bytes. In a byte-walking DFA, retry a byte that
+rejects an in-progress sequence as a possible next starter; consume a rejected
+starter itself so the next call makes progress.
+
 The consumers are:
 
 - **sum:** unsigned sum of all returned values, including error sentinels.
@@ -99,6 +105,36 @@ prevents reuse of an earlier scan, and an observable sink is updated once per
 pass, not per character. Assembly inspection confirmed that trusted counting
 does not construct scalar values and that the heavy consumer retains its call
 and division. No claim of absolute hardware "non-pipelineability" is made.
+
+### What changed from the original draft
+
+The draft's explicit unchecked macro was only the multibyte part of a reader.
+It lacked the ASCII guard supplied by the outer PCRE2 reader. The original
+probe returned U+0042 and advanced two bytes on `AB`; ASan also reported a
+read past an exact-size one-byte `A` buffer. Being able to read the first
+byte was not a sufficient precondition: the trusted reader needs a complete,
+valid encoding at a scalar boundary. Both baseline families now check ASCII
+before taking the multibyte path.
+
+The draft called the successful-scalar counter "validity only" and had no
+observable result for it. The implemented benchmark keeps it as a recovering
+count, gives all consumers a sink, and avoids the proposed `fwrite` sink with
+reversed arguments. It also replaces the draft's unspecified FNV-1a-based
+random generation with SplitMix64 (FNV-1a is used only for fingerprints) and
+its five fixed timing runs with calibrated, interleaved samples.
+
+In the draft's mixture, the percentages are by scalar: the expected width is
+1.38 bytes, so 75% ASCII scalars are only about 54.3% of the bytes. A 1-in-8
+noise choice per generation event adds about 6.7% random bytes on a two-byte
+background or 3.4% on a four-byte background. Neither figure is an error rate:
+some random bytes are ASCII or participate in valid encodings.
+
+The first review also proposed timing validation followed by a fixed number
+of trusted passes. That was deliberately deferred: the interpreter's actual
+reuse is the unknown, and separate timings need not add exactly because one
+pass can change the next pass's cache state. See the [candidate and interpreter
+follow-up](utf8-decoder-survey.md) for experiments that do not assume a reuse
+ratio.
 
 ## 1. Matching the implementation to the task
 
@@ -401,4 +437,8 @@ All workload/consumer timing plots:
 
 The generated data and plots live in the ignored build directory; this report
 is in `maint/`. Preserve the linked results directory alongside the report when
-archiving or sharing the measurements.
+archiving or sharing the measurements. The historical JSON and figures were
+not committed to the exploration branch. A clean checkout contains the
+reported summaries and the runner, not those files. The command above reruns
+the four baseline implementations using the saved harness; it does not
+recreate the original timing samples or their binaries.

@@ -434,22 +434,68 @@ This is a candidate-testing priority, not a selection of an overall winner.
 | 3 | Bounded fixed-read branchless candidate | Do fewer width branches repay the extra loads, dependencies and tail handling? |
 
 For scalar candidates, retain the current sum, count and heavy-consumer tests
-and the paired trusted comparisons. For validators, report Boolean and
-error-position contracts separately, including early, middle, late and
+and the paired trusted comparisons. Two controls from the original test-plan
+review are still unmeasured:
+
+- **Count trusted scalars by counting non-continuation bytes.** This is a
+  count-only baseline, not a next-character primitive. It needs no scalar
+  assembly or cursor dependency between adjacent characters. It is valid
+  only for a complete, already-valid UTF-8 span.
+- **Add a cheap inline dependent consumer.** A rolling scalar-dependent
+  calculation can test the middle ground between a cheap sum and a call
+  dominated by dependent arithmetic, division and the call interface.
+  Keep the result observable and inspect code generation. A bulk
+  UTF-32-output test was also discussed, but would measure a different,
+  store-heavy task and is not needed for this decision.
+
+For validators, report Boolean and error-position contracts separately,
+including early, middle, late and
 incomplete-tail errors. A validator's ns/input-byte figure for an early error
 must not pretend it scanned the entire buffer; report call latency and the
-tested error position as well.
+tested error position as well. If a valid-input guarantee already exists,
+asking whether it is valid takes no scan; that is a different contract from
+verifying an untrusted buffer.
 
 For all of them, keep ASCII, two-byte-heavy, three-byte-heavy and realistic
 mixed corpora, plus short buffers, varied alignment and all tail lengths.
 Use the same GCC/Clang harness for C cores, inspect generated code, retain
-regressions, and normalize recovery before timing malformed inputs.
+regressions, and normalize recovery before timing malformed inputs. Include
+small hot inputs and buffers larger than the last-level cache as separate
+regimes, not substitutes for the repeatable 8 MiB control.
 
 **Bottom line:** the heavy-consumer evidence makes checked matching worth
 serious investigation. ICU, musl, Go and partial-scalar arithmetic give us
 credible unmeasured scalar candidates, while dedicated word/SIMD validation
 could strengthen the pre-validation side. Filling both gaps is the right
 next step; none of this requires choosing one best decoder.
+
+### Interpreter follow-up: measure what matching actually visits
+
+The October benchmark and survey left the architecture open. The next
+comparison should be 8-bit interpreter-only (exclude JIT and DFA matching
+from the timing comparison); let UTF-16 and UTF-32 follow the eventual
+structure rather than using their timings to choose it. Compare current
+eager validation plus trusted matching with a checked-matching prototype on
+the same valid subjects. Use current invalid-UTF matching and its documented
+semantics as the reference for malformed subjects, not the ordinary eager
+path, which rejects them.
+
+| Match scenario | Evidence to collect |
+|---|---|
+| Anchored match at the start of a large valid subject | End-to-end latency as the unused suffix grows; actual bytes inspected by each phase. |
+| Long scan, match near the end, or no match | Cost when most of the subject is visited, including literal/start scanning as well as operations that decode a scalar. |
+| Bounded backtracking with repeated inspection | Forward and reverse reads, unique subject offsets and repeat reads; count cursor restores separately from decodes. |
+| Nonzero start offset, lookbehind and word boundaries | Which prefix is visited and how reverse checks and boundary tests affect time and semantics. |
+| Invalid fragments or an unread invalid suffix | Result, error/offset and barrier behavior under each policy; distinguish early success or failure from strict rejection of the suffix. |
+
+Use the same patterns and subjects on both sides and collect traversal
+counters separately from native timings if instrumentation affects the hot
+paths. Record time spent validating and matching as well as total latency;
+actual visitation replaces any assumed number of full decode passes.
+Forward scalar decoding alone cannot account for byte-oriented literal
+paths, skip loops or restored cursors. Check the matching and error results
+before interpreting performance differences, and label deliberate policy
+differences rather than treating them as speedups under the same contract.
 
 ## Sources and revisions
 

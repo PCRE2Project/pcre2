@@ -236,6 +236,42 @@ nearly tied between families with Clang after specialization.
 In this plot, "DFA" on the trusted side includes the explicitly labelled
 table-assisted specialization discussed above.
 
+### Compare fixed candidates as well as family minima
+
+The original-versus-variant code walkthrough can be followed directly in
+the benchmark:
+
+| Contract | Original | Candidate | What the comparison isolates |
+|---|---|---|---|
+| Explicit, trusted | [`explicit_trusted`](utf8-bench.c#L90) | [`explicit_trusted_switch`](utf8-bench.c#L310) | Constant cursor increments by width in GCC; Clang instead loads the increment from a table. |
+| Explicit, checked | [`explicit_checked`](utf8-bench.c#L129) | [`explicit_checked_scalar`](utf8-bench.c#L400) | Upfront length and combined scalar checks; recovery returns a length without taking the hot cursor's address. |
+| Machine, trusted | [`machine_trusted`](utf8-bench.c#L215) | [`machine_trusted_specialized`](utf8-bench.c#L550) | Width dispatch replaces the transition walk; the payload-mask lookup remains. |
+| Machine, checked | [`machine_checked`](utf8-bench.c#L237) | [`machine_checked_unrolled`](utf8-bench.c#L576) | Unrolled direct transitions and a final accept test separate validation from scalar assembly. |
+
+For the two **fixed checked candidates** above, the following are medians in
+ns/input byte from the final `-O3` run. These are not the best-per-family
+minima shown earlier.
+
+| Input / consumer | GCC explicit scalar | GCC unrolled DFA | Clang explicit scalar | Clang unrolled DFA |
+|---|---:|---:|---:|---:|
+| three-byte / count | 0.5487 | **0.3178** | 0.5087 | **0.3892** |
+| four-byte / sum | **0.4078** | 0.4422 | **0.3875** | 0.4173 |
+| four-byte / count | 0.3745 | **0.2842** | 0.4184 | **0.3370** |
+
+The counting result is useful for primitive selection: the DFA can drop
+scalar assembly, whereas the explicit candidate still needs the scalar for
+its range checks. Conversely, the explicit candidate does not need the
+expanded table and wins this four-byte sum on both compilers.
+
+Some tradeoffs are large even with a fixed compiler. In the final run the
+trusted machine specialization was **0.477x on GCC and 0.542x on Clang** for
+three-byte counting versus its baseline (confirmation: 0.464x and 0.539x).
+The [trusted unrolled DFA](utf8-bench.c#L517) on four-byte counting was
+**1.976x on GCC and 0.226x on Clang** (confirmation: 1.889x and 0.231x).
+The non-unrolled direct-table candidates are controls for separating the table
+expansion from unrolling. None of these comparisons obliges the interpreter
+to use one decoder for every task.
+
 ### The remaining benefit of trusting input
 
 Here the comparison uses the best checked implementation **across both
@@ -321,7 +357,10 @@ include baseline choices and the failure.
 - **Final specialized `-O3` matrix:** 636 cases, 6,996 samples.
 - **Final different-seed confirmation:** 636 cases, 4,452 samples.
 - Two smaller pilot matrices and the Callgrind runs are separate from these
-  native timing totals.
+  native timing totals. The pilots used both `-O3` compilers, five samples
+  and a 10 ms calibration target: first with five extra candidates, then nine.
+  The checked DFA's optimized results motivated the final trusted specialization;
+  that tenth candidate was not in the earlier six-build matrix.
 - Eleven original corpora; about 8 MiB each; all three original consumers.
   No SIMD, byte-counting replacement, extra input padding or assumed
   validate-once/reuse ratio.
@@ -404,3 +443,29 @@ The initial full matrix's exact C and Python sources are archived alongside
 its JSON. Current sources match the final specialization JSON hashes.
 Generated measurements live in the ignored build directory; preserve those
 directories when archiving the report.
+
+### What was saved in Git
+
+The exploration branch saved the final benchmark, runner and written results,
+not the historical JSON, figures, native binaries, profiles or the earlier
+source snapshots. The file links above refer to the original local analysis
+directories; `--plot-only` requires an actual results JSON. A fresh run
+produces new data, not a reconstruction of the earlier samples. Running the
+current code at all three optimization levels expands the experiment to
+fourteen implementations at each level, rather than rerunning the earlier
+thirteen-implementation survey exactly.
+
+The saved files in `c014b6e5` match the SHA-256 fingerprints verified against
+both final fourteen-implementation result sets in the original session:
+
+| File | SHA-256 |
+|---|---|
+| [`utf8-bench.c`](utf8-bench.c) | `0a7d1fb8e493f0fe0c543c2dc64cdec00027fb4a4718801b3ca78cac08ddfe45` |
+| [`RunUtf8Benchmark.py`](RunUtf8Benchmark.py) | `13450871d2606e049639c7d577a923696e7fb68994285f0be101134fe6078cfa` |
+
+The selection seed was `0x123456789abcdef0`; the confirmation seed was
+`0x3141592653589793`. Within each compiler, the binaries had matching
+fingerprints between those two runs. To repeat the confirmation method,
+freeze each choice from the new selection run and evaluate that same choice
+against its baseline in the new confirmation data; do not compare two sets
+of independently selected winners.
