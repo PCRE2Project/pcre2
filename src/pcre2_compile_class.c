@@ -380,6 +380,22 @@ parse_class(uint32_t *ptr, uint32_t options, uint32_t *buffer)
 
   while (TRUE)
   {
+    /* Stop counting once the total is too large to allocate. This does not
+    reject any class size that could be handled, because the final allocation
+    is for at least this many uint32_t entries; compile_optimize_class() then
+    reports the error. It is also sufficient to prevent total_size wrapping
+    during the loop. A caseless UTF range is the only item that adds a
+    significant amount in one iteration: at most 2 for each of up to 3
+    other-case characters, for every character from 0 to U+10FFFF, which is
+    under 7 million. So each iteration only needs total_size to be below
+    SIZE_MAX minus 10 million. */
+
+    if (total_size > PCRE2_SIZE_MAX / sizeof(uint32_t))
+    {
+      PCRE2_ASSERT(buffer == NULL);
+      return total_size;
+    }
+
     switch (META_CODE(*ptr))
     {
     case META_ESCAPE:
