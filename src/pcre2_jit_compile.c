@@ -1147,7 +1147,7 @@ calls during the repeat destroys LOCAL1 variables. */
 if (*cc >= OP_CRSTAR && *cc <= OP_CRPOSRANGE)
   {
   locals_size += 2 * SSIZE_OF(sw);
-  if (*cc >= OP_CRPOSRANGE && GET2(cc, 1 + IMM2_SIZE + 1) != GET2(cc, 1 + IMM2_SIZE + 1 + IMM2_SIZE))
+  if (*cc >= OP_CRPOSRANGE && GET2(cc, 1) != GET2(cc, 1 + IMM2_SIZE))
     locals_size += SSIZE_OF(sw);
   }
 
