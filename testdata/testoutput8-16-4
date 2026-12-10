@@ -1019,4 +1019,209 @@ Failed: error 114 at offset 509: missing closing parenthesis
 
 /\[()]{65535}/expand
 
+# An assertion quantified {65535,} must remain an assertion. This fits only when
+# a compiled pattern may exceed 65535 code units.
+
+/(x)(*scs:(1)|){65535,}/
+    x\=no_jit
+ 0: x
+ 1: x
+
+/(?=(x)){65535,}x/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/(?!(y)){65535,}./
+    x
+ 0: x
+\= Expect no match
+    y
+No match
+
+/.(?<=(x)){65535,}/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/.(?<!(y)){65535,}/
+    x
+ 0: x
+\= Expect no match
+    y
+No match
+
+/(*napla:(x)){65535,}x/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/.(*naplb:(x)){65535,}/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+# Assertions whose contents can match an empty string
+
+/^(?=(a?)){65535,}a\1b/
+    aab
+ 0: aab
+ 1: a
+\= Expect no match
+    ab
+No match
+
+/^(?!x?$){65535,}./
+    ab
+ 0: a
+\= Expect no match
+    x
+No match
+
+/a(?<=x?){65535,}b/
+    ab
+ 0: ab
+\= Expect no match
+    ac
+No match
+
+/(?<!\b){65535,}b/
+    ab
+ 0: b
+\= Expect no match
+    b
+No match
+
+/(*napla:x?){65535,}y/
+    xy\=match_limit=1000000,heap_limit=20000
+ 0: y
+\= Expect no match
+    x\=match_limit=1000000,heap_limit=20000
+No match
+
+/a(*naplb:x?){65535,}ab/
+    aab
+ 0: aab
+\= Expect no match
+    ab
+No match
+
+# Possessive repeats
+
+/(?=(x)){65535,}+x/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/(?!y){65535,}+./
+    x
+ 0: x
+\= Expect no match
+    y
+No match
+
+/.(?<=(x)){65535,}+/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/.(?<!y){65535,}+/
+    x
+ 0: x
+\= Expect no match
+    y
+No match
+
+/(*napla:(x)){65535,}+x/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/.(*naplb:(x)){65535,}+/
+    x
+ 0: x
+ 1: x
+\= Expect no match
+    y
+No match
+
+/(x)(*scs:(1)x){65535,}+/
+    x\=no_jit
+ 0: x
+ 1: x
+\= Expect no match
+    y\=no_jit
+No match
+
+# Possessive repeats of assertions whose contents can match an empty string
+
+/^(?=(a?)){65535,}+a\1b/
+    aab
+ 0: aab
+ 1: a
+\= Expect no match
+    ab
+No match
+
+/^(?!x?$){65535,}+./
+    ab
+ 0: a
+\= Expect no match
+    x
+No match
+
+/a(?<=x?){65535,}+b/
+    ab
+ 0: ab
+\= Expect no match
+    ac
+No match
+
+/(?<!\b){65535,}+b/
+    ab
+ 0: b
+\= Expect no match
+    b
+No match
+
+/(*napla:x?){65535,}+y/
+    xy
+ 0: y
+\= Expect no match
+    x
+No match
+
+/a(*naplb:x?){65535,}+b/
+    ab
+ 0: ab
+\= Expect no match
+    ac
+No match
+
+/(x)(*scs:(1)|){65535,}+/
+    x\=no_jit
+ 0: x
+ 1: x
+
 # End of testinput8

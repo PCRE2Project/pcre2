@@ -24986,6 +24986,57 @@ Callout 1: last capture = 2
  1: a
  2: a
 
+# An open-ended assertion repeat below the ceiling permits one extra copy.
+# Each successful match must invoke its callout three times.
+
+/\A(?=(?C1)a){2,}.\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
+/\A(?!(?C1)b){2,}.\z/
+    a
+--->a
+  1 ^     b
+  1 ^     b
+  1 ^     b
+ 0: a
+
+/\A.(?<=(?C1)a){2,}\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
+/\A.(?<!(?C1)b){2,}\z/
+    a
+--->a
+  1 ^     b
+  1 ^     b
+  1 ^     b
+ 0: a
+
+/\A(?*(?C1)a){2,}.\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
+/\A.(?<*(?C1)a){2,}\z/
+    a
+--->a
+  1 ^     a
+  1 ^     a
+  1 ^     a
+ 0: a
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data
