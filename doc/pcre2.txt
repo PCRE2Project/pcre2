@@ -9931,7 +9931,8 @@ ASSERTIONS
        PCRE2 used to restrict the repetition of assertions, but from release
        10.35 the only restriction is that an unlimited maximum repetition is
        changed to be one more than the minimum. For example, {3,} is treated
-       as {3,4}.
+       as {3,4}. As the largest permitted repetition count is 65535, {65535,}
+       is treated as {65535}.
 
    Alphabetic assertion names
        Traditionally, symbolic sequences such as (?= and (?<= have been used

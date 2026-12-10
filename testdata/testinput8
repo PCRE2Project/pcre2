@@ -186,4 +186,144 @@
 
 /\[()]{65535}/expand
 
+# An assertion quantified {65535,} must remain an assertion. This fits only when
+# a compiled pattern may exceed 65535 code units.
+
+/(x)(*scs:(1)|){65535,}/
+    x\=no_jit
+
+/(?=(x)){65535,}x/
+    x
+\= Expect no match
+    y
+
+/(?!(y)){65535,}./
+    x
+\= Expect no match
+    y
+
+/.(?<=(x)){65535,}/
+    x
+\= Expect no match
+    y
+
+/.(?<!(y)){65535,}/
+    x
+\= Expect no match
+    y
+
+/(*napla:(x)){65535,}x/
+    x
+\= Expect no match
+    y
+
+/.(*naplb:(x)){65535,}/
+    x
+\= Expect no match
+    y
+
+# Assertions whose contents can match an empty string
+
+/^(?=(a?)){65535,}a\1b/
+    aab
+\= Expect no match
+    ab
+
+/^(?!x?$){65535,}./
+    ab
+\= Expect no match
+    x
+
+/a(?<=x?){65535,}b/
+    ab
+\= Expect no match
+    ac
+
+/(?<!\b){65535,}b/
+    ab
+\= Expect no match
+    b
+
+/(*napla:x?){65535,}y/
+    xy\=match_limit=1000000,heap_limit=20000
+\= Expect no match
+    x\=match_limit=1000000,heap_limit=20000
+
+/a(*naplb:x?){65535,}ab/
+    aab
+\= Expect no match
+    ab
+
+# Possessive repeats
+
+/(?=(x)){65535,}+x/
+    x
+\= Expect no match
+    y
+
+/(?!y){65535,}+./
+    x
+\= Expect no match
+    y
+
+/.(?<=(x)){65535,}+/
+    x
+\= Expect no match
+    y
+
+/.(?<!y){65535,}+/
+    x
+\= Expect no match
+    y
+
+/(*napla:(x)){65535,}+x/
+    x
+\= Expect no match
+    y
+
+/.(*naplb:(x)){65535,}+/
+    x
+\= Expect no match
+    y
+
+/(x)(*scs:(1)x){65535,}+/
+    x\=no_jit
+\= Expect no match
+    y\=no_jit
+
+# Possessive repeats of assertions whose contents can match an empty string
+
+/^(?=(a?)){65535,}+a\1b/
+    aab
+\= Expect no match
+    ab
+
+/^(?!x?$){65535,}+./
+    ab
+\= Expect no match
+    x
+
+/a(?<=x?){65535,}+b/
+    ab
+\= Expect no match
+    ac
+
+/(?<!\b){65535,}+b/
+    ab
+\= Expect no match
+    b
+
+/(*napla:x?){65535,}+y/
+    xy
+\= Expect no match
+    x
+
+/a(*naplb:x?){65535,}+b/
+    ab
+\= Expect no match
+    ac
+
+/(x)(*scs:(1)|){65535,}+/
+    x\=no_jit
+
 # End of testinput8

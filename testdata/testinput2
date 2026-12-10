@@ -9167,4 +9167,25 @@ a)"xI
 /(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)/
     a\=callout_capture
 
+# An open-ended assertion repeat below the ceiling permits one extra copy.
+# Each successful match must invoke its callout three times.
+
+/\A(?=(?C1)a){2,}.\z/
+    a
+
+/\A(?!(?C1)b){2,}.\z/
+    a
+
+/\A.(?<=(?C1)a){2,}\z/
+    a
+
+/\A.(?<!(?C1)b){2,}\z/
+    a
+
+/\A(?*(?C1)a){2,}.\z/
+    a
+
+/\A.(?<*(?C1)a){2,}\z/
+    a
+
 # End of testinput2
