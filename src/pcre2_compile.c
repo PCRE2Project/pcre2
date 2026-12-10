@@ -9994,10 +9994,10 @@ find_firstassertedcu(PCRE2_SPTR code, uint32_t *flags, uint32_t inassert)
 
 /* This function is called to skip parts of the parsed pattern when finding the
 length of a lookbehind branch. It is called after (*ACCEPT) and (*FAIL) to find
-the end of the branch; it is called to skip over an internal lookaround or
-(DEFINE) group; and it is also called to skip to the end of a class, during
-which it will never encounter nested groups (however extended classes can
-themselves be nested, with their own class-nesting level).
+the end of the branch; it is called to skip over a nested group; and it is
+also called to skip to the end of a class, during which it will never encounter
+nested groups (however extended classes can themselves be nested, with their
+own class-nesting level).
 
 When called to find the end of a branch or group, pptr must point to the first
 meta code inside the branch, not the branch-starting code. In other cases it
@@ -10532,11 +10532,14 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
         break;
 
         /* A (DEFINE) group is never obeyed inline and so it does not contribute to
-        the length of this branch. Skip from the following item to the next
-        unpaired ket. */
+        the length of this branch, but it may contain lookbehinds whose lengths
+        need to be set, as for lookaheads above. On return, pptr points to the
+        group's ket. */
 
       case META_COND_DEFINE:
-        pptr = parsed_skip(pptr + 1, PSKIP_KET);
+        *errcodeptr = check_lookbehinds(pptr + 1 + SIZEOFFSET, &pptr, recurses, cb, lcptr);
+        if (*errcodeptr != 0)
+          return -1;
         break;
 
         /* Check other nested groups - advance past the initial data for each type
@@ -10766,9 +10769,10 @@ set_lookbehind_lengths() for each one. At the start, the errorcode is zero and
 the error offset is marked unset. The enables the functions above not to
 override settings from deeper nestings.
 
-This function is called recursively from get_branchlength() for lookaheads in
-order to process any lookbehinds that they may contain. It stops when it hits a
-non-nested closing parenthesis in this case, returning a pointer to it.
+This function is called recursively from get_branchlength() for lookaheads and
+(DEFINE) groups in order to process any lookbehinds that they may contain. It
+stops when it hits a non-nested closing parenthesis in this case, returning a
+pointer to it.
 
 Arguments
   pptr      points to where to start (start of pattern or start of lookahead)

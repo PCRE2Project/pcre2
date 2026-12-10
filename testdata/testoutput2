@@ -25267,6 +25267,30 @@ Callout 1: last capture = 2
  1: a
  2: a
 
+# Lookbehinds inside a (DEFINE) group that is itself inside a lookbehind must
+# have their lengths checked and set (#1072).
+
+/(?<=a(?(DEFINE)(?<=b+)))x/I
+Failed: error 125 at offset 15: length of lookbehind assertion is not limited
+        here: ...(?(DEFINE) |-->| (?<=b+)))x
+
+/(?<=a(?(DEFINE)(?<g>(?<=b+))))x(?&g)/
+Failed: error 125 at offset 20: length of lookbehind assertion is not limited
+        here: ...FINE)(?<g> |-->| (?<=b+))))...
+
+/(?<=a(?(DEFINE)(?<=bcd)))x/I
+Capture group count = 0
+Max lookbehind = 3
+First code unit = 'x'
+Subject length lower bound = 1
+
+/(?<=a(?(DEFINE)(?<g>(?<=b)c)))xb(?&g)/
+    axbc
+ 0: xbc
+\= Expect no match
+    axdc
+No match
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

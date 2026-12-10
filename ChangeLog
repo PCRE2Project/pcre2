@@ -42,6 +42,13 @@ invalid sequence could decode to a value above U+10FFFF, which was looked up
 beyond the end of the Unicode tables. Invalid sequences are now copied
 unchanged, or passed to the case callout if there is one.
 
+7. (#1072) Lookbehind assertions inside a (?(DEFINE) group that was itself
+inside a lookbehind were not checked for having a limited length, and their
+lengths were not set. Such a pattern, for example (?<=a(?(DEFINE)(?<=b+)))x,
+compiled without error, and calling a group that contained such an assertion
+as a subroutine could give wrong matches. These lookbehinds are now processed
+like those in lookaheads, and max_lookbehind takes them into account.
+
 
 Version 10.49 28-September-2026
 -------------------------------
