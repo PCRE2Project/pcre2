@@ -24986,6 +24986,97 @@ Callout 1: last capture = 2
  1: a
  2: a
 
+# Iterators at the end of a scan substring assertion must not be
+# auto-possessified: the assertion is not atomic and matching continues at the
+# original position afterwards, so what follows the assertion is not adjacent.
+# Replicated copies of a repeated assertion must all be compiled the same way.
+
+/^(aaa)(*scs:(1)(a+))b\2/
+    aaaba
+ 0: aaaba
+ 1: aaa
+ 2: a
+
+/^(b)(*scs:(1)(b?))?c\2/
+    bc
+ 0: bc
+ 1: b
+ 2: 
+
+/^(b)(*scs:(1)(b?))*c\2/
+    bc
+ 0: bc
+ 1: b
+ 2: 
+
+/^(b)(*scs:(1)(b?)){0,2}c\2/
+    bc
+ 0: bc
+ 1: b
+ 2: 
+
+/^(b)(*scs:(1)(b?)){2,3}c/B
+------------------------------------------------------------------
+        Bra
+        ^
+        CBra 1
+        b
+        Ket
+        Scan substring
+      1 Capture ref
+        CBra 2
+        b?
+        Ket
+        Ket
+        Scan substring
+      1 Capture ref
+        CBra 2
+        b?
+        Ket
+        Ket
+        Brazero
+        Scan substring
+      1 Capture ref
+        CBra 2
+        b?
+        Ket
+        Ket
+        c
+        Ket
+        End
+------------------------------------------------------------------
+
+/^(b)(*scs:(1)(b?)){2,}c/B
+------------------------------------------------------------------
+        Bra
+        ^
+        CBra 1
+        b
+        Ket
+        Scan substring
+      1 Capture ref
+        CBra 2
+        b?
+        Ket
+        Ket
+        Scan substring
+      1 Capture ref
+        CBra 2
+        b?
+        Ket
+        Ket
+        Brazero
+        Scan substring
+      1 Capture ref
+        CBra 2
+        b?
+        Ket
+        Ket
+        c
+        Ket
+        End
+------------------------------------------------------------------
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

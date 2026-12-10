@@ -691,10 +691,13 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
         return !entered_a_group; // Not variable length
 
         /* Non-atomic assertions - don't possessify last iterator. This needs
-        more thought. */
+        more thought. A scan substring assertion is also non-atomic, and
+        matching resumes at the original position after it, so what follows its
+        ket is not adjacent to the iterator. */
 
       case OP_ASSERT_NA:
       case OP_ASSERTBACK_NA:
+      case OP_ASSERT_SCS:
         return FALSE;
       }
 

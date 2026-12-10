@@ -8982,4 +8982,25 @@ a)"xI
 /(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)/
     a\=callout_capture
 
+# Iterators at the end of a scan substring assertion must not be
+# auto-possessified: the assertion is not atomic and matching continues at the
+# original position afterwards, so what follows the assertion is not adjacent.
+# Replicated copies of a repeated assertion must all be compiled the same way.
+
+/^(aaa)(*scs:(1)(a+))b\2/
+    aaaba
+
+/^(b)(*scs:(1)(b?))?c\2/
+    bc
+
+/^(b)(*scs:(1)(b?))*c\2/
+    bc
+
+/^(b)(*scs:(1)(b?)){0,2}c\2/
+    bc
+
+/^(b)(*scs:(1)(b?)){2,3}c/B
+
+/^(b)(*scs:(1)(b?)){2,}c/B
+
 # End of testinput2
