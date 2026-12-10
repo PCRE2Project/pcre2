@@ -7722,7 +7722,17 @@ compile_branch(uint32_t *optionsptr, uint32_t *xoptionsptr, PCRE2_UCHAR **codept
     case META_CALLOUT_STRING:
       if (lengthptr != NULL)
       {
-        *lengthptr += pptr[3] + (1 + 4 * LINK_SIZE);
+        /* The string length can be up to UINT32_MAX, so avoid wrapping either
+        the 32-bit sum or *lengthptr. */
+        if (*lengthptr > OFLOW_MAX - (1 + 4 * LINK_SIZE) ||
+            (PCRE2_SIZE)pptr[3] > OFLOW_MAX - (1 + 4 * LINK_SIZE) - *lengthptr)
+        {
+          *errorcodeptr = ERR20;
+          cb->erroroffset = 0;
+          return 0;
+        }
+
+        *lengthptr += (PCRE2_SIZE)pptr[3] + (1 + 4 * LINK_SIZE);
         pptr += 3;
         SKIPOFFSET(pptr);
       }
