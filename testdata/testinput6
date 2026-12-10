@@ -4709,9 +4709,9 @@
 
 /^(a|)++\w/
      aaaab
+     bbb 
 \= Expect no match 
      aaaa 
-     bbb 
 
 /(?=abc){3}abc/aftertext
     abcabcabc
@@ -5424,5 +5424,114 @@
     a\=ps
     a\=ps,callout_data=-1
     a\=ps,callout_data=-2
+
+# A possessively repeated group whose iteration matches an empty string still
+# counts as a matched iteration, and a zero-length possessive match must hand
+# over to the following item at the current character.
+
+/(a?)++b/
+    b
+    ab
+    aab
+\= Expect no match
+    c
+
+/(?:a|)++b/
+    b
+    ab
+
+/(a*)++x/
+    x
+    aax
+
+/^(?:a?)++b/
+    b
+    ab
+
+/(?:a?){2,}+b/
+    b
+    ab
+
+/(?:a?)*+b|zb/
+    b
+    ab
+    zb
+
+/(?:a?)++b|zb/
+    b
+    zb
+
+/(a?)++b|zb/
+    b
+    zb
+
+/(?:a?)*+(?:b?)*+c|zc/
+    c
+    zc
+    abc
+
+
+# An empty possessive iteration counts as a match and stops the repeat.
+
+/(()*+)+/
+    \=match_limit=1000
+    a\=match_limit=1000
+
+# Further cases where an enclosing repeat leads back to a possessive group that
+# matched an empty string, or matched zero times.
+
+/((?:)*+)+/
+    xyz\=match_limit=1000
+
+/x(()*+)+y/
+    xy\=match_limit=1000
+
+/(?:(a)*+)+/
+    abc\=match_limit=1000
+
+/(?:()*+)*/
+    abc\=match_limit=1000
+
+/(?:(a*)++)+/
+    aaa\=match_limit=1000
+    bbb\=match_limit=1000
+
+/(?:(a?)++)+x/
+    x\=match_limit=1000
+    aax\=match_limit=1000
+
+/((a?)++)++b/
+    b
+    aab
+
+/(?i:.*\w*+(?i:)*+)+a*|(?<=Z){2,4}|\R{2,4}[a]{3}/
+    \=match_limit=1000
+
+# A possessive group at the end of the pattern that matches an empty string.
+
+/()++/
+    abc
+
+/(a*)++/
+    bbb
+
+# With other states active, the item after a possessive group that matched an
+# empty string, or matched zero times, starts at the current character.
+
+/y|(?:bc)*+yz/
+    yz
+
+/y|(?:bc|)++yz/
+    yz
+
+/^(?:yq|(?:bc)*+z)$/
+\= Expect no match
+    yz
+
+# Partial matching at the end of the subject after an empty possessive match.
+
+/x(?:a?)++y/
+    x\=ps
+    x\=ph
 
 # End of testinput6
