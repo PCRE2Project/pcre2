@@ -1574,7 +1574,8 @@ may occasionally be useful. However, an assertion that forms the condition for
 a conditional group may not be quantified. PCRE2 used to restrict the
 repetition of assertions, but from release 10.35 the only restriction is that
 an unlimited maximum repetition is changed to be one more than the minimum. For
-example, <code class="regex rouge"><span class="pcre2-semantic">{3,}</span></code> is treated as <code class="regex rouge"><span class="pcre2-semantic">{3,4}</span></code>.</p>
+example, <code class="regex rouge"><span class="pcre2-semantic">{3,}</span></code> is treated as <code class="regex rouge"><span class="pcre2-semantic">{3,4}</span></code>. As the largest permitted
+repetition count is 65535, <code class="regex rouge"><span class="pcre2-semantic">{65535,}</span></code> is treated as <code class="regex rouge"><span class="pcre2-semantic">{65535}</span></code>.</p>
 <section class="doc-section level-2"><h3 id="_alphabetic_assertion_names">Alphabetic assertion names</h3><p>Traditionally, symbolic sequences such as <code class="regex rouge"><span class="pcre2-semantic">(?=</span></code> and <code class="regex rouge"><span class="pcre2-semantic">(?&lt;=</span></code> have been used to
 specify lookaround assertions. Perl 5.28 introduced some experimental
 alphabetic alternatives which might be easier to remember. They all start with
