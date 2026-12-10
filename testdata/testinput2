@@ -9133,4 +9133,18 @@ a)"xI
 /(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)/
     a\=callout_capture
 
+# Lookbehinds inside a (DEFINE) group that is itself inside a lookbehind must
+# have their lengths checked and set (#1072).
+
+/(?<=a(?(DEFINE)(?<=b+)))x/I
+
+/(?<=a(?(DEFINE)(?<g>(?<=b+))))x(?&g)/
+
+/(?<=a(?(DEFINE)(?<=bcd)))x/I
+
+/(?<=a(?(DEFINE)(?<g>(?<=b)c)))xb(?&g)/
+    axbc
+\= Expect no match
+    axdc
+
 # End of testinput2
