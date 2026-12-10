@@ -9121,4 +9121,33 @@ a)"xI
 /(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)/
     a\=callout_capture
 
+# Check the subject length lower bound for optional and required back references.
+
+/(a|\1?)x/I
+
+/((a|\2?)|(b|\1?))x/I
+
+/(a|\1?\1)x/I
+
+/(A|\1+?)x/iI
+    aX
+
+# Duplicate-name references can also refer to a non-recursive group.
+
+/(?J)(?<n>a|\k<n>?)x(?<n>b)/I
+    xb
+
+/(?J)(?<n>a)(?<n>bb|\k<n>)x/I
+    aax
+
+/(?J)(?<n>a|(?<n>b|\k<n>))x/I
+    x
+    bx
+
+/(?J)(?<n>A|\k<n>?)x(?<n>B)/iI
+    xB
+
+/(?J)(?<n>A)(?<n>bb|\k<n>)x/iI
+    aAx
+
 # End of testinput2

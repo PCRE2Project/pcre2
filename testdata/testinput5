@@ -3748,4 +3748,8 @@
     ---\x{10428}\x{10429}\x{1042a}z
     ---\x{10428}\x{10429}\x{1042a}z\=dfa
 
+# Check the lower bound with a supplementary code point in the other branch.
+
+/(\x{10000}|\1?)x/I,utf
+
 # End of testinput5
