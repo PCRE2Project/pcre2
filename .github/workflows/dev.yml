@@ -27,6 +27,10 @@ on:
         - wisent
         - zebrilus
         - bee
+      manyconfig_fifo:
+        description: Run manyconfig in FIFO order instead of longest-first
+        type: boolean
+        default: false
   push:
     branches: [ main, "release/**" ]
   pull_request:
@@ -430,11 +434,17 @@ jobs:
           submodules: true
 
       - name: Run
+        env:
+          MANYCONFIG_FIFO: ${{ inputs.manyconfig_fifo }}
         run: |
           jobs=$(nproc)
           echo "manyconfig workers: $jobs"
+          set --
+          if [ "$MANYCONFIG_FIFO" = true ]; then
+            set -- --fifo
+          fi
           env -u MAKEFLAGS -u MFLAGS -u GNUMAKEFLAGS \
-            ./maint/RunManyConfigTest.py --jobs "$jobs" --build-jobs 1
+            ./maint/RunManyConfigTest.py --jobs "$jobs" --build-jobs 1 --timings "$@"
 
   camel:
     # Job to execute RunPerlTest. "Camel bird" is another name for an ostrich (and it's Perl's logo).

@@ -91,7 +91,9 @@ RunManyConfigTest.py
   Defaults to one configuration at a time and divides available CPUs
   among configurations for the per-build job count. With multiple workers,
   the longest estimated configurations are queued first, but logs are
-  printed in the original configuration order.
+  printed in the original configuration order. Use --fifo to queue in
+  original order and --timings to print JSON records on stdout with the
+  numbered worker and actual start and stop times (seconds since dispatch).
 
 meson-tests
   A small consumer that uses PCRE2 as a Meson subproject. Run

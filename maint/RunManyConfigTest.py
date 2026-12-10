@@ -23,6 +23,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 from queue import Queue
@@ -31,7 +32,8 @@ import signal
 import subprocess
 import sys
 import tempfile
-from threading import Lock
+from threading import Lock, local
+from time import monotonic
 
 
 GCC_WARNINGS = (
@@ -419,7 +421,7 @@ def progress(index, total, config, messages):
         say(f"[{index}/{total}] Configuring with: default settings")
 
 
-def run_suite(groups, dummy, verbose, jobs, build_jobs, commands):
+def run_suite(groups, dummy, verbose, jobs, build_jobs, commands, *, fifo=False, timings=False):
     repo = Path.cwd()
     env = os.environ.copy()
     cc = env.get("CC") or "cc"
@@ -445,26 +447,57 @@ def run_suite(groups, dummy, verbose, jobs, build_jobs, commands):
             say("** Run from the root of a PCRE2 Git checkout")
             raise TestFailed
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        stdout_lock = Lock()
+        worker = local()
+        worker_ids = iter(range(1, jobs + 1))
+
+        def initialize_worker():
+            with stdout_lock:
+                worker.number = next(worker_ids)
+
+        def run_task(index, config, output):
+            started = monotonic()
+            passed = False
+            try:
+                run_configuration(config, repo, revision, directory, env, cc, verbose,
+                                  build_jobs, commands.run, output.put)
+                passed = True
+            finally:
+                stopped = monotonic()
+                if timings:
+                    record = dict(job=index + 1, worker=worker.number, start=started - epoch,
+                                  stop=stopped - epoch, passed=passed, options=config.options)
+                    with stdout_lock:
+                        say("MANYCONFIG_TIMING " + json.dumps(record))
+
         with tempfile.TemporaryDirectory(prefix="pcre2-manyconfig-") as directory:
-            with ThreadPoolExecutor(max_workers=jobs) as pool:
+            epoch = monotonic()
+            if timings:
+                say("MANYCONFIG_RUN " + json.dumps(dict(
+                    schedule="fifo" if fifo or jobs == 1 else "longest-first",
+                    workers=jobs, build_jobs=build_jobs, configurations=len(plan),
+                    cpus=len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count(),
+                    revision=revision)))
+            with ThreadPoolExecutor(max_workers=jobs, initializer=initialize_worker) as pool:
                 scheduled = range(len(plan))
-                if jobs > 1:
+                if jobs > 1 and not fifo:
                     scheduled = sorted(scheduled, key=lambda i: -plan[i][1].estimated_seconds)
                 tasks = {}
                 try:
                     for index in scheduled:
                         _, config = plan[index]
                         output = Queue()
-                        future = pool.submit(run_configuration, config, repo, revision, directory,
-                                             env, cc, verbose, build_jobs, commands.run, output.put)
+                        future = pool.submit(run_task, index, config, output)
                         future.add_done_callback(lambda _, queue=output: queue.put(None))
                         tasks[index] = (future, output)
                     for index, (messages, config) in enumerate(plan):
                         future, output = tasks[index]
-                        progress(index + 1, len(plan), config, messages)
+                        with stdout_lock:
+                            progress(index + 1, len(plan), config, messages)
                         for chunk in iter(output.get, None):
-                            sys.stdout.buffer.write(chunk)
-                            sys.stdout.buffer.flush()
+                            with stdout_lock:
+                                sys.stdout.buffer.write(chunk)
+                                sys.stdout.buffer.flush()
                         future.result()
                 except BaseException:
                     for signum in INTERRUPT_SIGNALS:
@@ -497,6 +530,9 @@ def main():
                         help="number of configurations to run concurrently (default: 1)")
     parser.add_argument("--build-jobs", type=positive_int,
                         help="make jobs per configuration (default: CPUs divided by --jobs, at least 1)")
+    parser.add_argument("--fifo", action="store_true", help="queue configurations in their original order")
+    parser.add_argument("--timings", action="store_true",
+                        help="print per-worker configuration timings as JSON records on stdout")
     parser.epilog = "Use +group or -nogroup to select configurations, -dummy to list them, or -v for details."
     args, selectors = parser.parse_known_args()
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
@@ -505,7 +541,8 @@ def main():
         signal.signal(signum, interrupted)
     commands = Commands()
     try:
-        run_suite(*parse_options(selectors), args.jobs, build_jobs, commands)
+        run_suite(*parse_options(selectors), args.jobs, build_jobs, commands,
+                  fifo=args.fifo, timings=args.timings)
     except KeyboardInterrupt:
         print("RunManyConfigTest.py: interrupted", file=sys.stderr)
         return 130
