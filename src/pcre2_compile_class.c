@@ -2301,10 +2301,25 @@ compile_class_operand(eclass_context *context, BOOL negated, uint32_t **pptr, PC
       pop_info->length = 1;
       *code_start = pop_info->op_single_type = (*code_start == OP_CLASS) ? ECL_NONE : ECL_ANY;
       memcpy(pop_info->bits.classbits, code_start + 1, 32);
+
       /* Rewind the code pointer, but make sure we adjust *lengthptr, because we
       do need to reserve that space (even though we only use it temporarily). */
       if (lengthptr != NULL)
-        *lengthptr += code - (code_start + 1);
+      {
+        /* The main pattern size check comes after the extended class. Bound
+        the bitmap reservation before adding it; the retained opcode is
+        counted separately below. */
+        PCRE2_SIZE rewind_length = (PCRE2_SIZE)(code - (code_start + 1));
+        if (*lengthptr > MAX_PATTERN_SIZE - rewind_length)
+        {
+          *context->errorcodeptr = ERR20;
+          context->cb->erroroffset = 0;
+          return FALSE;
+        }
+
+        *lengthptr += rewind_length;
+      }
+
       code = code_start + 1;
 
       if (!context->needs_bitmap && *code_start == ECL_NONE)
