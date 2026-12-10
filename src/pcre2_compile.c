@@ -7473,11 +7473,16 @@ for (;; pptr++)
         always a bit pointless, since an assertion could be wrapped with a
         repeated group to achieve the effect. General repetition is now
         permitted, but if the maximum is unlimited it is set to one more than
-        the minimum. */
+        the minimum. When the minimum is MAX_REPEAT_COUNT, one more would be
+        REPEAT_UNLIMITED, so the maximum is set equal to the minimum instead. An
+        assertion must never reach the unlimited repeat code below, which could
+        convert its opcode into a different kind of bracket. */
 
         if (op_previous < OP_ONCE)    /* Assertion */
           {
-          if (repeat_max == REPEAT_UNLIMITED) repeat_max = repeat_min + 1;
+          if (repeat_max == REPEAT_UNLIMITED)
+            repeat_max = (repeat_min < MAX_REPEAT_COUNT)?
+              repeat_min + 1 : repeat_min;
           }
 
         /* The case of a zero minimum is special because of the need to stick
@@ -7690,6 +7695,14 @@ for (;; pptr++)
           {
           PCRE2_UCHAR *ketcode = code - 1 - LINK_SIZE;
           PCRE2_UCHAR *bracode = ketcode - GET(ketcode, 1);
+
+          /* LCOV_EXCL_START */
+          if (*bracode < OP_ONCE)
+            {
+            *errorcodeptr = ERR10;  /* Unlimited assertion repeat - internal error */
+            return 0;
+            }
+          /* LCOV_EXCL_STOP */
 
           /* Convert possessive ONCE brackets to non-capturing */
 
