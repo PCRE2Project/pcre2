@@ -431,7 +431,10 @@ jobs:
           submodules: true
 
       - name: Run
-        run: ./maint/RunManyConfigTest.py --jobs 2
+        run: |
+          jobs=$(nproc)
+          echo "manyconfig workers: $jobs"
+          ./maint/RunManyConfigTest.py --jobs "$jobs" --build-jobs 1
 
   camel:
     # Job to execute RunPerlTest. "Camel bird" is another name for an ostrich (and it's Perl's logo).
