@@ -23124,6 +23124,67 @@ No match
  0: abababababab
  1: ab
 
+# A non-exact possessive range repeat of a back reference needs an extra JIT
+# local for its counter. The JIT used to read the repeat bounds from the wrong
+# offset, and omitted the local if the misread values were equal. The literal
+# after the repeat makes them equal: \x00 for the 8-bit library, and \x1d
+# (OP_CHAR) or \x1e (OP_CHARI) for the 16-bit and 32-bit libraries.
+
+/(a+)\1{2,}+\x00a/
+    aaa\x00a
+ 0: aaa\x00a
+ 1: a
+    xaaaaaa\x00a
+ 0: aaaaaa\x00a
+ 1: aa
+
+/(a+)\1{2,}+\x1da/
+    aaa\x1da
+ 0: aaa\x1da
+ 1: a
+    xaaaaaa\x1da
+ 0: aaaaaa\x1da
+ 1: aa
+
+/(?i)(a+)\1{2,}+\x00a/
+    AaA\x00a
+ 0: AaA\x00a
+ 1: A
+
+/(?i)(a+)\1{2,}+\x1ea/
+    aAa\x1ea
+ 0: aAa\x1ea
+ 1: a
+
+/(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/dupnames
+    aaa\x00a
+ 0: aaa\x00a
+ 1: a
+    bbb\x00a
+ 0: bbb\x00a
+ 1: <unset>
+ 2: b
+
+/(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x1da/dupnames
+    aaa\x1da
+ 0: aaa\x1da
+ 1: a
+    bbb\x1da
+ 0: bbb\x1da
+ 1: <unset>
+ 2: b
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/dupnames
+    AaA\x00a
+ 0: AaA\x00a
+ 1: A
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x1ea/dupnames
+    BbB\x1ea
+ 0: BbB\x1ea
+ 1: <unset>
+ 2: B
+
 # --------------
 
 # Attempt at full coverage of the substitution buffer-management code - not

@@ -8007,6 +8007,40 @@ a)"xI
   abababababab
   ababababababab
 
+# A non-exact possessive range repeat of a back reference needs an extra JIT
+# local for its counter. The JIT used to read the repeat bounds from the wrong
+# offset, and omitted the local if the misread values were equal. The literal
+# after the repeat makes them equal: \x00 for the 8-bit library, and \x1d
+# (OP_CHAR) or \x1e (OP_CHARI) for the 16-bit and 32-bit libraries.
+
+/(a+)\1{2,}+\x00a/
+    aaa\x00a
+    xaaaaaa\x00a
+
+/(a+)\1{2,}+\x1da/
+    aaa\x1da
+    xaaaaaa\x1da
+
+/(?i)(a+)\1{2,}+\x00a/
+    AaA\x00a
+
+/(?i)(a+)\1{2,}+\x1ea/
+    aAa\x1ea
+
+/(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/dupnames
+    aaa\x00a
+    bbb\x00a
+
+/(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x1da/dupnames
+    aaa\x1da
+    bbb\x1da
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x00a/dupnames
+    AaA\x00a
+
+/(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x1ea/dupnames
+    BbB\x1ea
+
 # --------------
 
 # Attempt at full coverage of the substitution buffer-management code - not
