@@ -4567,6 +4567,14 @@ peek_char_back(compiler_common *common, sljit_u32 max, jump_list **backtracks)
 #endif /* SUPPORT_UNICODE */
 }
 
+/* READ_CHAR_NEWLINE is only for searching for a newline (the FIRSTLINE scan
+and the multiline ^ fast-forward), and is never used with backtracks. CRLF is
+handled by those callers and never reaches read_char(). ANY is fully decoded.
+That leaves CR, LF, NUL, and ANYCRLF, whose newline characters are all ASCII,
+so in 8-bit invalid-UTF mode read_char() does not decode: TMP1 holds the raw
+code unit and STR_PTR advances by one code unit, possibly stopping inside a
+multi-byte character. A code unit of 0x80 or more never matches the newline. */
+
 #define READ_CHAR_UPDATE_STR_PTR 0x1
 #define READ_CHAR_UTF8_NEWLINE   0x2
 #define READ_CHAR_NEWLINE        (READ_CHAR_UPDATE_STR_PTR | READ_CHAR_UTF8_NEWLINE)
@@ -4605,6 +4613,13 @@ read_char(compiler_common *common, sljit_u32 min, sljit_u32 max, jump_list **bac
 
     if (common->invalid_utf && !(options & READ_CHAR_VALID_UTF))
     {
+      if ((options & READ_CHAR_UTF8_NEWLINE) && common->nltype != NLTYPE_ANY)
+      {
+        SLJIT_ASSERT(backtracks == NULL);
+        SLJIT_ASSERT(common->nltype != NLTYPE_FIXED || common->newline < 128);
+        return;
+      }
+
       jump = CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, 0x80);
 
       if (options & READ_CHAR_UTF8_NEWLINE)
@@ -5371,8 +5386,9 @@ do_utfreadchar_invalid(compiler_common *common)
 static void
 do_utfreadnewline_invalid(compiler_common *common)
 {
-  /* Slow decoding a UTF-8 character, specialized for newlines.
-  TMP1 contains the first byte of the character (>= 0xc0). Return
+  /* Slow decoding a UTF-8 character, specialized for newlines. Only used for
+  NLTYPE_ANY; read_char() handles the other newline types without calling it.
+  TMP1 contains the first byte of the character (>= 0x80). Return
   char value in TMP1. */
   DEFINE_COMPILER;
   struct sljit_label *loop;
@@ -5380,37 +5396,8 @@ do_utfreadnewline_invalid(compiler_common *common)
   struct sljit_label *three_byte_exit;
   struct sljit_jump *jump[5];
 
+  SLJIT_ASSERT(common->nltype == NLTYPE_ANY);
   sljit_emit_op_dst(compiler, SLJIT_FAST_ENTER, RETURN_ADDR, 0);
-
-  if (common->nltype != NLTYPE_ANY)
-  {
-    SLJIT_ASSERT(common->nltype != NLTYPE_FIXED || common->newline < 128);
-
-    /* All newlines are ascii, just skip intermediate octets. */
-    jump[0] = CMP(SLJIT_GREATER_EQUAL, STR_PTR, 0, STR_END, 0);
-    loop = LABEL();
-    if (sljit_emit_mem_update(compiler, MOV_UCHAR | SLJIT_MEM_SUPP | SLJIT_MEM_POST, TMP2,
-                              SLJIT_MEM1(STR_PTR), IN_UCHARS(1)) == SLJIT_SUCCESS)
-    {
-      sljit_emit_mem_update(compiler, MOV_UCHAR | SLJIT_MEM_POST, TMP2, SLJIT_MEM1(STR_PTR),
-                            IN_UCHARS(1));
-    }
-    else
-    {
-      OP1(MOV_UCHAR, TMP2, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(0));
-      OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(1));
-    }
-
-    OP2(SLJIT_AND, TMP2, 0, TMP2, 0, SLJIT_IMM, 0xc0);
-    CMPTO(SLJIT_EQUAL, TMP2, 0, SLJIT_IMM, 0x80, loop);
-    OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(1));
-
-    JUMPHERE(jump[0]);
-
-    OP1(SLJIT_MOV, TMP1, 0, SLJIT_IMM, INVALID_UTF_CHAR);
-    OP_SRC(SLJIT_FAST_RETURN, RETURN_ADDR, 0);
-    return;
-  }
 
   jump[0] = CMP(SLJIT_GREATER_EQUAL, STR_PTR, 0, STR_END, 0);
   OP1(MOV_UCHAR, TMP2, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(0));
