@@ -531,7 +531,6 @@ typedef struct compiler_common {
 #if PCRE2_CODE_UNIT_WIDTH == 8
   jump_list *utfreadchar;
   jump_list *utfreadtype8;
-  jump_list *utfpeakcharback;
 #endif
 #if PCRE2_CODE_UNIT_WIDTH == 8 || PCRE2_CODE_UNIT_WIDTH == 16
   jump_list *utfreadchar_invalid;
@@ -4496,7 +4495,12 @@ static void
 peek_char_back(compiler_common *common, sljit_u32 max, jump_list **backtracks)
 {
   /* Reads one character back without moving STR_PTR. TMP2 must
-  contain the start of the subject buffer. Affects TMP1, TMP2, and RETURN_ADDR. */
+  contain the start of the subject buffer. Affects TMP1, TMP2, and RETURN_ADDR.
+
+  In UTF mode, the subject is known to be valid only from the start offset,
+  and this character may precede it even when invalid UTF is not supported. It
+  is therefore always decoded with bounds and validity checks, and an invalid
+  character jumps to backtracks. */
   DEFINE_COMPILER;
 
 #if defined SUPPORT_UNICODE && PCRE2_CODE_UNIT_WIDTH != 32
@@ -4515,18 +4519,10 @@ peek_char_back(compiler_common *common, sljit_u32 max, jump_list **backtracks)
     if (max < 128)
       return;
 
+    SLJIT_ASSERT(backtracks != NULL);
     jump = CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, 0x80);
-    if (common->invalid_utf)
-    {
-      add_jump(compiler, &common->utfpeakcharback_invalid, JUMP(SLJIT_FAST_CALL));
-      if (backtracks != NULL)
-        add_jump(compiler, backtracks, CMP(SLJIT_EQUAL, TMP1, 0, SLJIT_IMM, INVALID_UTF_CHAR));
-    }
-    else
-    {
-      add_jump(compiler, &common->utfpeakcharback, JUMP(SLJIT_FAST_CALL));
-    }
-
+    add_jump(compiler, &common->utfpeakcharback_invalid, JUMP(SLJIT_FAST_CALL));
+    add_jump(compiler, backtracks, CMP(SLJIT_EQUAL, TMP1, 0, SLJIT_IMM, INVALID_UTF_CHAR));
     JUMPHERE(jump);
   }
 #elif PCRE2_CODE_UNIT_WIDTH == 16
@@ -4535,30 +4531,16 @@ peek_char_back(compiler_common *common, sljit_u32 max, jump_list **backtracks)
     if (max < 0xd800)
       return;
 
-    if (common->invalid_utf)
-    {
-      jump = CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, 0xd800);
-      add_jump(compiler, &common->utfpeakcharback_invalid, JUMP(SLJIT_FAST_CALL));
-      if (backtracks != NULL)
-        add_jump(compiler, backtracks, CMP(SLJIT_EQUAL, TMP1, 0, SLJIT_IMM, INVALID_UTF_CHAR));
-    }
-    else
-    {
-      OP2(SLJIT_SUB, TMP2, 0, TMP1, 0, SLJIT_IMM, 0xdc00);
-      jump = CMP(SLJIT_GREATER_EQUAL, TMP2, 0, SLJIT_IMM, 0xe000 - 0xdc00);
-      /* TMP2 contains the low surrogate. */
-      OP1(MOV_UCHAR, TMP1, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(-2));
-      OP2(SLJIT_ADD, TMP2, 0, TMP2, 0, SLJIT_IMM, 0x10000);
-      OP2(SLJIT_SUB, TMP1, 0, TMP1, 0, SLJIT_IMM, 0xd800);
-      OP2(SLJIT_SHL, TMP1, 0, TMP1, 0, SLJIT_IMM, 10);
-      OP2(SLJIT_ADD, TMP1, 0, TMP1, 0, TMP2, 0);
-    }
-
+    SLJIT_ASSERT(backtracks != NULL);
+    jump = CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, 0xd800);
+    add_jump(compiler, &common->utfpeakcharback_invalid, JUMP(SLJIT_FAST_CALL));
+    add_jump(compiler, backtracks, CMP(SLJIT_EQUAL, TMP1, 0, SLJIT_IMM, INVALID_UTF_CHAR));
     JUMPHERE(jump);
   }
 #elif PCRE2_CODE_UNIT_WIDTH == 32
-  if (common->invalid_utf)
+  if (common->utf)
   {
+    SLJIT_ASSERT(backtracks != NULL);
     OP2(SLJIT_SUB, TMP2, 0, TMP1, 0, SLJIT_IMM, 0xd800);
     add_jump(compiler, backtracks, CMP(SLJIT_GREATER_EQUAL, TMP1, 0, SLJIT_IMM, 0x110000));
     add_jump(compiler, backtracks, CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, 0xe000 - 0xd800));
@@ -5073,6 +5055,40 @@ move_back(compiler_common *common, jump_list **backtracks, BOOL must_be_valid)
   OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(1));
 }
 
+#ifdef SUPPORT_UNICODE
+static void
+move_back_checked(compiler_common *common, jump_list **backtracks)
+{
+  /* Goes one character back in UTF mode, jumping to backtracks if the
+  character is invalid. Affects STR_PTR, TMP1, and RETURN_ADDR. TMP2 must
+  contain the start of the subject buffer, and is preserved.
+
+  When invalid UTF is not supported, the subject is still known to be valid
+  only from the start offset, so the character is validated before moving over
+  it. */
+  DEFINE_COMPILER;
+
+  if (common->invalid_utf)
+  {
+    move_back(common, backtracks, FALSE);
+    return;
+  }
+
+  peek_char_back(common, READ_CHAR_MAX, backtracks);
+  move_back(common, NULL, TRUE);
+
+  if (HAS_VIRTUAL_REGISTERS)
+  {
+    OP1(SLJIT_MOV, TMP1, 0, ARGUMENTS, 0);
+    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, begin));
+  }
+  else
+  {
+    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(ARGUMENTS), SLJIT_OFFSETOF(jit_arguments, begin));
+  }
+}
+#endif /* SUPPORT_UNICODE */
+
 static void
 check_newlinechar(compiler_common *common, int nltype, jump_list **backtracks, BOOL jumpifmatch)
 {
@@ -5558,44 +5574,6 @@ do_utfmoveback_invalid(compiler_common *common)
     sljit_set_label(exit_invalid[i], exit_invalid_label);
   OP1(SLJIT_MOV, TMP1, 0, SLJIT_IMM, 0);
   OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(4));
-  OP_SRC(SLJIT_FAST_RETURN, RETURN_ADDR, 0);
-}
-
-static void
-do_utfpeakcharback(compiler_common *common)
-{
-  /* Peak a character back. Does not modify STR_PTR. */
-  DEFINE_COMPILER;
-  struct sljit_jump *jump[2];
-
-  sljit_emit_op_dst(compiler, SLJIT_FAST_ENTER, RETURN_ADDR, 0);
-
-  OP1(MOV_UCHAR, TMP1, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(-2));
-  OP2(SLJIT_SUB, TMP1, 0, TMP1, 0, SLJIT_IMM, 0xc0);
-  jump[0] = CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, 0x20);
-
-  OP1(MOV_UCHAR, TMP1, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(-3));
-  OP2(SLJIT_SUB, TMP1, 0, TMP1, 0, SLJIT_IMM, 0xe0);
-  jump[1] = CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, 0x10);
-
-  OP1(MOV_UCHAR, TMP2, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(-4));
-  OP2(SLJIT_ADD, TMP1, 0, TMP1, 0, SLJIT_IMM, 0xe0 - 0x80);
-  OP2(SLJIT_SUB, TMP2, 0, TMP2, 0, SLJIT_IMM, 0xf0);
-  OP2(SLJIT_SHL, TMP2, 0, TMP2, 0, SLJIT_IMM, 6);
-  OP2(SLJIT_OR, TMP1, 0, TMP1, 0, TMP2, 0);
-
-  JUMPHERE(jump[1]);
-  OP1(MOV_UCHAR, TMP2, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(-2));
-  OP2(SLJIT_SHL, TMP1, 0, TMP1, 0, SLJIT_IMM, 6);
-  OP2(SLJIT_SUB, TMP2, 0, TMP2, 0, SLJIT_IMM, 0x80);
-  OP2(SLJIT_OR, TMP1, 0, TMP1, 0, TMP2, 0);
-
-  JUMPHERE(jump[0]);
-  OP1(MOV_UCHAR, TMP2, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(-1));
-  OP2(SLJIT_SHL, TMP1, 0, TMP1, 0, SLJIT_IMM, 6);
-  OP2(SLJIT_SUB, TMP2, 0, TMP2, 0, SLJIT_IMM, 0x80);
-  OP2(SLJIT_OR, TMP1, 0, TMP1, 0, TMP2, 0);
-
   OP_SRC(SLJIT_FAST_RETURN, RETURN_ADDR, 0);
 }
 
@@ -7783,7 +7761,7 @@ check_wordboundary(compiler_common *common, BOOL ucp)
   skipread = CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, TMP2, 0);
 
 #ifdef SUPPORT_UNICODE
-  if (common->invalid_utf)
+  if (common->utf)
   {
     peek_char_back(common, READ_CHAR_MAX, &invalid_utf1);
 
@@ -7845,6 +7823,14 @@ check_wordboundary(compiler_common *common, BOOL ucp)
   }
 
   JUMPHERE(skipread);
+
+#ifdef SUPPORT_UNICODE
+  /* Without invalid UTF support, an invalid previous character can only lie
+  before the start offset. Treat it as a non-word character, as at the start of
+  the subject. */
+  if (!common->invalid_utf)
+    set_jumps(invalid_utf1, LABEL());
+#endif /* SUPPORT_UNICODE */
 
   OP1(SLJIT_MOV, TMP2, 0, SLJIT_IMM, 0);
   check_str_end(common, &skipread_list);
@@ -9709,7 +9695,7 @@ compile_reverse_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
       OP1(SLJIT_MOV, TMP3, 0, SLJIT_IMM, lmin);
       label = LABEL();
       add_jump(compiler, reverse_failed, CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, TMP2, 0));
-      move_back(common, reverse_failed, FALSE);
+      move_back_checked(common, reverse_failed);
       OP2(SLJIT_SUB | SLJIT_SET_Z, TMP3, 0, TMP3, 0, SLJIT_IMM, 1);
       JUMPTO(SLJIT_NOT_ZERO, label);
     }
@@ -9721,7 +9707,7 @@ compile_reverse_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
       OP1(SLJIT_MOV, TMP3, 0, SLJIT_IMM, lmax - lmin);
       label = LABEL();
       jump = CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, TMP2, 0);
-      move_back(common, reverse_failed, FALSE);
+      move_back_checked(common, reverse_failed);
       OP2(SLJIT_SUB | SLJIT_SET_Z, TMP3, 0, TMP3, 0, SLJIT_IMM, 1);
       JUMPTO(SLJIT_NOT_ZERO, label);
 
@@ -15307,12 +15293,6 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   {
     set_jumps(common->utfreadtype8, LABEL());
     do_utfreadtype8(common);
-  }
-
-  if (common->utfpeakcharback != NULL)
-  {
-    set_jumps(common->utfpeakcharback, LABEL());
-    do_utfpeakcharback(common);
   }
 #endif /* PCRE2_CODE_UNIT_WIDTH == 8 */
 #if PCRE2_CODE_UNIT_WIDTH == 8 || PCRE2_CODE_UNIT_WIDTH == 16

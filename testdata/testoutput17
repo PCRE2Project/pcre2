@@ -677,4 +677,25 @@ Partial match:
 
 #endif
 
+# In valid-UTF mode, JIT decodes characters before the start offset with
+# validity checks, so it can look back into a valid subject further than the
+# interpreter, which stops at the part of the subject that pcre2_match() has
+# checked. These results differ from the interpreter's.
+
+#if unicode
+
+/(?<=(?<=a)b)c/utf
+    abc\=offset=2
+ 0: c (JIT)
+
+/(?<=\ba)x/utf
+    aax\=offset=2
+No match (JIT)
+
+/^/m,utf,newline=anycrlf
+    \r\na\=offset=2
+ 0:  (JIT)
+
+#endif
+
 # End of testinput17

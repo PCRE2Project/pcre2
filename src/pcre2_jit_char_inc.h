@@ -1624,12 +1624,12 @@ do_extuni_utf(jit_arguments *args, PCRE2_SPTR cc)
       ricount = 0;
       bptr = prevcc;
 
-      /* bptr is pointing to the left-hand character */
+      /* bptr is pointing to the left-hand character. The characters before it
+      may precede the part of the subject that is known to be valid UTF, so
+      they are decoded with validity checks, as in do_extuni_utf_invalid(). */
       while (bptr > start_subject)
       {
-        bptr--;
-        BACKCHAR(bptr);
-        GETCHAR(c, bptr);
+        GETCHARBACK_INVALID(c, bptr, start_subject, break);
 
         if (UCD_GRAPHBREAK(c) != ucp_gbRegional_Indicator)
           break;
