@@ -2059,6 +2059,15 @@ check_invalid_utf_result(int pattern_index, const char *type, int result, int ma
   return 0;
 }
 
+/* The JIT compile option that enables each kind of match in the invalid UTF
+tests, the corresponding match option, and its name in failure messages. */
+
+static const uint32_t invalid_utf_jit_options[3] = { PCRE2_JIT_COMPLETE, PCRE2_JIT_PARTIAL_SOFT,
+                                                     PCRE2_JIT_PARTIAL_HARD };
+static const uint32_t invalid_utf_match_options[3] = { 0, PCRE2_PARTIAL_SOFT, PCRE2_PARTIAL_HARD };
+static const char *const invalid_utf_match_types[3] = { "match", "soft partial match",
+                                                        "hard partial match" };
+
 #endif /* SUPPORT_UNICODE */
 
 #if defined SUPPORT_UNICODE && defined SUPPORT_PCRE2_8
@@ -2264,7 +2273,7 @@ run_invalid_utf8_test(const struct invalid_utf8_regression_test_case *current, i
                       int i, pcre2_compile_context_8 *ccontext, pcre2_match_data_8 *mdata)
 {
   pcre2_code_8 *code;
-  int result, errorcode;
+  int result, errorcode, mode;
   PCRE2_SIZE length, erroroffset;
   PCRE2_SIZE *ovector = pcre2_get_ovector_pointer_8(mdata);
 
@@ -2289,41 +2298,20 @@ run_invalid_utf8_test(const struct invalid_utf8_regression_test_case *current, i
 
   length = (PCRE2_SIZE)(strlen(current->input) - current->skip_left - current->skip_right);
 
-  if (current->jit_compile_options & PCRE2_JIT_COMPLETE)
+  for (mode = 0; mode < 3; mode++)
   {
-    result = pcre2_jit_match_8(code, (PCRE2_UCHAR8 *)(current->input + current->skip_left), length,
-                               current->start_offset - current->skip_left, 0, mdata, NULL);
+    if (!(current->jit_compile_options & invalid_utf_jit_options[mode]))
+      continue;
 
-    if (check_invalid_utf_result(pattern_index, "match", result, current->match_start,
-                                 current->match_end, ovector))
+    result = pcre2_jit_match_8(code, (PCRE2_UCHAR8 *)(current->input + current->skip_left), length,
+                               current->start_offset - current->skip_left,
+                               invalid_utf_match_options[mode], mdata, NULL);
+
+    if (check_invalid_utf_result(pattern_index, invalid_utf_match_types[mode], result,
+                                 current->match_start, current->match_end, ovector))
     {
       pcre2_code_free_8(code);
       return 0;
-    }
-  }
-
-  if (current->jit_compile_options & (PCRE2_JIT_PARTIAL_SOFT | PCRE2_JIT_PARTIAL_HARD))
-  {
-    int mode;
-
-    for (mode = 0; mode < 2; mode++)
-    {
-      uint32_t jit_option = (mode == 0) ? PCRE2_JIT_PARTIAL_SOFT : PCRE2_JIT_PARTIAL_HARD;
-      uint32_t match_option = (mode == 0) ? PCRE2_PARTIAL_SOFT : PCRE2_PARTIAL_HARD;
-
-      if (!(current->jit_compile_options & jit_option))
-        continue;
-
-      result = pcre2_jit_match_8(code, (PCRE2_UCHAR8 *)(current->input + current->skip_left), length,
-                                 current->start_offset - current->skip_left, match_option,
-                                 mdata, NULL);
-
-      if (check_invalid_utf_result(pattern_index, (mode == 0) ? "partial match" : "partial hard match",
-                                   result, current->match_start, current->match_end, ovector))
-      {
-        pcre2_code_free_8(code);
-        return 0;
-      }
     }
   }
 
@@ -2547,7 +2535,7 @@ run_invalid_utf16_test(const struct invalid_utf16_regression_test_case *current,
                        int i, pcre2_compile_context_16 *ccontext, pcre2_match_data_16 *mdata)
 {
   pcre2_code_16 *code;
-  int result, errorcode;
+  int result, errorcode, mode;
   PCRE2_SIZE length, erroroffset;
   const PCRE2_UCHAR16 *input;
   PCRE2_SIZE *ovector = pcre2_get_ovector_pointer_16(mdata);
@@ -2579,27 +2567,17 @@ run_invalid_utf16_test(const struct invalid_utf16_regression_test_case *current,
 
   length -= current->skip_left + current->skip_right;
 
-  if (current->jit_compile_options & PCRE2_JIT_COMPLETE)
+  for (mode = 0; mode < 3; mode++)
   {
+    if (!(current->jit_compile_options & invalid_utf_jit_options[mode]))
+      continue;
+
     result = pcre2_jit_match_16(code, (current->input + current->skip_left), length,
-                                current->start_offset - current->skip_left, 0, mdata, NULL);
+                                current->start_offset - current->skip_left,
+                                invalid_utf_match_options[mode], mdata, NULL);
 
-    if (check_invalid_utf_result(pattern_index, "match", result, current->match_start,
-                                 current->match_end, ovector))
-    {
-      pcre2_code_free_16(code);
-      return 0;
-    }
-  }
-
-  if (current->jit_compile_options & PCRE2_JIT_PARTIAL_SOFT)
-  {
-    result = pcre2_jit_match_16(code, (current->input + current->skip_left), length,
-                                current->start_offset - current->skip_left, PCRE2_PARTIAL_SOFT,
-                                mdata, NULL);
-
-    if (check_invalid_utf_result(pattern_index, "partial match", result, current->match_start,
-                                 current->match_end, ovector))
+    if (check_invalid_utf_result(pattern_index, invalid_utf_match_types[mode], result,
+                                 current->match_start, current->match_end, ovector))
     {
       pcre2_code_free_16(code);
       return 0;
@@ -2802,7 +2780,7 @@ run_invalid_utf32_test(const struct invalid_utf32_regression_test_case *current,
                        int i, pcre2_compile_context_32 *ccontext, pcre2_match_data_32 *mdata)
 {
   pcre2_code_32 *code;
-  int result, errorcode;
+  int result, errorcode, mode;
   PCRE2_SIZE length, erroroffset;
   const PCRE2_UCHAR32 *input;
   PCRE2_SIZE *ovector = pcre2_get_ovector_pointer_32(mdata);
@@ -2834,27 +2812,17 @@ run_invalid_utf32_test(const struct invalid_utf32_regression_test_case *current,
 
   length -= current->skip_left + current->skip_right;
 
-  if (current->jit_compile_options & PCRE2_JIT_COMPLETE)
+  for (mode = 0; mode < 3; mode++)
   {
+    if (!(current->jit_compile_options & invalid_utf_jit_options[mode]))
+      continue;
+
     result = pcre2_jit_match_32(code, (current->input + current->skip_left), length,
-                                current->start_offset - current->skip_left, 0, mdata, NULL);
+                                current->start_offset - current->skip_left,
+                                invalid_utf_match_options[mode], mdata, NULL);
 
-    if (check_invalid_utf_result(pattern_index, "match", result, current->match_start,
-                                 current->match_end, ovector))
-    {
-      pcre2_code_free_32(code);
-      return 0;
-    }
-  }
-
-  if (current->jit_compile_options & PCRE2_JIT_PARTIAL_SOFT)
-  {
-    result = pcre2_jit_match_32(code, (current->input + current->skip_left), length,
-                                current->start_offset - current->skip_left, PCRE2_PARTIAL_SOFT,
-                                mdata, NULL);
-
-    if (check_invalid_utf_result(pattern_index, "partial match", result, current->match_start,
-                                 current->match_end, ovector))
+    if (check_invalid_utf_result(pattern_index, invalid_utf_match_types[mode], result,
+                                 current->match_start, current->match_end, ovector))
     {
       pcre2_code_free_32(code);
       return 0;
