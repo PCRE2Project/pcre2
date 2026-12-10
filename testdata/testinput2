@@ -7215,6 +7215,12 @@ a)"xI
 
 /(?<n>a)(?<n>b)(?<n>c)(d)(?<m>e)(?<m>f)(*scs:(<n>,5,3,2,1,4,1,4,<m>,6,<n>,<m>)abc)/B,dupnames
 
+/^(?:(?<n>a)|(?<n>b)|(?<m>c))(*scs:(<n>,'n',2,<m>,3)[ab])$/dupnames
+    a
+    b
+\= Expect no match
+    c
+
 # Tests for pcre2_set_optimize()
 
 /abc/I,optimization_none
@@ -8468,6 +8474,12 @@ a)"xI
 /^(?>(?1(<n>)))!(?(DEFINE)((?<n>..)(?<n>..)))|abcde/dupnames
   abcd!
   abcde
+
+/^(?1(<n>,'n',<n>,2))(?(DEFINE)((?<n>.)(?<n>.)))/B,dupnames
+  ab
+
+/^(?&r(<n>,'n',2))$(?(DEFINE)(?<r>(?<n>.)(?<n>.)))/B,dupnames
+  ab
 
 /<(?:[^<>]*?(?:(AB)[^<>]*|)(?:|(?R(1))))+>/
   <aa<bb>cc<dd>ee>
