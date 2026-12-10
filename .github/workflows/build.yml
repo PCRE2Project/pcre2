@@ -37,9 +37,17 @@ env:
 
 jobs:
   linux:
-    name: Linux
-    runs-on: ubuntu-latest
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     if: github.event_name != 'workflow_dispatch' || (inputs.job_id == 'all' || inputs.job_id == 'linux')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Linux (ARM64)
+            os: ubuntu-26.04-arm
     steps:
       - name: Setup
         run: |
@@ -173,13 +181,19 @@ jobs:
         run: python3 maint/cmake-tests/check-interface.py build-tree . --build-type Debug
 
   windows:
-    name: Windows
-    runs-on: windows-latest
+    name: Windows (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
     if: github.event_name != 'workflow_dispatch' || (inputs.job_id == 'all' || inputs.job_id == 'windows')
     strategy:
       fail-fast: false
       matrix:
-        arch: ["Win32", "x64"]
+        include:
+          - arch: Win32
+            os: windows-latest
+          - arch: x64
+            os: windows-latest
+          - arch: ARM64
+            os: windows-11-arm
     steps:
       - name: Setup
         run: |
