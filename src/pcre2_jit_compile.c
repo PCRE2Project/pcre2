@@ -2118,6 +2118,7 @@ set_private_data_ptrs(compiler_common *common, int *private_data_start, PCRE2_SP
       bracketlen = 1 + LINK_SIZE + IMM2_SIZE;
       break;
 
+    case OP_SKIPZERO:
     case OP_BRAZERO:
     case OP_BRAMINZERO:
     case OP_BRAPOSZERO:
