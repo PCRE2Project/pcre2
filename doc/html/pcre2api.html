@@ -675,7 +675,9 @@ functions, <code class="function pcre2-api rouge"><span class="nf">pcre2_match()
 <p>This parameter adjusts the limit, set when PCRE2 is built (default 250), on the
 depth of parenthesis nesting in a pattern. This limit stops rogue patterns
 using up too much system stack when being compiled. The limit applies to
-parentheses of all kinds, not just capturing parentheses.</p>
+parentheses of all kinds, not just capturing parentheses. A limit greater
+than 32,000 is rejected with <code class="constant pcre2-api rouge"><span class="no">PCRE2_ERROR_BADDATA</span></code>, leaving the existing
+limit unchanged.</p>
 <div class="listing-block prototype"><pre class="rouge highlight"><code data-lang="c"><span class="kt">int</span> <span class="nf">pcre2_set_compile_recursion_guard</span><span class="p">(</span><span class="kt">pcre2_compile_context</span> <span class="p">*</span><span class="nv">ccontext</span><span class="p">,</span>
                                       <span class="kt">int</span> <span class="p">(</span><span class="p">*</span><span class="nv">guard</span><span class="p">)(</span><span class="kt">uint32_t</span> <span class="nv">depth</span><span class="p">,</span>
                                                    <span class="kt">void</span> <span class="p">*</span><span class="nv">user_data</span><span class="p">),</span>

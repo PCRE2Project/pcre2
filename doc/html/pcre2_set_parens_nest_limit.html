@@ -3,7 +3,9 @@
 <span class="kt">int</span> <span class="nf">pcre2_set_parens_nest_limit</span><span class="p">(</span><span class="kt">pcre2_compile_context</span> <span class="p">*</span><span class="nv">ccontext</span><span class="p">,</span>
                                 <span class="kt">uint32_t</span> <span class="nv">limit</span><span class="p">);</span></code></pre></div></section>
 <section class="doc-section level-1"><h2 id="_description">Description</h2><p>This function sets, in a compile context, the maximum depth of nested
-parentheses in a pattern. The result is always zero.</p>
+parentheses in a pattern. The result is zero on success. A limit greater
+than 32,000 returns <code class="constant pcre2-api rouge"><span class="no">PCRE2_ERROR_BADDATA</span></code> and leaves the existing limit
+unchanged.</p>
 <p>There is a complete description of the PCRE2 native API in the
 <a href="./pcre2api.html"><code>pcre2api</code></a>
 page and a description of the POSIX API in the
