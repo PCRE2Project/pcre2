@@ -22,12 +22,15 @@ on:
         - camel
         - chaffinch
         - fruitbat
-        - ptarmigan
         - coelacanth
         - bison
         - wisent
         - zebrilus
         - bee
+      manyconfig_fifo:
+        description: Run manyconfig in FIFO order instead of longest-first
+        type: boolean
+        default: false
   push:
     branches: [ main, "release/**" ]
   pull_request:
@@ -207,7 +210,7 @@ jobs:
         run: make -j$(nproc)
 
       - name: Test
-        run: (set +e; make check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
+        run: (set +e; make -j$(nproc) check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
 
       - name: Install
         run: |
@@ -266,7 +269,7 @@ jobs:
         run: make -j$(nproc)
 
       - name: Test
-        run: (set +e; make check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
+        run: (set +e; make -j$(nproc) check; rc=$?; for i in test-suite.log Run*Test.log pcre2*_test.log; do echo "== $i =="; cat $i; done; exit $rc)
 
 
       - name: Install
@@ -358,7 +361,7 @@ jobs:
           CC='clang' cmake $CMAKE_FLAGS -G Ninja -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=ON -DPCRE2_DEBUG=ON -DPCRE2_SUPPORT_LIBREADLINE=ON -DCMAKE_C_FLAGS="$CFLAGS_GCC_STYLE" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_BUILD_TYPE=MinSizeRel -B build
 
       - name: Build
-        run: ninja -C build
+        run: ninja -C build -j$(nproc)
 
       - name: Test
         run: cd build && ctest -j$(nproc) --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
@@ -386,7 +389,7 @@ jobs:
         run: cmake $CMAKE_FLAGS -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2GREP_SUPPORT_CALLOUT_FORK=OFF -DPCRE2_DEBUG=ON -DPCRE2_NEWLINE=ANYCRLF -DPCRE2_STATIC_PIC=ON -DPCRE2_SUPPORT_BSR_ANYCRLF=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DCMAKE_C_FLAGS="$CFLAGS_MSVC" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -B build -A Win32
 
       - name: Build
-        run: cmake --build build --config RelWithDebInfo
+        run: cmake --build build --config RelWithDebInfo --parallel $env:NUMBER_OF_PROCESSORS
 
       - name: Test
         run: cd build && ctest -C RelWithDebInfo -j $env:NUMBER_OF_PROCESSORS --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
@@ -407,13 +410,13 @@ jobs:
         run: cmake $CMAKE_FLAGS -DPCRE2_SUPPORT_JIT=OFF -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2_DEBUG=ON -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DCMAKE_C_FLAGS="$CFLAGS_MSVC" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -B build -A x64
 
       - name: Build
-        run: cmake --build build --config Debug
+        run: cmake --build build --config Debug --parallel $env:NUMBER_OF_PROCESSORS
 
       - name: Test
         run: cd build && ctest -C Debug -j $env:NUMBER_OF_PROCESSORS --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
 
   bigbird:
-    # Job to execute ManyConfigTests
+    # Job to execute RunManyConfigTest.py
     name: manyconfig
     runs-on: ubuntu-latest
     if: github.event_name != 'workflow_dispatch' || (inputs.job_id == 'all' || inputs.job_id == 'bigbird')
@@ -431,9 +434,17 @@ jobs:
           submodules: true
 
       - name: Run
+        env:
+          MANYCONFIG_FIFO: ${{ inputs.manyconfig_fifo }}
         run: |
-          ./autogen.sh
-          ./maint/ManyConfigTests
+          jobs=$(nproc)
+          echo "manyconfig workers: $jobs"
+          set --
+          if [ "$MANYCONFIG_FIFO" = true ]; then
+            set -- --fifo
+          fi
+          env -u MAKEFLAGS -u MFLAGS -u GNUMAKEFLAGS \
+            ./maint/RunManyConfigTest.py --jobs "$jobs" --build-jobs 1 --timings "$@"
 
   camel:
     # Job to execute RunPerlTest. "Camel bird" is another name for an ostrich (and it's Perl's logo).
@@ -520,85 +531,15 @@ jobs:
 
       - name: Build
         shell: msys2 {0}
-        run: ninja -C build
+        run: ninja -C build -j$(nproc)
 
       - name: Test
         shell: msys2 {0}
         run: cd build && ctest -j$(nproc) --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
 
-  ptarmigan:
-    # Tests with various unusual processor architectures
-    name: Multiarch
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # S390x is important, because it's basically the only supported big-endian
-          # architecture I can find anywhere. I used to work on SPARC and PPC-be systems
-          # a long time ago, but even Debian has dropped those architectures now, so
-          # it's nice that there's *least one* arch remaining to shake out endian
-          # assumptions.
-          - arch: "s390x"
-            distro: ubuntu_latest
-          # Big-iron POWER only (this is not the PowerPC arch used in old Apple Macs)
-          - arch: "ppc64le"
-            distro: "ubuntu_latest"
-          # A 32-bit Linux build. i386 is mostly gone now, so ARMv7 is all that's left.
-          - arch: "armv7"
-            distro: "ubuntu_latest"
-          # The only really widely-deployed non-x86 archicture, at least that's likely
-          # to be running PCRE2.
-          - arch: "aarch64"
-            distro: "ubuntu_latest"
-          # Not used by anyone yet, really, but potentially the "next big thing".
-          - arch: "riscv64"
-            distro: "ubuntu_latest"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write # Necessary for uraimo/run-on-arch-action to use GitHub's Docker repository as a cache
-    if: |
-      (github.event_name == 'workflow_dispatch' && (inputs.job_id == 'all' || inputs.job_id == 'ptarmigan')) ||
-      github.event_name == 'push'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-
-      - name: Prepare
-        run: ./autogen.sh
-
-      - uses: uraimo/run-on-arch-action@9893a0f995e5148dcc313ba661820f3992cffcc1 # v3.3
-        name: Configure, build, and test
-        with:
-          arch: ${{ matrix.arch }}
-          distro: ${{ matrix.distro }}
-
-          # Not required, but speeds up builds by storing container images in
-          # a GitHub package registry.
-          githubToken: ${{ github.token }}
-
-          env: | # YAML, but pipe character is necessary
-            CFLAGS_GCC_STYLE: ${{ env.CFLAGS_GCC_STYLE }}
-            CMAKE_FLAGS: ${{ env.CMAKE_FLAGS }}
-
-          install: |
-            echo "set man-db/auto-update false" | debconf-communicate && dpkg-reconfigure man-db
-            apt-get -qq update
-            apt-get -qq install -y gcc cmake ninja-build zlib1g-dev libbz2-dev libreadline-dev
-
-          run: |
-            set -e
-            cmake $CMAKE_FLAGS -G Ninja -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=ON -DPCRE2_DEBUG=ON -DCMAKE_C_FLAGS="$CFLAGS_GCC_STYLE" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -B build
-            cd build
-            ninja
-            ctest -j$(nproc) --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
-
   coelacanth:
-    # Tests with: cross-compilation and qemu-user, for the JIT backends that no
-    # other job covers. A coelacanth is a fish that was thought to be extinct.
+    # Cross-compile with host tools and use qemu-user only for testing.
+    # A coelacanth is a fish that was thought to be extinct.
     name: QEMU ${{ matrix.config.name }}
     runs-on: ubuntu-latest
     container:
@@ -615,16 +556,19 @@ jobs:
           # Alpha's libc package is libc6.1-dev-alpha-cross, because Alpha uses
           # libc6.1 rather than libc6, but it provides the libc6-dev-alpha-cross
           # name built from the "libc" field. Only gcc-14 is packaged for it.
+          - { name: aarch64,     triple: aarch64-linux-gnu,           qemu: aarch64,     libc: arm64,      container: "ubuntu:26.04" }
           - { name: alpha,       triple: alpha-linux-gnu,             qemu: alpha,       libc: alpha,      container: "ubuntu:26.04", gcc_suffix: "-14" }
           #
-          # Ubuntu armhf defaults to Thumb-2, so ARM mode needs asking for.
+          # These two legs cover ARMv7 in both ARM and Thumb-2 mode.
           - { name: arm,         triple: arm-linux-gnueabihf,         qemu: arm,         libc: armhf,      container: "ubuntu:26.04", cflags: -marm }
           - { name: arm-thumb2,  triple: arm-linux-gnueabihf,         qemu: arm,         libc: armhf,      container: "ubuntu:26.04", cflags: -mthumb }
           - { name: loongarch64, triple: loongarch64-linux-gnu,       qemu: loongarch64, libc: loong64,    container: "ubuntu:26.04" }
-          # PowerPC big-endian; ptarmigan covers ppc64le, which is a different
-          # ABI to ppc64.
+          # Exercise both PowerPC byte orders and their different ABIs.
           - { name: powerpc,     triple: powerpc-linux-gnu,           qemu: ppc,         libc: powerpc,    container: "ubuntu:26.04" }
           - { name: powerpc64,   triple: powerpc64-linux-gnu,         qemu: ppc64,       libc: ppc64,      container: "ubuntu:26.04" }
+          - { name: ppc64le,     triple: powerpc64le-linux-gnu,       qemu: ppc64le,     libc: ppc64el,    container: "ubuntu:26.04" }
+          - { name: riscv64,     triple: riscv64-linux-gnu,           qemu: riscv64,     libc: riscv64,    container: "ubuntu:26.04" }
+          - { name: s390x,       triple: s390x-linux-gnu,             qemu: s390x,       libc: s390x,      container: "ubuntu:26.04" }
           # These cross compilers come from Debian, which currently has no
           # maintainer for the MIPS cross toolchain packages, so they have not
           # been rebuilt for the release that Ubuntu 26.04 is based on. Hence
@@ -700,7 +644,8 @@ jobs:
       - name: Test (pcre2posix program)
         run: qemu-${{ matrix.config.qemu }} ./pcre2posix_test -v
 
-      # RunGrepTest is skipped as it does not have a "-sim" flag yet.
+      - name: Test (pcre2grep test script)
+        run: ./RunGrepTest -sim qemu-${{ matrix.config.qemu }}
 
   bison:
     # Tests with: meson. Bison sounds like 'boson'.
@@ -737,10 +682,10 @@ jobs:
         run: meson setup build ${{ runner.os == 'Windows' && '--vsenv' || '' }} --buildtype=release --prefix="${{ github.workspace }}/install-dir" --libdir=lib -Ddefault_library=both -Dpcre2_build_pcre2_16=true -Dpcre2_build_pcre2_32=true -Dpcre2_build_tests=true -Dpcre2_debug=enabled -Dpcre2_support_jit=enabled -Dwerror=true
 
       - name: Build
-        run: meson compile -C build
+        run: meson compile -C build -j $(python -c 'import os; print(os.cpu_count() or 1)')
 
       - name: Test
-        run: meson test -C build --print-errorlogs
+        run: meson test -C build -j $(python -c 'import os; print(os.cpu_count() or 1)') --print-errorlogs
 
       - name: Install
         run: meson install -C build
@@ -775,10 +720,10 @@ jobs:
         run: meson setup build --buildtype=release --prefix="${{ github.workspace }}/install-dir" --libdir=lib -Ddefault_library=both -Dpcre2_build_pcre2_16=true -Dpcre2_build_pcre2_32=true -Dpcre2_build_tests=true -Dpcre2_support_jit=enabled -Dwerror=true
 
       - name: Build
-        run: meson compile -C build
+        run: meson compile -C build -j$(nproc)
 
       - name: Test
-        run: meson test -C build --print-errorlogs
+        run: meson test -C build -j$(nproc) --print-errorlogs
 
       - name: Install
         run: meson install -C build

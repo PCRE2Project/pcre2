@@ -60,7 +60,7 @@ Useful references:
   formatter and its pinned tool version; it acts on the whole tree.
 - [Maintenance guide](maint/README): Unicode-table generators, build-tree and
   installed-package consumer tests, installation manifests, and symbol checks.
-- [ManyConfigTests](maint/ManyConfigTests) and [CI configurations](.github/workflows/dev.yml):
+- [RunManyConfigTest.py](maint/RunManyConfigTest.py) and [CI configurations](.github/workflows/dev.yml):
   broader build coverage, including JIT-disabled and EBCDIC configurations.
 
 ### Adding an API function

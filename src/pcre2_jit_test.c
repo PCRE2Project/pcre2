@@ -143,14 +143,21 @@ main(void)
 #define GET_NEWLINE(x) ((x) & 0xffff)
 #define GET_BSR(x)     ((x) >> 16)
 
-#define OFFSET_MASK 0x00ffff
-#define F_NO8       0x010000
-#define F_NO16      0x020000
-#define F_NO32      0x020000
-#define F_NOMATCH   0x040000
-#define F_DIFF      0x080000
-#define F_FORCECONV 0x100000
-#define F_PROPERTY  0x200000
+#define OFFSET_MASK         0x00ffff
+#define F_NO8               0x010000
+#define F_NO16              0x020000
+#define F_NO32              0x040000
+#define F_NOMATCH           0x080000
+#define F_DIFF              0x100000
+#define F_FORCECONV         0x200000
+#define F_PROPERTY          0x400000
+#define F_LARGE_MATCH_LIMIT 0x800000
+
+/* The match limit used for each test case, and the larger limit used for
+cases flagged with F_LARGE_MATCH_LIMIT. */
+
+#define SMALL_MATCH_LIMIT 100000
+#define LARGE_MATCH_LIMIT 10000000
 
 struct regression_test_case {
   uint32_t compile_options;
@@ -447,8 +454,8 @@ static struct regression_test_case regression_test_cases[] = {
   { MU, A, 0, 0, "(|ab||bc|a)+?d", "abcxabcabd" },
   { MU, A, 0, 0, "(?:|ab||bc|a)*?d", "abcxabcabd" },
   { MU, A, 0, 0, "(|ab||bc|a)*?d", "abcxabcabd" },
-  { MU, A, 0, 0, "(((a)*?|(?:ba)+)+?|(?:|c|ca)*)*m", "abaacaccabacabalabaacaccabacabamm" },
-  { MU, A, 0, 0, "(?:((?:a)*|(ba)+?)+|(|c|ca)*?)*?m", "abaacaccabacabalabaacaccabacabamm" },
+  { MU, A, 0, 0 | F_LARGE_MATCH_LIMIT, "(((a)*?|(?:ba)+)+?|(?:|c|ca)*)*m", "abaacaccabacabalabaacaccabacabamm" },
+  { MU, A, 0, 0 | F_LARGE_MATCH_LIMIT, "(?:((?:a)*|(ba)+?)+|(|c|ca)*?)*?m", "abaacaccabacabalabaacaccabacabamm" },
 
   /* Start offset. */
   { MU, A, 0, 3, "(\\d|(?:\\w)*\\w)+", "0ac01Hb" },
@@ -937,11 +944,11 @@ static struct regression_test_case regression_test_cases[] = {
 #endif /* SUPPORT_UNICODE */
 
   /* Deep recursion. */
-  { MU, A, 0, 0, "((((?:(?:(?:\\w)+)?)*|(?>\\w)+?)+|(?>\\w)?\?)*)?\\s", "aaaaa+ " },
-  { MU, A, 0, 0, "(?:((?:(?:(?:\\w*?)+)??|(?>\\w)?|\\w*+)*)+)+?\\s", "aa+ " },
-  { MU, A, 0, 0, "((a?)+)+b", "aaaaaaaaaaaa b" },
+  { MU, A, 0, 0 | F_LARGE_MATCH_LIMIT, "((((?:(?:(?:\\w)+)?)*|(?>\\w)+?)+|(?>\\w)?\?)*)?\\s", "aaaaa+ " },
+  { MU, A, 0, 0 | F_LARGE_MATCH_LIMIT, "(?:((?:(?:(?:\\w*?)+)??|(?>\\w)?|\\w*+)*)+)+?\\s", "aa+ " },
+  { MU, A, 0, 0 | F_LARGE_MATCH_LIMIT, "((a?)+)+b", "aaaaaaaaaaaa b" },
 
-  /* Deep recursion: Stack limit reached. */
+  /* Deep recursion: match limit reached. */
   { M, A, 0, 0 | F_NOMATCH, "a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?a?aaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaa" },
   { M, A, 0, 0 | F_NOMATCH, "(?:a+)+b", "aaaaaaaaaaaaaaaaaaaaaaaa b" },
   { M, A, 0, 0 | F_NOMATCH, "(?:a+?)+?b", "aaaaaaaaaaaaaaaaaaaaaaaa b" },
@@ -1250,6 +1257,7 @@ regression_tests(void)
   int jit_compile_mode;
   int utf = 0;
   uint32_t disabled_options = 0;
+  uint32_t match_limit;
   int i;
 #ifdef SUPPORT_PCRE2_8
   pcre2_code_8 *re8;
@@ -1339,6 +1347,8 @@ regression_tests(void)
     /* printf("\nPattern: %s :\n", current->pattern); */
     total++;
     is_ascii = 0;
+    match_limit =
+        (current->start_offset & F_LARGE_MATCH_LIMIT) ? LARGE_MATCH_LIMIT : SMALL_MATCH_LIMIT;
     if (!(current->start_offset & F_PROPERTY))
       is_ascii = check_ascii(current->pattern) && check_ascii(current->input);
 
@@ -1480,7 +1490,7 @@ regression_tests(void)
         ovector8_1[i] = (PCRE2_SIZE)(-2);
       for (i = 0; i < OVECTOR_SIZE * 2; ++i)
         ovector8_2[i] = (PCRE2_SIZE)(-2);
-      pcre2_set_match_limit_8(mcontext8, 10000000);
+      pcre2_set_match_limit_8(mcontext8, match_limit);
     }
 
     if (re8)
@@ -1533,7 +1543,7 @@ regression_tests(void)
         ovector16_1[i] = (PCRE2_SIZE)(-2);
       for (i = 0; i < OVECTOR_SIZE * 2; ++i)
         ovector16_2[i] = (PCRE2_SIZE)(-2);
-      pcre2_set_match_limit_16(mcontext16, 10000000);
+      pcre2_set_match_limit_16(mcontext16, match_limit);
     }
 
     if (re16)
@@ -1593,7 +1603,7 @@ regression_tests(void)
         ovector32_1[i] = (PCRE2_SIZE)(-2);
       for (i = 0; i < OVECTOR_SIZE * 2; ++i)
         ovector32_2[i] = (PCRE2_SIZE)(-2);
-      pcre2_set_match_limit_32(mcontext32, 10000000);
+      pcre2_set_match_limit_32(mcontext32, match_limit);
     }
 
     if (re32)

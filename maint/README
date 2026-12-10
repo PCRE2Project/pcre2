@@ -82,9 +82,18 @@ manifest-*
   CMake, and Meson. It includes CMake package metadata and Autoconf's libtool
   archives; RunManifestTest filters the entries not provided by each producer.
 
-ManyConfigTests
-  A shell script that runs "configure, make, test" a number of times with
-  different configuration settings.
+RunManyConfigTest.py
+  A Python 3 script that runs "configure, make, test" for different
+  configuration settings. Run it from the root of a Git checkout. Each
+  configuration builds from a disposable worktree at HEAD (not from local
+  edits). Use --jobs for concurrent configurations and --build-jobs for
+  make jobs per configuration, for example --jobs 2 --build-jobs 4.
+  Defaults to one configuration at a time and divides available CPUs
+  among configurations for the per-build job count. With multiple workers,
+  the longest estimated configurations are queued first, but logs are
+  printed in the original configuration order. Use --fifo to queue in
+  original order and --timings to print JSON records on stdout with the
+  numbered worker and actual start and stop times (seconds since dispatch).
 
 meson-tests
   A small consumer that uses PCRE2 as a Meson subproject. Run
@@ -272,7 +281,7 @@ new release.
     pcre2tests are passing, that the build is warning-free, and that all our
     platforms are running correctly. The CI jobs should be running the Perl
     tests (which assert that `testdata/testinput1` tests give the same results
-    using Perl's regex engine). The ManyConfigTests exercise a variety of
+    using Perl's regex engine). RunManyConfigTest.py exercises a variety of
     build options and combinations. The Autoconf and CMake builds must pass.
 
   - If new build options have been added, ensure that they are added to the
