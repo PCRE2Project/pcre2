@@ -261,9 +261,9 @@ return TRUE;
 }
 
 
-/* Process the capture list of scan substring and recurse
-operations. Since at least one argument must be present,
-a 0 return value represents error. */
+/* Process the capture list of scan substring and recurse operations. Return the
+expanded entry count, or 0 on error after setting the error code and offset (at
+least one argument must be present, so 0 cannot be a valid count). */
 
 static size_t
 PRIV(compile_process_capture_list)(uint32_t *pptr, PCRE2_SIZE offset,
@@ -277,6 +277,8 @@ named_group *end = cb->named_groups + cb->names_found;
 
 while (TRUE)
   {
+  size_t count = 1;
+
   ++pptr;
 
   switch (META_CODE(*pptr))
@@ -303,19 +305,17 @@ while (TRUE)
       {
       pptr[-1] = META_CAPTURE_NUMBER;
       pptr[0] = ng->number;
-      size++;
-      continue;
+      break;
       }
 
     /* Remains only for duplicated names. */
     pptr[-1] = META_CAPTURE_NAME;
     pptr[0] = (uint32_t)(ng - cb->named_groups);
-    size++;
     name = ng->name;
 
     while (++ng < end)
-      if (ng->name == name) size++;
-    continue;
+      if (ng->name == name) count++;
+    break;
 
     case META_CAPTURE_NUMBER:
     offset += META_DATA(*pptr);
@@ -328,15 +328,21 @@ while (TRUE)
       return 0;
       }
     if (i > cb->top_backref) cb->top_backref = (uint16_t)i;
-    size++;
-    continue;
+    break;
 
     default:
-    break;
+    PCRE2_ASSERT(size > 0);
+    return size;
     }
 
-  PCRE2_ASSERT(size > 0);
-  return size;
+  if (count > PCRE2_SIZE_MAX - size)
+    {
+    *errorcodeptr = ERR20;
+    cb->erroroffset = 0;
+    return 0;
+    }
+
+  size += count;
   }
 }
 
@@ -382,7 +388,7 @@ captures = (uint8_t*)cb->cx->memctl.malloc(size, cb->cx->memctl.memory_data);
 if (captures == NULL)
   {
   *errorcodeptr = ERR21;
-  READPLUSOFFSET(cb->erroroffset, pptr);
+  cb->erroroffset = 0;
   return NULL;
   }
 
@@ -523,13 +529,20 @@ uint16_t tmp;
 size = PRIV(compile_process_capture_list)(pptr, offset, errorcodeptr, cb);
 if (size == 0) return FALSE;
 
+if (size > (PCRE2_SIZE_MAX - sizeof(recurse_arguments)) / sizeof(uint16_t))
+  {
+  *errorcodeptr = ERR20;
+  cb->erroroffset = 0;
+  return FALSE;
+  }
+
 args = cb->cx->memctl.malloc(
   sizeof(recurse_arguments) + size * sizeof(uint16_t), cb->cx->memctl.memory_data);
 
 if (args == NULL)
   {
   *errorcodeptr = ERR21;
-  cb->erroroffset = offset;
+  cb->erroroffset = 0;
   return FALSE;
   }
 
