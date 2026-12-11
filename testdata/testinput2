@@ -9188,4 +9188,32 @@ a)"xI
 /\A.(?<*(?C1)a){2,}\z/
     a
 
+# Issue 1126: (*COMMIT) must preserve PCRE2_PARTIAL_SOFT matches in JIT.
+
+/a(*COMMIT)b/
+    a\=partial_soft
+    xa\=partial_soft
+
+/xa|b(*COMMIT)c/
+    xb\=partial_soft
+
+/x.?z|a(*COMMIT)b/
+    xa\=partial_soft
+
+/a\K(*COMMIT)b/
+    a\=partial_soft
+
+/(?=a(*COMMIT)b)/
+    a\=partial_soft
+
+/(?<=a)(*COMMIT)b/
+    a\=partial_soft
+
+/(a(?1)?(*COMMIT)b)/
+    a\=partial_soft
+
+/a(*COMMIT:tag)b/
+    xa\=partial_soft,mark
+    xb\=partial_soft,mark
+
 # End of testinput2

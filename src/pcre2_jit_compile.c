@@ -502,6 +502,7 @@ typedef struct compiler_common {
   recurse_entry *currententry;
   jump_list *partialmatch;
   jump_list *quit;
+  jump_list *commit_quit;
   jump_list *positive_assertion_quit;
   jump_list *abort;
   jump_list *failed_match;
@@ -14322,7 +14323,14 @@ compile_backtrackingpath(compiler_common *common, struct backtrack_common *curre
         OP1(SLJIT_MOV, STR_END, 0, SLJIT_MEM1(SLJIT_SP), common->restore_end_ptr);
 
       if (!common->local_quit_available)
+      {
+        if (common->mode == PCRE2_JIT_PARTIAL_SOFT)
+        {
+          add_jump(compiler, &common->commit_quit, JUMP(SLJIT_JUMP));
+          break;
+        }
         OP1(SLJIT_MOV, SLJIT_RETURN_REG, 0, SLJIT_IMM, PCRE2_ERROR_NOMATCH);
+      }
 
       if (common->quit_label == NULL)
         add_jump(compiler, &common->quit, JUMP(SLJIT_JUMP));
@@ -15112,8 +15120,19 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
     set_jumps(reqcu_not_found, LABEL());
 
   if (mode == PCRE2_JIT_PARTIAL_SOFT)
+  {
+    if (common->commit_quit != NULL)
+    {
+      set_jumps(common->commit_quit, LABEL());
+      jump = CMP(SLJIT_NOT_EQUAL, SLJIT_MEM1(SLJIT_SP), common->hit_start, SLJIT_IMM, 0);
+      OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), common->start_ptr);
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->hit_start, TMP1, 0);
+      JUMPHERE(jump);
+    }
+
     CMPTO(SLJIT_NOT_EQUAL, SLJIT_MEM1(SLJIT_SP), common->hit_start, SLJIT_IMM, -1,
           common->partialmatchlabel);
+  }
 
   OP1(SLJIT_MOV, SLJIT_RETURN_REG, 0, SLJIT_IMM, PCRE2_ERROR_NOMATCH);
   JUMPTO(SLJIT_JUMP, common->quit_label);

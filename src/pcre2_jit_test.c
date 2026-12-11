@@ -861,6 +861,16 @@ static struct regression_test_case regression_test_cases[] = {
   { MU, A, 0, 0 | F_NOMATCH, "(a(*COMMIT)b)++", "abac" },
   { MU, A, 0, 0 | F_NOMATCH, "((a)(*COMMIT)b)++", "abac" },
   { MU, A, 0, 0 | F_NOMATCH, "(?=a(*COMMIT)b)ab|ad", "ad" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "a(*COMMIT)b", "a" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "a(*COMMIT)b", "xa" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "xa|b(*COMMIT)c", "xb" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "x.?z|a(*COMMIT)b", "xa" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "a\\K(*COMMIT)b", "a" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "(?=a(*COMMIT)b)", "a" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "(?<=a)(*COMMIT)b", "a" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0, "(a(?1)?(*COMMIT)b)", "a" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0 | F_NOMATCH, "a(*COMMIT)b", "xc" },
+  { MU, A, PCRE2_PARTIAL_SOFT, 0 | F_NOMATCH, "(?!a(*COMMIT)b)c", "ax" },
 
   /* (*PRUNE) verb. */
   { MU, A, 0, 0, "aa\\K(*PRUNE)b", "aaab" },
