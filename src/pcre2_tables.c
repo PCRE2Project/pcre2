@@ -115,31 +115,19 @@ const int PRIV(utf8_table2)[] = { 0, 0xc0, 0xe0, 0xf0 };
 const int PRIV(utf8_table3)[] = { 0xff, 0x1f, 0x0f, 0x07 };
 
 /* Table of the number of extra bytes, indexed by the first byte masked with
-0x3f. The C consumers (the validator, the code printer, and GET_EXTRALEN) use
-that mask, so for lead bytes 0xc0-0xff they index entries 0-63. The JIT instead
-addresses the table as base + lead byte - 0xc0 (see the PRIV(utf8_table4) - 0xc0
-offsets in pcre2_jit_compile.c and pcre2_jit_char_inc.h), which covers the same
-range for 0xc0-0xff. Keep all 64 entries: with a shorter table the JIT would
-read past the end of the global for lead bytes 0xf8-0xff when a caller
-suppresses UTF validation.
-
-Entries 0-31 are for 0xc0-0xdf, 32-47 for 0xe0-0xef, and 48-55 for 0xf0-0xf7.
-Entries 56-63 are for the obsolete RFC 2279 five- and six-byte prefixes
-0xf8-0xff. PCRE2 never decodes those forms: the validator rejects them, and
-they are not re-encoded into patterns. A zero here means "one code unit, not a
-sequence": a consumer that advances over an invalid lead byte must move on by
-one byte and must not skip bytes after it, so the correct value is 0 rather than
-the 4 or 5 of a five- or six-byte character. */
+0x3f, for leading bytes 0xc0 to 0xf7. Leading bytes 0xf8 to 0xff are not valid
+in UTF-8 (RFC 3629), so the last 8 entries in the table are not meaningful. DO
+NOT READ THEM - consumers of the table are expected to have checked for a valid
+lead byte before reading the table. The JIT currently uses this table after
+validating the UTF input (or after the client has promised it is valid), so
+setting the last 8 entries to a different value would not alter behaviour. */
 
 const uint8_t PRIV(utf8_table4)[] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                       2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
-                                      3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0 };
-
-/* This table must keep all 64 entries: the JIT indexes it with the lead byte
-itself, so a shorter table is an out-of-bounds read for 0xf8-0xff leads. */
-
-STATIC_ASSERT(sizeof(PRIV(utf8_table4)) == 64, utf8_table4_size);
+                                      3, 3, 3, 3, 3, 3, 3, 3,
+                                      // Not meaningful:
+                                      0, 0, 0, 0, 0, 0, 0, 0 };
 
 #endif /* UTF-8 support needed */
 

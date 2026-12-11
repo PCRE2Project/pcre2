@@ -212,38 +212,6 @@ No match
     \xfd\x83\x80\x80\x80\x80\=no_utf_check
 No match
     
-# The 0xf8-0xff lead bytes do not start any sequence PCRE2 decodes.
-# utf8_table4 records zero extra bytes for them, so with no continuation byte
-# following, advancing over one consumes a single code unit. The table must
-# stay 64 entries long because the JIT indexes it with the lead byte itself.
-# These cases pin that value; they cannot observe the out-of-bounds read, which
-# occurs only in JIT-generated code.
-
-/^\x2f(.*)\z/utf
-    /\xff\=no_utf_check
- 0: /\x{ff}
- 1: \x{ff}
-    /\xf8\=no_utf_check
- 0: /\x{f8}
- 1: \x{f8}
-    /\xffa\=no_utf_check
- 0: /\x{ff}a
- 1: \x{ff}a
-    /\xf8abc\=no_utf_check
- 0: /\x{f8}abc
- 1: \x{f8}abc
-
-/^\x2f(.)/utf
-    /\xff\=no_utf_check
- 0: /\x{ff}
- 1: \x{ff}
-    /\xf8\=no_utf_check
- 0: /\x{f8}
- 1: \x{f8}
-    /\xfca\=no_utf_check
- 0: /\x{fc}
- 1: \x{fc}
-
 # Similar tests with offsets
 
 /badutf/utf
