@@ -2634,12 +2634,17 @@ pcre2grep_callout(pcre2_callout_block *calloutptr, void *unused)
       case DDE_CAPTURE:
         if (value < capture_top)
         {
+          PCRE2_SIZE start, end;
           value *= 2;
+          start = ovector[value];
+          end = ovector[value + 1];
 
-          /* The use of \K may make the end offset earlier than the start. */
+          if (start != PCRE2_UNSET && end != PCRE2_UNSET)
+          {
+            /* The use of \K may make the end offset earlier than the start. */
 
-          argslen += (ovector[value + 1] > ovector[value]) ? ovector[value + 1] - ovector[value]
-                                                           : ovector[value] - ovector[value + 1];
+            argslen += (end > start) ? end - start : start - end;
+          }
         }
 
         argslen--; // Negate the effect of argslen++ below.
