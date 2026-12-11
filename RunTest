@@ -379,11 +379,13 @@ fi
 
 # If it is possible to set the system stack size and -bigstack was given,
 # set up a large stack.
+# Test with 16MB because it would be likely larger than the default, but
+# unlikely to be more than the maximum.
 
-$sim "$pcre2test" -S 32 /dev/null /dev/null >/dev/null 2>&1
+$sim "$pcre2test" -S 16 /dev/null /dev/null >/dev/null 2>&1
 support_setstack=$?
 if [ $support_setstack -eq 0 -a "$bigstack" != "" ] ; then
-  globalopts="$globalopts -S 32"
+  globalopts="$globalopts -S 48"
 fi
 
 # If the malloc option is given, then call pcre2test with -malloc.

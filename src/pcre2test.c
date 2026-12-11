@@ -3223,7 +3223,7 @@ usage(void)
   printf("  -q            quiet: do not output PCRE2 version number at start\n");
   printf("  -pattern <s>  set default pattern modifier fields\n");
   printf("  -subject <s>  set default subject modifier fields\n");
-  printf("  -S <n>        set stack size to <n> mebibytes\n");
+  printf("  -S <n>        raise stack limit to <n> mebibytes or hard limit if lower\n");
   printf("  -t [<n>]      time compilation and execution, repeating <n> times\n");
   printf("  -tm [<n>]     time execution (matching) only, repeating <n> times\n");
   printf("  -T            same as -t, but show total times at the end\n");
@@ -3916,42 +3916,37 @@ main(int argc, char **argv)
       cfprintf(clr_test_error, stderr, "pcre2test: -S is not supported on this OS\n");
       exit(1);
 #else
-      int rc = 0;
-      uint32_t stack_size;
-      struct rlimit rlim, rlim_old;
       if (uli > INT32_MAX / (1024 * 1024))
       {
         cfprintf(clr_test_error, stderr, "pcre2test: Argument for -S is too big\n");
         exit(1);
       }
 
-      stack_size = (uint32_t)uli;
-      getrlimit(RLIMIT_STACK, &rlim_old);
-      rlim = rlim_old;
-      rlim.rlim_cur = stack_size * 1024 * 1024;
-      if (rlim.rlim_max != RLIM_INFINITY && rlim.rlim_cur > rlim.rlim_max)
+      uint32_t stack_size = (uint32_t)uli;
+      struct rlimit rlim, rlim_old;
+      int rc = getrlimit(RLIMIT_STACK, &rlim_old);
+      if (rc != 0)
       {
-        cfprintf(clr_test_error, stderr,
-                 "pcre2test: requested stack size %luMiB is greater than hard limit ",
-                 (unsigned long int)stack_size);
-        if (rlim.rlim_max % (1024 * 1024) == 0)
-          cfprintf(clr_test_error, stderr, "%luMiB\n",
-                   (unsigned long)(rlim.rlim_max / (1024 * 1024)));
-        else if (rlim.rlim_max % 1024 == 0)
-          cfprintf(clr_test_error, stderr, "%luKiB\n", (unsigned long)(rlim.rlim_max / 1024));
-        else
-          cfprintf(clr_test_error, stderr, "%lu bytes\n", (unsigned long)(rlim.rlim_max));
+        cfprintf(clr_test_error, stderr, "pcre2test: getrlimit failed: %s\n", strerror(errno));
         exit(1);
       }
 
+      rlim = rlim_old;
+      rlim.rlim_cur = stack_size * 1024 * 1024;
+      if (rlim.rlim_max != RLIM_INFINITY && rlim.rlim_cur > rlim.rlim_max)
+        rlim.rlim_cur = rlim.rlim_max;
+
       if (rlim_old.rlim_cur != RLIM_INFINITY && rlim_old.rlim_cur <= INT32_MAX &&
           rlim.rlim_cur > rlim_old.rlim_cur)
-        rc = setrlimit(RLIMIT_STACK, &rlim);
-      if (rc != 0)
       {
-        cfprintf(clr_test_error, stderr, "pcre2test: setting stack size %luMiB failed: %s\n",
-                 (unsigned long int)stack_size, strerror(errno));
-        exit(1);
+        rc = setrlimit(RLIMIT_STACK, &rlim);
+        if (rc != 0)
+        {
+          cfprintf(clr_test_error, stderr,
+                  "pcre2test: setting stack size to %luKiB failed: %s\n",
+                  (unsigned long)rlim.rlim_cur / 1024, strerror(errno));
+          exit(1);
+        }
       }
 
       op++;
