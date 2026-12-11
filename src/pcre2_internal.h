@@ -2207,7 +2207,7 @@ tables are needed only when compiling the 8-bit library. */
 extern const int PRIV(utf8_table1)[4];
 extern const int PRIV(utf8_table2)[4];
 extern const int PRIV(utf8_table3)[4];
-extern const uint8_t PRIV(utf8_table4)[56];
+extern const uint8_t PRIV(utf8_table4)[64];
 #endif
 
 #define _pcre2_OP_lengths              PCRE2_SUFFIX(_pcre2_OP_lengths_)
