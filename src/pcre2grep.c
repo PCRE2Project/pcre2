@@ -2717,19 +2717,27 @@ pcre2grep_callout(pcre2_callout_block *calloutptr, void *unused)
           start = ovector[value];
           end = ovector[value + 1];
 
-          /* The use of \K may make the end offset earlier than the start. In
-          this situation, swap them round. */
+          /* Do nothing for unset or empty captures; subject + PCRE2_UNSET is UB. */
 
-          if (start > end)
+          if (start != PCRE2_UNSET && end != PCRE2_UNSET)
           {
-            PCRE2_SIZE temp = start;
-            start = end;
-            end = temp;
-          }
+            /* The use of \K may make the end offset earlier than the start. In
+            this situation, swap them round. */
 
-          capturesize = end - start;
-          memcpy(argsptr, subject + start, capturesize);
-          argsptr += capturesize;
+            if (start > end)
+            {
+              PCRE2_SIZE temp = start;
+              start = end;
+              end = temp;
+            }
+
+            capturesize = end - start;
+            if (capturesize > 0)
+            {
+              memcpy(argsptr, subject + start, capturesize);
+              argsptr += capturesize;
+            }
+          }
         }
 
         break;

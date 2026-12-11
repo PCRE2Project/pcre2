@@ -72,3 +72,7 @@ RC=1
 0:T:AA
 The quick brown
 RC=0
+--- Test 7 ---
+:T
+The quick brown
+RC=0
