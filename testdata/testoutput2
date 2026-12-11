@@ -25379,6 +25379,44 @@ Callout 1: last capture = 2
   1 ^     a
  0: a
 
+# Issue 1126: (*COMMIT) must preserve PCRE2_PARTIAL_SOFT matches in JIT.
+
+/a(*COMMIT)b/
+    a\=partial_soft
+Partial match: a
+    xa\=partial_soft
+Partial match: a
+
+/xa|b(*COMMIT)c/
+    xb\=partial_soft
+Partial match: b
+
+/x.?z|a(*COMMIT)b/
+    xa\=partial_soft
+Partial match: xa
+
+/a\K(*COMMIT)b/
+    a\=partial_soft
+Partial match: a
+
+/(?=a(*COMMIT)b)/
+    a\=partial_soft
+Partial match: a
+
+/(?<=a)(*COMMIT)b/
+    a\=partial_soft
+Partial match: 
+
+/(a(?1)?(*COMMIT)b)/
+    a\=partial_soft
+Partial match: a
+
+/a(*COMMIT:tag)b/
+    xa\=partial_soft,mark
+Partial match, mark=tag: a
+    xb\=partial_soft,mark
+No match
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data
