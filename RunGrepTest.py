@@ -970,6 +970,13 @@ output([*pcre2grep_args, "-qt", "the", "testdata/grepinputv"], cwd=srcdir)
 output([*pcre2grep_args, "-qt", "nomatch", "testdata/grepinputv"], cwd=srcdir)
 output_both([*pcre2grep_args, "-t", "--buffer-size=4", "--max-buffer-size=4", "hit"], stdin=b"hit\nabcdefghijklmnop\n")
 
+write_test_output(b"---------------------------- Test 164 -----------------------------\n")
+output_both([*pcre2grep_args, "-m1", "--om-capture=1", "-o1", "(pattern)( is)", "testdata/grepinput"], cwd=srcdir)
+output_both([*pcre2grep_args, "-m1", "--om-capture=1", "-O", "[$&][$1][$2]", "(pattern)( is)", "testdata/grepinput"],
+            cwd=srcdir)
+output_both([*pcre2grep_args, "-m1", "--om-capture=0", "-O", "[$&][$1]", "pattern()()", "testdata/grepinput"],
+            cwd=srcdir)
+
 # Now compare the results.
 
 if not compare(srcdir / "testdata" / "grepoutput", "testtrygrep"):

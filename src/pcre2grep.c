@@ -2042,6 +2042,13 @@ match_patterns(char *matchptr, PCRE2_SIZE length, unsigned int options, PCRE2_SI
 
     if (rc >= 0)
     {
+      /* A return value of zero means that the match data block was too small
+      for all the captures that were set. The offsets that fit are valid, so
+      report them all. */
+
+      if (rc == 0)
+        rc = (int)pcre2_get_ovector_count(match_data);
+
       if (!all_matches)
       {
         *mrc = rc;
