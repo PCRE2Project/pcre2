@@ -263,9 +263,9 @@ Behave as if each pattern line contains the given modifiers.
 Do not output the version number of `pcre2test` at the start of execution.
 
 `-S _size_`::
-On Unix-like systems, set the size of the run-time stack to _size_
-mebibytes (units of 1024*1024 bytes). If the maximum allowed is lower, use
-that instead.
+On Unix-like systems, raise the run-time stack soft limit to _size_
+mebibytes (units of 1024*1024 bytes), capped at the hard limit. Leave the
+soft limit unchanged if it is already higher.
 
 `-subject _modifier-list_`::
 Behave as if each subject line contains the given modifiers.

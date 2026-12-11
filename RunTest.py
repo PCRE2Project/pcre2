@@ -351,6 +351,8 @@ def has_capability(name):
 
 # If it is possible to set the system stack size and -bigstack was given,
 # set up a large stack.
+# Test with 16MB because it would be likely larger than the default, but
+# unlikely to be more than the maximum.
 
 with open(os.devnull, "wb") as null:
     supports_setstack = invoke(pcre2test,
