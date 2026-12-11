@@ -11284,7 +11284,7 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
   {
     if (offset != 0)
     {
-      stacksize = 2;
+      stacksize = 3;
       if (common->capture_last_ptr != 0)
         stacksize++;
     }
@@ -11306,25 +11306,27 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
     stack = 0;
     if (offset != 0)
     {
-      stack = 2;
+      stack = 3;
       OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), OVECTOR(offset));
       OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(SLJIT_SP), OVECTOR(offset + 1));
       OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(0), TMP1, 0);
-      if (common->capture_last_ptr != 0)
-        OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), common->capture_last_ptr);
+      OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), cbraprivptr);
       OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(1), TMP2, 0);
+      if (common->capture_last_ptr != 0)
+        OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(SLJIT_SP), common->capture_last_ptr);
+      OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(2), TMP1, 0);
       if (needs_control_head)
-        OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
+        OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
       if (common->capture_last_ptr != 0)
       {
-        OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(2), TMP1, 0);
-        stack = 3;
+        OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(3), TMP2, 0);
+        stack = 4;
       }
     }
     else
     {
       if (needs_control_head)
-        OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
+        OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
       OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(0), STR_PTR, 0);
       stack = 1;
     }
@@ -11336,7 +11338,7 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
     if (needs_control_head)
     {
       stack--;
-      OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack), TMP2, 0);
+      OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack), TMP1, 0);
     }
   }
   else
@@ -13938,7 +13940,7 @@ static SLJIT_INLINE void
 compile_bracketpos_backtrackingpath(compiler_common *common, struct backtrack_common *current)
 {
   DEFINE_COMPILER;
-  int offset;
+  int offset = 0;
   struct sljit_jump *jump;
   PCRE2_SPTR cc;
 
@@ -13957,14 +13959,18 @@ compile_bracketpos_backtrackingpath(compiler_common *common, struct backtrack_co
       OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(STACK_TOP), STACK(1));
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), OVECTOR(offset), TMP1, 0);
       if (common->capture_last_ptr != 0)
-        OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(STACK_TOP), STACK(2));
+        OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(STACK_TOP), STACK(3));
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), OVECTOR(offset + 1), TMP2, 0);
       if (common->capture_last_ptr != 0)
         OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->capture_last_ptr, TMP1, 0);
     }
 
     set_jumps(current->own_backtracks, LABEL());
+    if (*cc == OP_CBRAPOS || *cc == OP_SCBRAPOS)
+      OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(STACK_TOP), STACK(2));
     free_stack(common, CURRENT_AS(bracketpos_backtrack)->stacksize);
+    if (*cc == OP_CBRAPOS || *cc == OP_SCBRAPOS)
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), OVECTOR_PRIV(offset >> 1), TMP1, 0);
     return;
   }
 
