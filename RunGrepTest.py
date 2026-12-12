@@ -970,6 +970,17 @@ output([*pcre2grep_args, "-qt", "the", "testdata/grepinputv"], cwd=srcdir)
 output([*pcre2grep_args, "-qt", "nomatch", "testdata/grepinputv"], cwd=srcdir)
 output_both([*pcre2grep_args, "-t", "--buffer-size=4", "--max-buffer-size=4", "hit"], stdin=b"hit\nabcdefghijklmnop\n")
 
+write_test_output(b"---------------------------- Test 164 -----------------------------\n")
+# -F used to fail with "invalid option bits with PCRE2_LITERAL" when combined
+# with -M, --posix-digit, or --allow-lookaround-bsk.
+Path("testtemp1grep").write_bytes(b"one\nabc\na.c\nthree\n")
+output_both([*pcre2grep_args, "-F", "-M", "a.c", "testtemp1grep"])
+output_both([*pcre2grep_args, "-F", "-M", "-x", "abc", "testtemp1grep"])
+output_both([*pcre2grep_args, "-F", "--posix-digit", "a.c", "testtemp1grep"])
+output_both([*pcre2grep_args, "-F", "--allow-lookaround-bsk", "a.c", "testtemp1grep"])
+Path("testtemp2grep").write_bytes(b"a.c\n")
+output_both([*pcre2grep_args, "-F", "-M", "-f", "testtemp2grep", "testtemp1grep"])
+
 # Now compare the results.
 
 if not compare(srcdir / "testdata" / "grepoutput", "testtrygrep"):
@@ -1277,6 +1288,18 @@ if supports_utf8:
                             use_vjs=True)
     write_returncode(returncode)
     output_both([*pcre2grep_args, "-u", "-q", r"^\x{d7ff}\x{e000}\x{10ffff}$", "testtemp2grep"])
+
+    write_test_output(b"---------------------------- Test U18 -----------------------------\n")
+    # -F used to fail with -u and -U, which set PCRE2_UCP. The \b that -w adds
+    # must follow UCP as it does without -F; -P still restricts it to ASCII.
+    Path("testtemp1grep").write_bytes(b"\303\251abc\nabc\303\251\nabc\n")
+    Path("testtemp2grep").write_bytes(b"abc\n")
+    output_both([*pcre2grep_args, "-F", "-u", "abc", "testtemp1grep"])
+    output_both([*pcre2grep_args, "-F", "-U", "abc", "testtemp1grep"])
+    output_both([*pcre2grep_args, "-F", "-u", "-w", "abc", "testtemp1grep"])
+    output_both([*pcre2grep_args, "-u", "-w", "abc", "testtemp1grep"])
+    output_both([*pcre2grep_args, "-F", "-u", "-P", "-w", "abc", "testtemp1grep"])
+    output_both([*pcre2grep_args, "-F", "-u", "-w", "-f", "testtemp2grep", "testtemp1grep"])
 
     if not compare(srcdir / "testdata" / "grepoutput8", "testtrygrep"):
         sys.exit(1)

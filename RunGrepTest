@@ -1030,6 +1030,22 @@ printf 'hit\nabcdefghijklmnop\n' >testtemp1grep
 $valgrind $vjs "$pcre2grep" $pcre2grep_opts -t --buffer-size=4 --max-buffer-size=4 'hit' <testtemp1grep >>testtrygrep 2>&1
 echo "RC=$?" >>testtrygrep
 
+echo "---------------------------- Test 164 -----------------------------" >>testtrygrep
+# -F used to fail with "invalid option bits with PCRE2_LITERAL" when combined
+# with -M, --posix-digit, or --allow-lookaround-bsk.
+printf 'one\nabc\na.c\nthree\n' >testtemp1grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -M 'a.c' testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -M -x 'abc' testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -F --posix-digit 'a.c' testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -F --allow-lookaround-bsk 'a.c' testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+printf 'a.c\n' >testtemp2grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -M -f testtemp2grep testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+
 
 # Now compare the results.
 
@@ -1295,6 +1311,24 @@ if [ $utf8 -ne 0 ] ; then
   $valgrind $vjs "$pcre2grep" $pcre2grep_opts -u -O '$x{d7ff}$x{e000}$x{10ffff}' x testtemp1grep >testtemp2grep
   echo "RC=$?" >>testtrygrep
   $valgrind $vjs "$pcre2grep" $pcre2grep_opts -u -q '^\x{d7ff}\x{e000}\x{10ffff}$' testtemp2grep >>testtrygrep
+  echo "RC=$?" >>testtrygrep
+
+  echo "---------------------------- Test U18 -----------------------------" >>testtrygrep
+  # -F used to fail with -u and -U, which set PCRE2_UCP. The \b that -w adds
+  # must follow UCP as it does without -F; -P still restricts it to ASCII.
+  printf '\303\251abc\nabc\303\251\nabc\n' >testtemp1grep
+  printf 'abc\n' >testtemp2grep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -u 'abc' testtemp1grep >>testtrygrep 2>&1
+  echo "RC=$?" >>testtrygrep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -U 'abc' testtemp1grep >>testtrygrep 2>&1
+  echo "RC=$?" >>testtrygrep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -u -w 'abc' testtemp1grep >>testtrygrep 2>&1
+  echo "RC=$?" >>testtrygrep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts -u -w 'abc' testtemp1grep >>testtrygrep 2>&1
+  echo "RC=$?" >>testtrygrep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -u -P -w 'abc' testtemp1grep >>testtrygrep 2>&1
+  echo "RC=$?" >>testtrygrep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts -F -u -w -f testtemp2grep testtemp1grep >>testtrygrep 2>&1
   echo "RC=$?" >>testtrygrep
 
   $cf "$srcdir/testdata/grepoutput8" testtrygrep

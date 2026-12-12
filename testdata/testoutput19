@@ -30,4 +30,8 @@ No match: POSIX code 16: bad argument
 / AB /hex,utf
 Failed: POSIX code 3: pattern error at offset 0
 
+/e9/hex,literal,caseless,ucp
+    \x{c9}
+ 0: \xc9
+
 # End of testdata/testinput19

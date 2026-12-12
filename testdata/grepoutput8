@@ -211,3 +211,22 @@ pcre2grep: Error in output text at offset 9: code point greater than 0x10ffff is
 RC=2
 RC=0
 RC=0
+---------------------------- Test U18 -----------------------------
+éabc
+abcé
+abc
+RC=0
+éabc
+abcé
+abc
+RC=0
+abc
+RC=0
+abc
+RC=0
+éabc
+abcé
+abc
+RC=0
+abc
+RC=0

@@ -3772,4 +3772,24 @@
 /(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x{1e}a/utf,dupnames,no_start_optimize
     bbb\x{1e}a
 
+# PCRE2_UCP is allowed with PCRE2_LITERAL. It affects the \b that
+# PCRE2_EXTRA_MATCH_WORD adds and, in non-UTF mode, caseless matching.
+
+/café/literal,match_word,utf,ucp
+    le café noir
+\= Expect no match
+    cafés
+
+/café/literal,match_word,utf
+    cafés
+\= Expect no match
+    le café noir
+
+/e9/hex,literal,caseless,ucp
+    \x{c9}
+
+/e9/hex,literal,caseless
+\= Expect no match
+    \x{c9}
+
 # End of testinput5
