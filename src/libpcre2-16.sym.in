@@ -86,7 +86,12 @@ PCRE2_10.47 {
 
 PCRE2_10.48 { } PCRE2_10.47;
 
-PCRE2_10.49 {
+PCRE2_10.49 { } PCRE2_10.48;
+
+# From 10.50 onwards I realised that releases that add no symbols shouldn't
+# be given an empty node.
+
+PCRE2_10.50 {
   global:
     pcre2_get_bsr_16;
     pcre2_get_depth_limit_16;
@@ -97,5 +102,5 @@ PCRE2_10.49 {
     pcre2_get_offset_limit_16;
     pcre2_get_parens_nest_limit_16;
     pcre2_get_subject_16;
-} PCRE2_10.48;
+} PCRE2_10.49;
 
