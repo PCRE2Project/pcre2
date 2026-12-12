@@ -6591,6 +6591,15 @@ unittest(void)
   ASSERT(rc == 0, "pcre2_get_parens_nest_limit()");
   ASSERT(uval == 250, "pcre2_get_parens_nest_limit()");
 
+  rc = pcre2_set_parens_nest_limit(test_pat_context, 32000);
+  ASSERT(rc == 0, "pcre2_set_parens_nest_limit(maximum)");
+
+  rc = pcre2_set_parens_nest_limit(test_pat_context, 32001);
+  ASSERT(rc == PCRE2_ERROR_BADDATA, "pcre2_set_parens_nest_limit(above maximum)");
+
+  rc = pcre2_get_parens_nest_limit(test_pat_context, &uval);
+  ASSERT(rc == 0 && uval == 32000, "pcre2_get_parens_nest_limit(after rejection)");
+
 
   /* test setting max_pattern_length */
   rc = pcre2_set_max_pattern_length(test_pat_context, 12345);
