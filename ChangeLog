@@ -11,7 +11,433 @@ listed here.
 Version 10.50 14-December-2026
 ------------------------------
 
-<IN PROGRESS>
+1. (#963) pcre2_pattern_convert() with PCRE2_CONVERT_GLOB_NO_WILD_SEPARATOR
+could insert a stray character into the conversion of a negated glob class, so
+that the converted pattern also excluded an extra character.
+
+2. (#955) The CMake option PCRE2_SUPPORT_JIT now accepts AUTO, and new options
+PCRE2_FUZZ_SUPPORT and PCRE2_DIFF_FUZZ_SUPPORT have been added for parity with
+Autotools.
+
+3. (#965, #969) pcre2test's #load command now reports an error for a truncated
+size header, or a size greater than 1 GiB.
+
+4. (#966) Fixed an out-of-bounds write in pcre2test's pattern expansion.
+
+5. (#973) Added an alternative expected output so that the French locale test
+passes on Solaris.
+
+6. (#972) Fixed a heap over-read in pcre2test when retrieving captured
+substrings.
+
+7. (#979) Updated the bundled SLJIT, fixing JIT issues on MIPS (R6 and FR
+mode) and LoongArch.
+
+8. (#652, #971) The Windows RunTest.bat and RunGrepTest.bat scripts have been
+replaced by RunTest.py and RunGrepTest.py, so running the tests on Windows now
+requires Python. pcre2grep has a new --lf option to write LF line endings to
+standard output on Windows.
+
+9. (#980) In the 16-bit and 32-bit libraries, the JIT could miss matches for
+patterns starting with a negated character class that does not exclude \xff,
+because the start-of-match scan skipped characters with values above 255.
+
+10. (#921) Added JIT support for DEC Alpha, including accelerated scanning for a
+first character, a character pair, and a leading character class.
+
+11. (#941) On x86-64 (other than Win64), the JIT now uses SSE2 or AVX2 to scan
+for a leading character class of up to four ranges.
+
+12. (#977) Added eight new functions for reading back values from compile and
+match contexts: pcre2_get_bsr(), pcre2_get_depth_limit(),
+pcre2_get_heap_limit(), pcre2_get_match_limit(), pcre2_get_max_pattern_length(),
+pcre2_get_newline(), pcre2_get_offset_limit(), and
+pcre2_get_parens_nest_limit().
+
+13. (f79f77f4, 4f7966bc, 2af4b832, 36fa06ac) The documentation sources are now
+AsciiDoc files (doc/*.adoc), from which the HTML, plain text, and man page
+versions are generated using Asciidoctor. The installed man pages are now taken
+from doc/man. The HTML documentation has been restyled, and its stylesheet and
+images are installed alongside it.
+
+14. (#989) The build systems now detect C11 and <stdatomic.h> and use them if
+available; C99 remains the minimum requirement. Autoconf 2.71 or later is now
+required for clients needing to regenerate the configure script.
+
+15. (#976, #998) With PCRE2_AUTO_CALLOUT, an automatic callout is no longer
+added at the end of the pattern when it immediately follows an explicit callout.
+
+16. (#992, #997) pcre2_substitute() now permits a NULL output buffer with a zero
+length (for example, when finding the required length), avoiding undefined
+behaviour, and returns PCRE2_ERROR_NULL for a NULL buffer with a non-zero
+length. A new pcre2test modifier, null_substitute_buffer, tests this.
+
+17. (#999) CMake builds now define HAVE_REALPATH, enabling pcre2grep's
+protection against symbolic link loops.
+
+18. (#1001) In static library builds, public symbols now have hidden visibility,
+so they are not re-exported from shared libraries that link PCRE2 statically.
+Shared library builds are unchanged.
+
+19. (#1002) Added pcre2_get_subject(), which returns the subject pointer that
+was passed to the matcher, or the match data's own copy of the subject when
+PCRE2_COPY_MATCHED_SUBJECT was used.
+
+20. (#1013) RunGrepTest and RunGrepTest.py now find echo on PATH for the callout
+tests, instead of assuming /bin/echo (for example on NixOS).
+
+21. (#1023) Updated the bundled SLJIT. JIT stacks now have guard pages, and JIT
+stack allocation fails if the guard pages cannot be set up.
+
+22. (#1020) pcre2grep now tracks file positions using 64-bit integers, so that
+the offsets reported for files larger than 2 GiB are correct.
+
+23. (#1009, #1022) regexec() no longer truncates the subject length or match
+offsets to int; offsets that do not fit in regoff_t are reported as -1.
+regcomp() and regexec() now return REG_INVARG for NULL arguments and for invalid
+REG_STARTEND or REG_PEND ranges, and regfree() accepts NULL.
+
+24. (#1010) pcre2_substitute() now returns PCRE2_ERROR_NULL if the code or
+blength argument is NULL, and PCRE2_ERROR_BADMAGIC or PCRE2_ERROR_BADMODE for an
+invalid compiled pattern or one compiled for a different code unit width.
+
+25. (4b957eea) The message for PCRE2_ERROR_NULL is now "NULL argument passed",
+because the error is not only returned for NULL arguments with a non-zero
+length.
+
+26. (#1018) pcre2_serialize_encode() now sets its output arguments to NULL and
+zero when it fails, and returns PCRE2_ERROR_NOMEMORY if the serialized size
+would overflow. pcre2_pattern_info() with a NULL "where" argument now returns
+PCRE2_ERROR_BADOPTION for an unknown request instead of a size.
+
+27. (#1019) pcre2_jit_compile() now returns PCRE2_ERROR_BADMAGIC or
+PCRE2_ERROR_BADMODE for an invalid compiled pattern or a different code unit
+width; pcre2_callout_enumerate() returns PCRE2_ERROR_NULL for a NULL callback;
+and pcre2_maketables_free() does nothing when passed NULL.
+
+28. (#1017) The context copy functions pcre2_general_context_copy(),
+pcre2_compile_context_copy(), pcre2_match_context_copy(), and
+pcre2_convert_context_copy() now return NULL when passed NULL.
+
+29. (#991, #1028) build.zig now supports Zig 0.17 as well as 0.16.
+
+30. (#1027) regcomp() and regexec() now return REG_INVARG for unknown flags, and
+more match failures are mapped to POSIX error codes. regexec() now handles
+successful matches correctly when not all captures fit in the pmatch vector.
+regerror() now reports large error offsets in full, and no longer reads an unset
+byte when truncating a message in EBCDIC builds. In EBCDIC builds, the POSIX
+library's internal tables are now namespaced, avoiding clashes when linking
+statically.
+
+31. (96c584c0) pcre2_get_error_message() now returns a "no error" message for an
+error code of zero, and checks the error code before the buffer length. Two
+error messages were corrected.
+
+32. (14365ab0) pcre2grep now exits cleanly if an initial memory allocation
+fails.
+
+33. (d1860dd4) pcre2_pattern_convert() now escapes a ^ that appears as a literal
+character in a glob bracket expression, so it cannot be misread in the converted
+pattern. pcre2_set_glob_escape() now accepts only ASCII punctuation (or its
+EBCDIC equivalent) other than the glob metacharacters ! * - : ? [ ] ^, and
+rejects other characters with PCRE2_ERROR_BADDATA.
+
+34. (509c2285) pcre2_compile() now initializes the alignment padding after the
+name table, so that every byte of a compiled pattern is defined, for example
+when it is serialized.
+
+35. (c4f7b7a0) pcre2_serialize_decode() and
+pcre2_serialize_get_number_of_codes() no longer assume that the serialized data
+is suitably aligned.
+
+36. (771550a1) pcre2_serialize_get_number_of_codes() now returns
+PCRE2_ERROR_BADSERIALIZEDDATA if the header contains a count that is not
+positive.
+
+37. (#1033) Fixed the CMake-generated pkg-config files and pcre2-config script
+to use the configured header installation directory and handle absolute header
+and library installation directories.
+
+38. (#1031) pcre2_substitute() with PCRE2_SUBSTITUTE_MATCHED freed its internal
+copy of the match data using the wrong memory context, so the wrong free
+function could be called when separate memory management functions were used.
+
+39. (#1032) pcre2_match() and pcre2_dfa_match() (including JIT matching) now
+return the new error PCRE2_ERROR_BADOFFSETLIMITVALUE if the offset limit set by
+pcre2_set_offset_limit() is greater than the length of the subject. A limit of
+PCRE2_UNSET (no limit) or equal to the subject length is still allowed.
+
+40. (244d241e) The CMake package no longer exports imported targets for
+pcre2test and pcre2grep. The programs are still installed.
+
+41. (3b28a01f) In CMake builds, the 16-bit library used the 32-bit library's
+Mach-O version settings, and PCRE2_INSTALL_MSVC_PDB installed directories
+instead of the PDB files for the 16-bit and 32-bit DLLs.
+
+42. (5f38e63b, 56e0ea38) Pre-release versions in pkg-config files now use a
+tilde (for example 10.50~RC1) so that they sort before the final release. The
+CMake package version of a pre-release X.Y is now X.(Y-1).99, and a new CMake
+variable, PCRE2_VERSION_FULL, gives the full version string.
+
+43. (5ebb40cc) The legacy PCRE2_<COMPONENT>_LIBRARY and PCRE2_LIBRARIES
+variables set by the CMake package were empty or NOTFOUND. They are now set
+correctly, using the import library for DLLs, and per configuration.
+
+44. (#853, #988) Added a native Meson build (meson.build and meson.options),
+including static library naming consistent with CMake.
+
+45. (#1035) Fixed undefined behaviour caused by signed shifts in internal macros
+that read multi-unit values. This was mainly visible to tools such as UBSan.
+
+46. (94ab5dd8) Removed the stub COPYING file, which contained no licence text.
+The licence is in LICENCE.md.
+
+47. (#1041, #1042) The Zig build has a new build_tests option (default true)
+that controls whether pcre2test is built.
+
+48. (5d8c2c56) README and NON-AUTOTOOLS-BUILD are now Markdown files, README.md
+and NON-AUTOTOOLS-BUILD.md, and are distributed and installed under those names.
+
+49. (#1034, #1036) Fixed auto-possessification of terminal iterators when the
+whole pattern is called recursively, which could prevent valid matches requiring
+backtracking after the recursive call.
+
+50. (#1039, #1050) The JIT single-character optimizations could give wrong
+results when the pattern contained backtracking control verbs such as (*THEN),
+(*PRUNE), or (*SKIP). Those optimizations are no longer applied in such cases.
+
+51. (#1040, #1043) Fixed the start_match field passed to interpreter callouts
+after \K resets the start of a match, including restoration on backtracking.
+
+52. (c003a06f, 78caf7e5) CMake fixes for Windows and multi-config generators:
+the library names in the generated pkg-config files and pcre2-config script are
+now correct; the "-static" suffix is added to static library names only where
+they would clash with a DLL's import library, and can be set using the new
+PCRE2_STATIC_LIBRARY_POSTFIX option; a user-supplied CMAKE_DEBUG_POSTFIX is
+respected; and detection of clang-cl and other MSVC-ABI toolchains has been
+improved.
+
+53. (031ed22c) The CMake build no longer leaks an internal macro and
+try_compile() result variables into the scope of a parent project that uses
+add_subdirectory().
+
+54. (36381681) The Windows resource files pcre2.rc and pcre2posix.rc are now
+compiled using CMake's native resource compiler support for all Windows
+toolchains, for shared libraries only, and no output is written to the source
+directory.
+
+55. (4c7cf47c) The CMake package no longer reports spurious missing components
+when the package name is given with different case, for example
+find_package(pcre2 COMPONENTS ...).
+
+56. (21d08a3e) The CMake package now gives correct results when
+find_package(PCRE2) is used twice in a build tree, reports an error for
+conflicting PCRE2_USE_STATIC_LIBS settings, and warns when the requested linkage
+is not available.
+
+57. (953f25a0) pcre2-config --libs* now includes the pthread flags where needed,
+and exits with a non-zero status when asked for a code unit width that is not
+available.
+
+58. (4057ee3f) CMake and Meson builds now report an error if Autotools-generated
+src/config.h or src/pcre2.h files are present in the source tree, instead of
+deleting them.
+
+59. (de550a9a) Fixed a stray "}" in the Mach-O current_version set by the CMake
+build.
+
+60. (4629e78d) Removed the MinGW-only CMake variables NON_STANDARD_LIB_PREFIX
+and NON_STANDARD_LIB_SUFFIX. Use the standard CMake variables such as
+CMAKE_SHARED_LIBRARY_PREFIX_C instead.
+
+61. (be940c4e) Parent CMake projects can now set more PCRE2 options using normal
+variables. PCRE2 uses policy defaults through CMake 3.31 and no longer caches
+the ncurses library found for readline.
+
+62. (#1054, #1058, #1075) Fixed JIT possessive repeats of \X when
+PCRE2_MATCH_INVALID_UTF is set. Bounded repeats reserved too little local stack
+space, and in the 32-bit library unbounded repeats could return a corrupt end
+offset.
+
+63. (#1049, #1052) The pcre2_substring_*_byname() functions now return the match
+error after a failed match, as the _bynumber() functions do, instead of looking
+up the name. The substring functions now return the new error
+PCRE2_ERROR_FRESHMATCHDATA when given match data that has never been used for a
+match.
+
+64. (#1065) In pcre2_substitute() with PCRE2_SUBSTITUTE_EXTENDED and
+PCRE2_SUBSTITUTE_GLOBAL, a \Q that was not closed by \E stayed in effect for the
+replacement of the next match, whose text was then copied literally, including
+the \Q itself.
+
+65. (#1064) pcre2grep now rejects numeric option values that do not fit the
+option's variable, instead of silently wrapping them.
+
+66. (#1071) Removed the remaining internal support for obsolete five- and
+six-byte UTF-8 sequences. The set of accepted UTF-8 strings is unchanged, but
+the error code reported for some malformed sequences has changed. In addition,
+pcre2grep now recognizes newlines consistently in invalid UTF input, and rejects
+surrogate code points in UTF output escapes.
+
+67. (#1008, #1011) In the interpreter, (*ACCEPT) inside a group that is called
+as a subroutine from within an assertion now ends only the subroutine call.
+Previously this could give wrong results or return an internal error code.
+
+68. (a5da5c7c) The CMake build now sets compile definitions and include
+directories per target, avoiding warnings from CMake 4.5.
+
+69. (d8a46959) Added JIT support for big-endian AArch64.
+
+70. (#1045, #1046, #1047, #1062) Fixed (*ACCEPT) inside a group that is called
+with a list of capture groups to return. The interpreter could return
+PCRE2_ERROR_INTERNAL, the JIT could give wrong results, and the listed groups
+could be returned unset. Also, captures set in an assertion that is ended by
+(*ACCEPT) inside a called group are now retained for the remainder of the call.
+
+71. (GHSA-rfj8-xwmg-p66r, #1060) Removed a truncating conversion of the frame
+size that the JIT saves for atomic groups. In 10.44 to 10.46, JIT matching of an
+atomic group containing several thousand capturing groups could truncate this
+value, so that backtracking read stale JIT stack slots and could dereference
+stale pointers. The truncation was already unreachable from 10.47, as a side
+effect of an unrelated change (c1c1b781), so 10.47 to 10.49 are not affected;
+this change is hardening for those releases.
+
+72. (24fe6b63) pcre2test now detects overflow in numeric values by checking
+errno, so that the largest and smallest values are accepted correctly on
+platforms where long is 32 bits.
+
+73. (#1030) The JIT now honours the offset limit when PCRE2_FIRSTLINE is also
+set.
+
+74. (#1048, #1082) In the interpreter, the capture count after a recursion that
+returns a list of capture groups no longer counts trailing unset groups, which
+could give a wrong return code or a spurious zero.
+
+75. (#1081) Negative callout return values are now handled consistently by the
+interpreter, JIT, and DFA matchers. PCRE2_ERROR_NOMATCH ends matching with no
+match; values less than or equal to the new PCRE2_ERROR_CALLOUT_MAX (-1000) are
+returned unchanged; other negative values are reserved and are returned as
+PCRE2_ERROR_CALLOUT. Previously some negative values could cause crashes, loops,
+or wrong matches.
+
+76. (GHSA-xp6h-2mfg-88g9, #1080) Fixed the JIT frame size computation for some
+possessive capturing groups, which could cause memory corruption or a crash
+during matching.
+
+77. (GHSA-vr8p-cpfq-gccg, #1088) pcre2_substitute() no longer modifies the
+results held in caller-supplied match data. Previously, subsequent substring
+calls on that match data could return wrong results or access invalid memory.
+
+78. (daa1429a) pcre2test now allows the copy, get, and getall modifiers to be
+used together with replace.
+
+79. (#1091) Fixed the plausibility check of the workspace for pcre2_dfa_match()
+with PCRE2_DFA_RESTART, and an overflow when the workspace size exceeds INT_MAX.
+
+80. (#1096, #1098) The Bazel build now sets allow_symlink on copy_file, so a
+shell is no longer needed, and bazel_skylib has been updated to 1.9.2.
+
+81. (#1107, #1111, #1114) The JIT could miss matches because a repeat count used
+by the first-character scan was not reset after alternations.
+
+82. (#1094) Fixed the callout block passed by pcre2_match() and
+pcre2_dfa_match(). subject_length is now always the length passed to the matcher
+(it was shorter with PCRE2_MATCH_INVALID_UTF); in pcre2_dfa_match() the first
+two ovector entries are unset during callouts; and in the interpreter
+capture_last is correct after an assertion whose captures are retained.
+
+83. (#1117) pcre2grep now rejects numeric option values that contain no digits.
+
+84. (#1087) In the 8-bit library with PCRE2_MATCH_INVALID_UTF, the JIT decoded
+multibyte characters incorrectly when reading backwards, so that, for example,
+\X could miss preceding regional indicators.
+
+85. (6ebe1eea) pcre2_jit_compile() no longer compiles the partial matching modes
+for patterns compiled with PCRE2_ENDANCHORED, and pcre2_jit_match() returns
+PCRE2_ERROR_JIT_BADOPTION if partial matching is requested for such a pattern.
+
+86. (#1089) The preconditions of the pcre2_jit_match() fast path have been
+narrowed and documented. Calls that pcre2_match() would reject, or that pass
+options not supported by pcre2_jit_match() (previously documented as ignored),
+are undefined and are asserted in debug builds. pcre2test now rejects
+unsupported options when the jitfast modifier is used.
+
+87. (#1112) Auto-possessification wrongly treated two different negated Unicode
+properties (\P) as disjoint, which could cause missed matches.
+
+88. (#1092, #1121) pcre2_dfa_match() now honours PCRE2_ENDANCHORED when
+PCRE2_DFA_SHORTEST is set. The PCRE2_NOTEMPTY, PCRE2_NOTEMPTY_ATSTART,
+PCRE2_ENDANCHORED, and PCRE2_DFA_SHORTEST options now apply only to matches of
+the whole pattern, not to nested matches such as those of assertions.
+
+89. (GHSA-pf7j-2p4h-chjw, #1085) pcre2_dfa_match() could read before the checked
+part of the subject when matching \X in UTF mode.
+
+90. (GHSA-9j6p-q2hq-x8g6, #1132, #1133) pcre2_match() and pcre2_dfa_match()
+could read out of bounds when some assertions that look backwards decoded UTF
+characters before the checked part of the subject.
+
+91. (#1127, #1137) pcre2grep with -N CR and -B or -C searched backwards for LF
+instead of CR when finding previous lines.
+
+92. (#1139) pcre2test's prompt again ends with a space when readline or libedit
+is not used. This was a regression in 10.48.
+
+93. (#1102, #1118) Fixed incorrect capture offsets and an out-of-bounds read
+in the interpreter when backtracking in UTF mode.
+
+94. (#1129, #1138) pcre2grep -t now prints the total count when reading from
+implicit standard input, and -q suppresses it.
+
+95. (#1076, #1136) With PCRE2_MATCH_INVALID_UTF, the JIT did not reject invalid
+UTF for some Unicode property and POSIX class tests, which could cause
+out-of-bounds reads or wrong matches.
+
+96. (#1078, #1150) In pcre2_substitute() in UTF mode, case forcing (\U, \L, \u,
+\l) assumed that inserted text was valid UTF, which could lead to out-of-bounds
+reads. Invalid sequences are now copied unchanged, or passed to the case callout
+if there is one.
+
+97. (GHSA-mpcf-fc95-ww6h, #1151) Fixed an integer overflow when sizing the list
+returned by pcre2_substring_list_get() on platforms with a 32-bit size_t, which
+could cause a heap buffer overflow.
+
+98. (GHSA-33wj-pvmj-x8j8, #1152) Fixed an integer overflow in pcre2_compile()
+when sizing internal parsed-pattern storage on platforms with a 32-bit size_t,
+which could cause a heap buffer overflow.
+
+99. (GHSA-q9x7-hgmq-fm6m, #1153) The JIT reserved too little local storage for
+some possessive repeats of back references, which could cause out-of-bounds
+writes during matching.
+
+100. (GHSA-v3wh-xwxv-7vgr, #1154) Fixed an integer overflow in pcre2_compile()
+when sizing character class range lists on platforms with a 32-bit size_t, which
+could cause a heap buffer overflow.
+
+101. (GHSA-q7wc-m69v-h7mm, #1155) Fixed an integer overflow in pcre2_compile()
+when sizing capture lists for recursions that refer to duplicate group names on
+platforms with a 32-bit size_t, which could cause a heap buffer overflow.
+
+102. (GHSA-x6g7-56qr-5xwv, #1157) Fixed length accounting errors in
+pcre2_compile() for some callouts and extended character classes, which could
+cause heap buffer overflows.
+
+103. (GHSA-46fg-xrp3-pq67, #1162) Fixed a JIT stack size miscalculation for some
+patterns, which could cause out-of-bounds JIT stack accesses and heap corruption
+during matching.
+
+104. (GHSA-x6q9-rrjj-fq64, #1163) Fixed heap corruption and incorrect results in
+pcre2_match() for some patterns containing open-ended repeats of assertions. The
+pcre2pattern documentation now states how such repeats are treated when the
+minimum is the largest permitted repeat count.
+
+105. (#1164) pcre2_dfa_match() mishandled possessive groups that can match an
+empty string, which could cause missed or wrong matches, or looping until the
+match limit was reached.
+
+106. (#1093, #1147) With PCRE2_MATCH_INVALID_UTF, the 8-bit JIT could read
+beyond the end of the subject, or fail to terminate, when scanning for newlines
+in some newline modes.
 
 
 Version 10.49 28-September-2026
