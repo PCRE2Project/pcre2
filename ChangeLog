@@ -8,39 +8,10 @@ Internal changes which are not visible to clients of the library are mostly not
 listed here.
 
 
-Version 10.50 xx-xxx-2026
--------------------------
+Version 10.50 14-December-2026
+------------------------------
 
-1. Fixed the CMake-generated pkg-config files and pcre2-config script to use
-the configured header installation directory and handle absolute header and
-library installation directories.
-
-2. (#1034) Fixed auto-possessification of terminal iterators when the whole
-pattern is called recursively, which could prevent valid matches requiring
-backtracking after the recursive call.
-
-3. (#1040) Fixed the start_match field passed to interpreter callouts after \K
-resets the start of a match, including restoration on backtracking.
-
-4. In pcre2_substitute() with PCRE2_SUBSTITUTE_EXTENDED and
-PCRE2_SUBSTITUTE_GLOBAL, a \Q that was not closed by \E stayed in effect for
-the replacement of the next match, whose text was then copied literally,
-including the \Q itself.
-
-5. pcre2grep now rejects numeric option values that do not fit the option's
-variable. They used to wrap silently, so that a large -o group number could
-become negative and read outside the ovector, and --buffer-size could make the
-size of the main buffer wrap.
-
-6. (#1078) In pcre2_substitute() in UTF mode, case forcing (\U, \L, \u, \l)
-assumed that inserted text was valid UTF. Such text can come from a subject
-matched with PCRE2_MATCH_INVALID_UTF, from the part before the starting offset,
-which is not necessarily checked, or from a capture that \C splits. A character
-truncated at the end of the text was read beyond its end, and with a case
-callout, \u, \l or \l\U could then underflow a length. In 8-bit mode, an
-invalid sequence could decode to a value above U+10FFFF, which was looked up
-beyond the end of the Unicode tables. Invalid sequences are now copied
-unchanged, or passed to the case callout if there is one.
+<IN PROGRESS>
 
 
 Version 10.49 28-September-2026
