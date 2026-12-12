@@ -5,8 +5,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 13 August 2018
-:revdate: 13 August 2018
+:docdate: 25 September 2026
+:revdate: 25 September 2026
 
 == Synopsis
 

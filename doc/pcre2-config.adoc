@@ -6,8 +6,8 @@
 :manvolnum: 1
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 22 February 2025
-:revdate: 22 February 2025
+:docdate: 25 September 2026
+:revdate: 25 September 2026
 
 == Synopsis
 
@@ -84,4 +84,4 @@ system. It has been subsequently revised as a generic PCRE2 man page.
 [discrete]
 == Revision
 
-Last updated: 22 February 2025
+Last updated: 25 September 2026

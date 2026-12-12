@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 25 October 2025
-:revdate: 25 October 2025
+:docdate: 10 December 2026
+:revdate: 10 December 2026
 :toc: right
 
 == PCRE2 regular expression details
@@ -4170,5 +4170,5 @@ Cambridge, England.
 [discrete]
 == Revision
 
-Last updated: 25 October 2025 +
+Last updated: 10 December 2026 +
 Copyright (C) 1997-2024 University of Cambridge.

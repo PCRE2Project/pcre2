@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 02 June 2025
-:revdate: 02 June 2025
+:docdate: 25 September 2026
+:revdate: 25 September 2026
 
 == Differences between PCRE2 and Perl
 
@@ -256,5 +256,5 @@ Cambridge, England.
 [discrete]
 == Revision
 
-Last updated: 02 June 2025 +
+Last updated: 25 September 2026 +
 Copyright (C) 1997-2024 University of Cambridge.

@@ -341,7 +341,7 @@ pcre2_minor = pcre2_version.split('.')[1]
 pcre2_prerelease = project_version_parts.length() > 1 ? '-' + project_version_parts[1] : ''
 
 # These lines are updated by UpdateRelease.rb
-pcre2_date = '2026-11-31'
+pcre2_date = '2026-12-14'
 libtool_versions = {'posix': '3:10:0', '8': '17:0:17', '16': '17:0:17', '32': '17:0:17'}
 
 lib_versions = {}

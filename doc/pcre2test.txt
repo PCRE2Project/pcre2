@@ -2094,7 +2094,7 @@ SEE ALSO
        Cambridge, England.
 
    Revision
-       Last updated: 22 August 2026
+       Last updated: 05 December 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                 22 August 2026                    PCRE2TEST(1)
+PCRE2 10.50-DEV                05 December 2026                   PCRE2TEST(1)

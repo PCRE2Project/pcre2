@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 22 February 2025
-:revdate: 22 February 2025
+:docdate: 17 October 2026
+:revdate: 17 October 2026
 
 == Introduction
 
@@ -207,5 +207,5 @@ https://github.com/PCRE2Project/pcre2
 [discrete]
 == Revision
 
-Last updated: 22 February 2025 +
+Last updated: 17 October 2026 +
 Copyright (C) 1997-2021 University of Cambridge.

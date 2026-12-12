@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 14 November 2023
-:revdate: 14 November 2023
+:docdate: 17 October 2026
+:revdate: 17 October 2026
 :toc: right
 
 == Experimental pattern conversion functions
@@ -165,5 +165,5 @@ Cambridge, England.
 [discrete]
 == Revision
 
-Last updated: 14 November 2023 +
+Last updated: 17 October 2026 +
 Copyright (C) 1997-2018 University of Cambridge.

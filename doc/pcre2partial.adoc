@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 16 August 2026
-:revdate: 16 August 2026
+:docdate: 05 December 2026
+:revdate: 05 December 2026
 :toc: right
 
 == Partial matching in PCRE2
@@ -408,5 +408,5 @@ Cambridge, England.
 [discrete]
 == Revision
 
-Last updated: 16 August 2026 +
+Last updated: 05 December 2026 +
 Copyright (C) 1997-2019 University of Cambridge.

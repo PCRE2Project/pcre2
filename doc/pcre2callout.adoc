@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 26 February 2025
-:revdate: 26 February 2025
+:docdate: 16 November 2026
+:revdate: 16 November 2026
 :toc: right
 
 == Synopsis
@@ -479,5 +479,5 @@ Cambridge, England.
 [discrete]
 == Revision
 
-Last updated: 26 February 2025 +
+Last updated: 16 November 2026 +
 Copyright (C) 1997-2024 University of Cambridge.

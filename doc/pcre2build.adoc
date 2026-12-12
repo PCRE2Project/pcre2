@@ -6,8 +6,8 @@
 :manvolnum: 3
 :manmanual: PCRE2
 :mansource: PCRE2 10.50-DEV
-:docdate: 17 October 2025
-:revdate: 17 October 2025
+:docdate: 17 October 2026
+:revdate: 17 October 2026
 :toc: right
 
 == Building PCRE2
@@ -750,5 +750,5 @@ Cambridge, England.
 [discrete]
 == Revision
 
-Last updated: 17 October 2025 +
+Last updated: 17 October 2026 +
 Copyright (C) 1997-2024 University of Cambridge.

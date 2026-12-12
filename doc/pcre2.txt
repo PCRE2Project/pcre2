@@ -174,10 +174,10 @@ USER DOCUMENTATION
        https://github.com/PCRE2Project/pcre2
 
    Revision
-       Last updated: 22 February 2025
+       Last updated: 17 October 2026
        Copyright © 1997-2021 University of Cambridge.
 
-PCRE2 10.50-DEV                22 February 2025                       PCRE2(3)
+PCRE2 10.50-DEV                 17 October 2026                       PCRE2(3)
 ------------------------------------------------------------------------------
 
 
@@ -5042,10 +5042,10 @@ SEE ALSO
        Cambridge, England.
 
    Revision
-       Last updated: 08 December 2025
+       Last updated: 09 December 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                08 December 2025                    PCRE2API(3)
+PCRE2 10.50-DEV                09 December 2026                    PCRE2API(3)
 ------------------------------------------------------------------------------
 
 
@@ -5635,10 +5635,10 @@ SEE ALSO
        Cambridge, England.
 
    Revision
-       Last updated: 17 October 2025
+       Last updated: 17 October 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                 17 October 2025                  PCRE2BUILD(3)
+PCRE2 10.50-DEV                 17 October 2026                  PCRE2BUILD(3)
 ------------------------------------------------------------------------------
 
 
@@ -6059,10 +6059,10 @@ CALLOUT ENUMERATION
        Cambridge, England.
 
    Revision
-       Last updated: 26 February 2025
+       Last updated: 16 November 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                26 February 2025                PCRE2CALLOUT(3)
+PCRE2 10.50-DEV                16 November 2026                PCRE2CALLOUT(3)
 ------------------------------------------------------------------------------
 
 
@@ -6323,10 +6323,10 @@ DIFFERENCES BETWEEN PCRE2 AND PERL
        Cambridge, England.
 
    Revision
-       Last updated: 02 June 2025
+       Last updated: 25 September 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                  02 June 2025                   PCRE2COMPAT(3)
+PCRE2 10.50-DEV                25 September 2026                PCRE2COMPAT(3)
 ------------------------------------------------------------------------------
 
 
@@ -6479,10 +6479,10 @@ CONVERTING POSIX PATTERNS
        Cambridge, England.
 
    Revision
-       Last updated: 14 November 2023
+       Last updated: 17 October 2026
        Copyright © 1997-2018 University of Cambridge.
 
-PCRE2 10.50-DEV                14 November 2023                PCRE2CONVERT(3)
+PCRE2 10.50-DEV                 17 October 2026                PCRE2CONVERT(3)
 ------------------------------------------------------------------------------
 
 
@@ -6923,10 +6923,10 @@ SEE ALSO
        Cambridge, England.
 
    Revision
-       Last updated: 08 August 2026
+       Last updated: 05 December 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                 08 August 2026                     PCRE2JIT(3)
+PCRE2 10.50-DEV                05 December 2026                    PCRE2JIT(3)
 ------------------------------------------------------------------------------
 
 
@@ -7001,10 +7001,10 @@ SIZE AND OTHER LIMITATIONS
        Cambridge, England.
 
    Revision
-       Last updated: 03 September 2025
+       Last updated: 17 October 2026
        Copyright © 1997-2023 University of Cambridge.
 
-PCRE2 10.50-DEV                03 September 2025                PCRE2LIMITS(3)
+PCRE2 10.50-DEV                 17 October 2026                 PCRE2LIMITS(3)
 ------------------------------------------------------------------------------
 
 
@@ -7213,10 +7213,10 @@ DISADVANTAGES OF THE ALTERNATIVE ALGORITHM
        Cambridge, England.
 
    Revision
-       Last updated: 22 February 2025
+       Last updated: 05 December 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                22 February 2025               PCRE2MATCHING(3)
+PCRE2 10.50-DEV                05 December 2026               PCRE2MATCHING(3)
 ------------------------------------------------------------------------------
 
 
@@ -7590,10 +7590,10 @@ MULTI-SEGMENT MATCHING WITH pcre2_dfa_match()
        Cambridge, England.
 
    Revision
-       Last updated: 16 August 2026
+       Last updated: 05 December 2026
        Copyright © 1997-2019 University of Cambridge.
 
-PCRE2 10.50-DEV                 16 August 2026                 PCRE2PARTIAL(3)
+PCRE2 10.50-DEV                05 December 2026                PCRE2PARTIAL(3)
 ------------------------------------------------------------------------------
 
 
@@ -11458,10 +11458,10 @@ SEE ALSO
        Cambridge, England.
 
    Revision
-       Last updated: 25 October 2025
+       Last updated: 10 December 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                 25 October 2025                PCRE2PATTERN(3)
+PCRE2 10.50-DEV                10 December 2026                PCRE2PATTERN(3)
 ------------------------------------------------------------------------------
 
 
@@ -11699,10 +11699,10 @@ SETTING RESOURCE LIMITS
        Cambridge, England.
 
    Revision
-       Last updated: 06 December 2022
+       Last updated: 12 October 2026
        Copyright © 1997-2022 University of Cambridge.
 
-PCRE2 10.50-DEV                06 December 2022                PCRE2PERFORM(3)
+PCRE2 10.50-DEV                 12 October 2026                PCRE2PERFORM(3)
 ------------------------------------------------------------------------------
 
 
@@ -12066,10 +12066,10 @@ MEMORY USAGE
        Cambridge, England.
 
    Revision
-       Last updated: 27 November 2024
+       Last updated: 03 October 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                27 November 2024                  PCRE2POSIX(3)
+PCRE2 10.50-DEV                 03 October 2026                  PCRE2POSIX(3)
 ------------------------------------------------------------------------------
 
 
@@ -12151,10 +12151,10 @@ PCRE2 SAMPLE PROGRAM
        Cambridge, England.
 
    Revision
-       Last updated: 28 February 2025
+       Last updated: 25 September 2026
        Copyright © 1997-2016 University of Cambridge.
 
-PCRE2 10.50-DEV                28 February 2025                 PCRE2SAMPLE(3)
+PCRE2 10.50-DEV                25 September 2026                PCRE2SAMPLE(3)
 ------------------------------------------------------------------------------
 
 
@@ -12344,10 +12344,10 @@ RE-USING PRECOMPILED PATTERNS
        Cambridge, England.
 
    Revision
-       Last updated: 19 January 2024
+       Last updated: 12 October 2026
        Copyright © 1997-2018 University of Cambridge.
 
-PCRE2 10.50-DEV                 19 January 2024              PCRE2SERIALIZE(3)
+PCRE2 10.50-DEV                 12 October 2026              PCRE2SERIALIZE(3)
 ------------------------------------------------------------------------------
 
 
@@ -13025,10 +13025,10 @@ SEE ALSO
        Cambridge, England.
 
    Revision
-       Last updated: 14 October 2025
+       Last updated: 12 October 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                 14 October 2025                 PCRE2SYNTAX(3)
+PCRE2 10.50-DEV                 12 October 2026                 PCRE2SYNTAX(3)
 ------------------------------------------------------------------------------
 
 
@@ -13501,10 +13501,10 @@ MATCHING IN INVALID UTF STRINGS
        Cambridge, England.
 
    Revision
-       Last updated: 27 November 2024
+       Last updated: 12 November 2026
        Copyright © 1997-2024 University of Cambridge.
 
-PCRE2 10.50-DEV                27 November 2024                PCRE2UNICODE(3)
+PCRE2 10.50-DEV                12 November 2026                PCRE2UNICODE(3)
 ------------------------------------------------------------------------------
 
 
