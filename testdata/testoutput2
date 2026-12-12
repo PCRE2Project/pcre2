@@ -25408,6 +25408,25 @@ Callout 1: last capture = 2
   1 ^     a
  0: a
 
+# 'getall' must not walk the substring list past its NULL terminator when
+# 'allcaptures' or 'allvector' has widened the reported capture count beyond the
+# number of pairs the match actually returned.
+
+/(a)|(b)/
+    a\=getall,allcaptures
+ 0: a
+ 1: a
+ 2: <unset>
+ 0L a
+ 1L a
+    a\=getall,allvector,ovector=4
+ 0: a
+ 1: a
+ 2: <unset>
+ 3: <unchanged>
+ 0L a
+ 1L a
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data
