@@ -5005,4 +5005,30 @@ No match
 
 # --------------
 
+# Optional self references in UTF mode, including a supplementary code point.
+
+/(\x{e9}|\1?)x/utf
+    x
+ 0: x
+ 1: 
+    \x{e9}x
+ 0: \x{e9}x
+ 1: \x{e9}
+
+/(\x{c9}|\1?)x/i,utf,ucp
+    x
+ 0: x
+ 1: 
+    \x{e9}x
+ 0: \x{e9}x
+ 1: \x{e9}
+
+/(\x{10000}|\1?)x/utf
+    x
+ 0: x
+ 1: 
+    \x{10000}x
+ 0: \x{10000}x
+ 1: \x{10000}
+
 # End of testinput4
