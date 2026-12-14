@@ -154,6 +154,7 @@ module Pcre2UpdateAlways
   c_sources = (Dir.glob("#{source_root}src/*.{c,h}") +
     Dir.glob("#{source_root}src/*.{c,h}.in") +
     Dir.glob("#{source_root}src/pcre2_chartables.c.*")).map { |path| path.delete_prefix(source_root) }
+  c_sources -= %w[src/config.h.in src/config.h src/pcre2.h src/pcre2_chartables.c]
   raise 'C_FILES does not match the C source files' unless C_FILES.sort == c_sources.sort
 
   module_function
