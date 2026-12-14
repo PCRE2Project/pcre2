@@ -4,7 +4,7 @@
 :manpurpose: free a JIT matching stack
 :manvolnum: 3
 :manmanual: PCRE2
-:mansource: PCRE2 10.50-DEV
+:mansource: PCRE2 10.50
 :docdate: 02 October 2026
 :revdate: 02 October 2026
 

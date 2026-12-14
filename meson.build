@@ -6,7 +6,7 @@ project(
   'PCRE2',
   'c',
   # This line is updated by UpdateRelease.rb
-  version: '10.50-DEV',
+  version: '10.50',
   license: 'BSD-3-Clause WITH PCRE2-exception',
   meson_version: '>=1.6.0',
   default_options: ['c_std=gnu11,c11,gnu99,c99', 'default_library=static'],

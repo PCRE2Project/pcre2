@@ -60,4 +60,4 @@ SEE ALSO
    Revision
        Last updated: 25 September 2026
 
-PCRE2 10.50-DEV                25 September 2026               PCRE2-CONFIG(1)
+PCRE2 10.50                    25 September 2026               PCRE2-CONFIG(1)

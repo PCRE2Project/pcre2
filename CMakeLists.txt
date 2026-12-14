@@ -852,7 +852,7 @@ endforeach()
 # These lines are updated by UpdateRelease.rb
 set(PCRE2_MAJOR "10")
 set(PCRE2_MINOR "50")
-set(PCRE2_PRERELEASE "-DEV")
+set(PCRE2_PRERELEASE "")
 set(PCRE2_DATE "2026-12-14")
 set(LIBPCRE2_POSIX_VERSION "3:10:0")
 set(LIBPCRE2_8_VERSION "17:0:17")

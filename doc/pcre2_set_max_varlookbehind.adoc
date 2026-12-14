@@ -4,7 +4,7 @@
 :manpurpose: set the maximum match length for a variable-length lookbehind
 :manvolnum: 3
 :manmanual: PCRE2
-:mansource: PCRE2 10.50-DEV
+:mansource: PCRE2 10.50
 :docdate: 12 October 2026
 :revdate: 12 October 2026
 
