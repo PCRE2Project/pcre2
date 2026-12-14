@@ -16230,6 +16230,182 @@ Failed: error -37: callout error code
   1 ^^      B
 Failed: error -37: callout error code
 
+# Callout return values. A positive value causes backtracking and zero lets
+# matching continue. A negative value ends the match, and the matching function
+# returns it unchanged, even if PCRE2 uses the same value internally or gives it
+# a special meaning, such as PCRE2_ERROR_PARTIAL. pcre2test shows values that
+# are not PCRE2 error codes as "callout-defined error".
+
+/(?C1)a/
+    a\=callout_data=-1
+--->a
+  1 ^     a
+Callout data = -1
+No match
+    a\=callout_data=-2
+--->a
+  1 ^     a
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 1
+    a\=callout_data=-37
+--->a
+  1 ^     a
+Callout data = -37
+Failed: error -37: callout error code
+    a\=callout_data=-47
+--->a
+  1 ^     a
+Callout data = -47
+Failed: error -47: match limit exceeded
+    a\=callout_data=-79
+--->a
+  1 ^     a
+Callout data = -79
+Failed: error -79: callout-defined error
+    a\=callout_data=-993
+--->a
+  1 ^     a
+Callout data = -993
+Failed: error -993: callout-defined error
+    a\=callout_data=-994
+--->a
+  1 ^     a
+Callout data = -994
+Failed: error -994: callout-defined error
+    a\=callout_data=-998
+--->a
+  1 ^     a
+Callout data = -998
+Failed: error -998: callout-defined error
+    a\=callout_data=-999
+--->a
+  1 ^     a
+Callout data = -999
+Failed: error -999: callout-defined error
+    a\=callout_data=-1000
+--->a
+  1 ^     a
+Callout data = -1000
+Failed: error -1000: callout-defined error
+
+# Values that the interpreter uses internally must not be acted on when a
+# callout returns them from inside groups and assertions.
+
+/(?=(?C1)a)a/
+    a\=callout_data=-999
+--->a
+  1 ^     a
+Callout data = -999
+Failed: error -999: callout-defined error
+
+/(?=(a)(*ACCEPT))(?=(?C1)b)/
+    ab\=callout_data=-999
+--->ab
+  1 ^      b
+Callout data = -999
+Failed: error -999: callout-defined error
+
+/(?:(?C1)a)++b/no_start_optimize
+    b\=callout_data=-998
+--->b
+  1 ^     a
+Callout data = -998
+Failed: error -998: callout-defined error
+
+/(?!(?C1)x)a/
+    a\=callout_data=-1
+--->a
+  1 ^     x
+Callout data = -1
+No match
+    a\=callout_data=-997
+--->a
+  1 ^     x
+Callout data = -997
+Failed: error -997: callout-defined error
+
+/(a|ab)(?C1)c/
+    abc\=callout_data=-996
+--->abc
+  1 ^^      c
+Callout data = -996
+Failed: error -996: callout-defined error
+
+/(?!aa(*SKIP)x)(?C1)./
+    aabcd\=callout_data=-995
+--->aabcd
+  1 ^         .
+Callout data = -995
+Failed: error -995: callout-defined error
+
+/^(*MARK:A)(?C1)a/
+    a\=callout_data=-994
+--->a
+  1 ^     a
+Latest Mark: A
+Callout data = -994
+Failed: error -994: callout-defined error
+
+/(?:(?C1)ab|ac)|(*THEN)z/
+    ac\=callout_data=-993
+--->ac
+  1 ^      a
+Callout data = -993
+Failed: error -993: callout-defined error
+
+# A callout's negative value must not be turned into a partial match found at
+# an earlier starting position. When a callout returns PCRE2_ERROR_PARTIAL,
+# pcre2test shows a partial match, but no offsets are set.
+
+/xab|a(?C1)/no_start_optimize
+    xa\=ps,callout_data=-1
+--->xa
+  1  ^^    End of pattern
+Callout data = -1
+No match
+    xa\=ps,callout_data=-2
+--->xa
+  1  ^^    End of pattern
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 2
+
+# A callout's negative value at the end of the subject must not be turned into
+# a hard or soft partial match.
+
+/a(?C1)b/
+    a\=ph
+--->a
+  1 ^^    b
+Partial match: a
+    a\=ph,callout_data=-1
+--->a
+  1 ^^    b
+Callout data = -1
+No match
+    a\=ph,callout_data=-2
+--->a
+  1 ^^    b
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 1
+    a\=ps
+--->a
+  1 ^^    b
+Partial match: a
+    a\=ps,callout_data=-1
+--->a
+  1 ^^    b
+Callout data = -1
+No match
+    a\=ps,callout_data=-2
+--->a
+  1 ^^    b
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 1
+
 # ----------------------------------------------------------------------
 
 /[a b c]/BxxI

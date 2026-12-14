@@ -904,6 +904,7 @@ typedef struct match_block {
   pcre2_callout_block *cb;        /* Points to a callout block */
   void  *callout_data;            /* To pass back to callouts */
   int (*callout)(pcre2_callout_block *,void *);  /* Callout function or NULL */
+  int callout_rc;                 /* Negative return from a callout */
 } match_block;
 
 /* A similar structure is used for the same purpose by the DFA matching
@@ -933,6 +934,7 @@ typedef struct dfa_match_block {
   pcre2_callout_block *cb;        /* Points to a callout block */
   void *callout_data;             /* To pass back to callouts */
   int (*callout)(pcre2_callout_block *,void *);  /* Callout function or NULL */
+  int callout_rc;                 /* Negative return from a callout */
   dfa_recursion_info *recursive;  /* Linked list of pattern recursion data */
 } dfa_match_block;
 
