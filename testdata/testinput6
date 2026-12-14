@@ -5211,4 +5211,60 @@
     baa
     baaa
 
+# Callout return values. A negative value ends the match, and the matching
+# function returns it unchanged. When a callout returns PCRE2_ERROR_PARTIAL,
+# pcre2test shows a partial match, but no offsets are set.
+
+/(?C1)a/
+    a\=callout_data=-1
+    a\=callout_data=-2
+    a\=callout_data=-999
+    a\=callout_data=-1000
+
+/(?=(?C1)a)a/
+    a\=callout_data=-999
+
+/(?:(?C1)a)++b/no_start_optimize
+    b\=callout_data=-998
+
+# A callout's "no match" ends the whole match, not just the assertion.
+
+/(?!(?C1)x)a/
+    a\=callout_data=-1
+    a\=callout_data=-997
+
+# The same applies inside conditions, recursions, and atomic groups. Other
+# negative values also end the whole match.
+
+/(?(?=(?C1)x)x|a)/
+    a
+    a\=callout_data=-1
+    a\=callout_data=-999
+
+/(?(?C1)(?=x)x|a)/
+    a
+    a\=callout_data=-1
+    a\=callout_data=-999
+
+/(?(DEFINE)(?<A>(?C1)x))(?&A)|a/
+    a
+    a\=callout_data=-1
+    a\=callout_data=-999
+
+/(?>(?C1)x)|a/
+    a
+    a\=callout_data=-1
+    a\=callout_data=-999
+
+# A callout's negative value at the end of the subject must not be turned into
+# a hard or soft partial match.
+
+/a(?C1)b/
+    a\=ph
+    a\=ph,callout_data=-1
+    a\=ph,callout_data=-2
+    a\=ps
+    a\=ps,callout_data=-1
+    a\=ps,callout_data=-2
+
 # End of testinput6
