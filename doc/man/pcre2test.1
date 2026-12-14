@@ -420,9 +420,9 @@ The program handles any number of tests, each of which consists of a set of
 input lines. Each set starts with a regular expression pattern, followed by any
 number of subject lines to be matched against that pattern. In between sets of
 test data, command lines that begin with # may appear. This file format, with
-some restrictions, can also be processed by the \f(CRPerlTest.sh\fP script that
+some restrictions, can also be processed by the \f(CRperltest.sh\fP script that
 is distributed with PCRE2 as a means of checking that the behaviour of PCRE2
-and Perl is the same. For a specification of \f(CRPerlTest.sh\fP, see the
+and Perl is the same. For a specification of \f(CRperltest.sh\fP, see the
 comments near its beginning. See also the #perltest command below.
 .sp
 When the input is a terminal, \f(CRpcre2test\fP prompts for each line of input,
@@ -555,10 +555,10 @@ patterns. Modifiers on a pattern can change these settings.
 .fi
 .ss \n[.ss] 0
 .sp
-This line is used in test files that can also be processed by \f(CRPerlTest.sh\fP
+This line is used in test files that can also be processed by \f(CRperltest.sh\fP
 to confirm that Perl gives the same results as PCRE2. Subsequent tests are
 checked for the use of \f(CRpcre2test\fP features that are incompatible with the
-\f(CRPerlTest.sh\fP script.
+\f(CRperltest.sh\fP script.
 .sp
 Patterns must use \*(Aq/\*(Aq as their delimiter, and only certain modifiers are
 supported. Comment lines, #pattern commands, and #subject commands that set or
@@ -567,7 +567,7 @@ unset "mark" are recognized and acted on. The #perltest, #forbid_utf, and
 are silently ignored. All other command lines are ignored, but give a warning
 message. The \f(CR#perltest\fP command helps detect tests that are accidentally
 put in the wrong file or use the wrong delimiter. For more details of the
-\f(CRPerlTest.sh\fP script see the comments it contains.
+\f(CRperltest.sh\fP script see the comments it contains.
 .sp
 .ss \n[.ss]
 .nf

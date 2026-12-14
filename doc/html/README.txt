@@ -760,12 +760,12 @@ otherwise be run.
 
 Tests 1 and 2 can always be run, as they expect only plain text strings (not
 UTF) and make no use of Unicode properties. The first test file can be fed
-directly into the `PerlTest.sh` script to check that Perl gives the same
+directly into the `perltest.sh` script to check that Perl gives the same
 results. The `RunPerlTest` shell script runs and compares all Perl-compatible
 tests, or a single test selected by number (1, 4, 26, or 27). Use `-perl
 command` to select another Perl executable. To process a custom input file,
-use `PerlTest.sh [-w] [-utf8] [-locale[=name]] input [output]`; see
-`PerlTest.sh` for the input format. The only difference you should see is in
+use `perltest.sh [-w] [-utf8] [-locale[=name]] input [output]`; see
+`perltest.sh` for the input format. The only difference you should see is in
 the first few lines, where the Perl version is given instead of the PCRE2
 version. Test 2 checks auxiliary functions, error detection, and run-time
 flags that are specific to PCRE2, and uses the debugging flags to check some
@@ -801,7 +801,7 @@ of the French locale have been encountered. The test passes if its output
 matches any one of them.
 
 Tests 4 and 5 check UTF and Unicode property support, test 4 being compatible
-with the `PerlTest.sh` script, and test 5 checking PCRE2-specific things.
+with the `perltest.sh` script, and test 5 checking PCRE2-specific things.
 
 Tests 6 and 7 check the `pcre2_dfa_match()` alternative matching function, in
 non-UTF mode and UTF-mode with Unicode property support, respectively.
@@ -1016,7 +1016,7 @@ The distribution should contain the files listed below.
                            )   Makefile.in
   NEWS                     important changes in this release
   NON-AUTOTOOLS-BUILD.md   notes on building PCRE2 without using autotools
-  PerlTest.sh              Perl-compatible regular expression test program
+  perltest.sh              Perl-compatible regular expression test program
   README.md                this file
   RunTest                  a Unix shell script for running tests
   RunTest.py               a portable Python script for running tests

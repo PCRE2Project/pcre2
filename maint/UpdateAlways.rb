@@ -55,7 +55,6 @@ module Pcre2UpdateAlways
     Makefile.am
     NEWS
     NON-AUTOTOOLS-BUILD.md
-    PerlTest.sh
     README.md
     RunGrepTest
     RunGrepTest.py
@@ -84,6 +83,7 @@ module Pcre2UpdateAlways
     m4/pcre2_visibility.m4
     m4/pcre2_zos.m4
     pcre2-config.in
+    perltest.sh
     src/libpcre2-*.sym.in
   ].freeze
 

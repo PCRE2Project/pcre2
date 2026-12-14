@@ -915,7 +915,7 @@ dist_noinst_SCRIPTS += RunTest RunTest.py
 
 ## The Perl-comparison tests.
 
-dist_noinst_SCRIPTS += PerlTest.sh RunPerlTest
+dist_noinst_SCRIPTS += perltest.sh RunPerlTest
 
 ## When the 8-bit library is configured, pcre2grep will have been built.
 
