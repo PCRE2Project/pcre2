@@ -1,0 +1,139 @@
+commit 5361ff5557f6ff6354af8c27b0f07db67cad5b6e
+Author: Zoltan Herczeg <zherczeg7@gmail.com>
+Date:   Mon Nov 16 17:52:17 2026 +0100
+
+    Backport of pcre2-10.50-Fix-JIT-possessive-capture-frames.patch
+    
+    Cherry-pick of b8457cc907a430dea8f82edd06db075381729f4b
+    
+    Fix frame computation for possessive captures in JIT (#1080)
+
+diff --git a/src/pcre2_jit_compile.c b/src/pcre2_jit_compile.c
+index bc079920..78725701 100644
+--- a/src/pcre2_jit_compile.c
++++ b/src/pcre2_jit_compile.c
+@@ -2186,6 +2186,7 @@ if (ccend == NULL)
+     possessive = length = (common->capture_last_ptr != 0) ? 5 : 3;
+     /* This is correct regardless of common->capture_last_ptr. */
+     capture_last_found = TRUE;
++    is_cbracket_processed(common, GET2(cc, 1 + LINK_SIZE));
+     }
+   cc = next_opcode(common, cc);
+   }
+diff --git a/testdata/testinput2 b/testdata/testinput2
+index a79d0dd6..06c34984 100644
+--- a/testdata/testinput2
++++ b/testdata/testinput2
+@@ -8301,6 +8301,44 @@ a)"xI
+ /()()()(?2(2,3,2,3,2))/B
+   abc
+ 
++/(a(?R(1)))*+b/
++    aaab
++
++/(?:(a)((?1(2)))++X|k)/
++    aak
++\= Expect no match
++    aaaa
++
++/(a(?R(1))){2,}+b/
++\= Expect no match
++    aaab
++
++/(a(?1(1))?b|)*+c/
++    aabbabc
++
++/(a(?1(1))?b)*+c/
++    aabbabc
++
++/((a(?R(1,2)))*+)*+b/
++    aaab
++
++/(a(?R(1))|z(?R(1)))*+b/
++    aaazb
++
++/(a(*MARK:m)(?R(1)))*+b/mark
++    aaab
++
++/(a\K(?R(1)))*+b/
++    aaab
++
++/(?:(a(?1(1))?b)*+X|)(?(1)yes|no)/
++    abXyes
++    aabbno
++
++/(?C1)(?:(a(?1(1))?b)*+X|)(?(1)yes|no)/
++    abXyes\=callout_none
++    aabbno\=callout_none
++
+ # Test each syntax used for recursion
+ 
+ /(?(R)(Sat)urday|(?R(1)),\1)/
+diff --git a/testdata/testoutput2 b/testdata/testoutput2
+index 6ecf5c3f..59c855a4 100644
+--- a/testdata/testoutput2
++++ b/testdata/testoutput2
+@@ -23758,6 +23758,63 @@ No match
+  2: 
+  3: 
+ 
++/(a(?R(1)))*+b/
++    aaab
++ 0: b
++
++/(?:(a)((?1(2)))++X|k)/
++    aak
++ 0: k
++\= Expect no match
++    aaaa
++No match
++
++/(a(?R(1))){2,}+b/
++\= Expect no match
++    aaab
++No match
++
++/(a(?1(1))?b|)*+c/
++    aabbabc
++ 0: aabbabc
++ 1: 
++
++/(a(?1(1))?b)*+c/
++    aabbabc
++ 0: aabbabc
++ 1: ab
++
++/((a(?R(1,2)))*+)*+b/
++    aaab
++ 0: b
++ 1: 
++
++/(a(?R(1))|z(?R(1)))*+b/
++    aaazb
++ 0: b
++
++/(a(*MARK:m)(?R(1)))*+b/mark
++    aaab
++ 0: b
++
++/(a\K(?R(1)))*+b/
++    aaab
++ 0: b
++
++/(?:(a(?1(1))?b)*+X|)(?(1)yes|no)/
++    abXyes
++ 0: abXyes
++ 1: ab
++    aabbno
++ 0: no
++
++/(?C1)(?:(a(?1(1))?b)*+X|)(?(1)yes|no)/
++    abXyes\=callout_none
++ 0: abXyes
++ 1: ab
++    aabbno\=callout_none
++ 0: no
++
+ # Test each syntax used for recursion
+ 
+ /(?(R)(Sat)urday|(?R(1)),\1)/

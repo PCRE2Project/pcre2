@@ -1,0 +1,251 @@
+commit 8a3963abc9ee003d5ba5a9f5b225ac5818559da2
+Author: anon5376 <anon5376@proton.me>
+Date:   Mon Oct 19 03:04:47 2026 -0700
+
+    Backport of pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch
+    
+    Cherry-pick of 9b338eba6691868f2aec010aa133c7bd6c608785
+    
+    Keep terminal iterators backtrackable under whole-pattern recursion (#1036)
+    
+    Recursion to group0 can return to a caller that needs a terminal
+    iterator to give back characters. Track whole-pattern calls separately
+    and prohibit the OP_END possessification in that case, retaining the
+    optimization for patterns with only local subroutine calls.
+    Add matching regressions for (?R) and (?0), and a local-recursion
+    control that retains the possessive terminal iterator.
+    
+    ---------
+    
+    Co-authored-by: qeqx <284521809+anon5376@users.noreply.github.com>
+
+diff --git a/src/pcre2_auto_possess.c b/src/pcre2_auto_possess.c
+index 40880324..a6a1d3da 100644
+--- a/src/pcre2_auto_possess.c
++++ b/src/pcre2_auto_possess.c
+@@ -605,12 +605,13 @@ for(;;)
+ 
+   switch(c)
+     {
+-    /* We can always possessify a greedy iterator at the end of the pattern,
+-    which is reached after skipping over the final OP_KET. A non-greedy
+-    iterator must never be possessified. */
++    /* A greedy iterator at the end of the pattern can be possessified unless
++    the whole pattern is called recursively, in which case it may have to
++    backtrack after returning from the call. A non-greedy iterator must never
++    be possessified. */
+ 
+     case OP_END:
+-    return base_list[1] != 0;
++    return base_list[1] != 0 && !cb->had_whole_pattern_recurse;
+ 
+     /* When an iterator is at the end of certain kinds of group we can inspect
+     what follows the group by skipping over the closing ket. Note that this
+diff --git a/src/pcre2_compile.c b/src/pcre2_compile.c
+index 32cb32f6..d324d547 100644
+--- a/src/pcre2_compile.c
++++ b/src/pcre2_compile.c
+@@ -8240,6 +8240,7 @@ for (;; pptr++)
+ 
+     groupsetfirstcu = FALSE;
+     cb->had_recurse = TRUE;
++    if (meta_arg == 0) cb->had_whole_pattern_recurse = TRUE;
+     if (firstcuflags == REQ_UNSET) firstcuflags = REQ_NONE;
+     zerofirstcu = firstcu;
+     zerofirstcuflags = firstcuflags;
+@@ -10465,6 +10466,7 @@ cb.external_flags = 0;
+ cb.external_options = options;
+ cb.groupinfo = stack_groupinfo;
+ cb.had_recurse = FALSE;
++cb.had_whole_pattern_recurse = FALSE;
+ cb.lastcapture = 0;
+ cb.max_lookbehind = 0;                               /* Max encountered */
+ cb.max_varlookbehind = ccontext->max_varlookbehind;  /* Limit */
+diff --git a/src/pcre2_intmodedep.h b/src/pcre2_intmodedep.h
+index 269c418f..7075eef5 100644
+--- a/src/pcre2_intmodedep.h
++++ b/src/pcre2_intmodedep.h
+@@ -840,6 +840,7 @@ typedef struct compile_block {
+   BOOL had_accept;                 /* (*ACCEPT) encountered */
+   BOOL had_pruneorskip;            /* (*PRUNE) or (*SKIP) encountered */
+   BOOL had_recurse;                /* Had a pattern recursion or subroutine call */
++  BOOL had_whole_pattern_recurse;  /* Had a recursion to group 0 */
+   BOOL dupnames;                   /* Duplicate names exist */
+   compile_data *first_data;        /* First item in the compile data list */
+   compile_data *last_data;         /* Last item in the compile data list */
+diff --git a/testdata/testinput2 b/testdata/testinput2
+index 413214ca..162b2ce3 100644
+--- a/testdata/testinput2
++++ b/testdata/testinput2
+@@ -3974,6 +3974,31 @@
+ 
+ /[a-c]{0,6}d/IB
+ 
++# Whole-pattern recursion may backtrack through terminal iterators.
++
++/(?:b(?R)a|a+)/B
++    baa
++    bbaaa
++    baaa
++
++/(?:b(?0)a|a+)/B
++    baa
++
++# Local subroutine calls do not re-enter the whole pattern.
++
++/(?<r>b(?&r)a|x)a+/B
++    xaa
++    bxaaa
++
++# Confirm that non-terminal auto-possessification applies even with (?R)
++
++/(?:b(?R)a|a+b)/B
++
++# Confirm behaviour with character class possessification as well
++
++/(?:b(?R)a|[ac]+)/B
++    baa
++
+ # End of special auto-possessive tests
+ 
+ /^A\o{1239}B/
+diff --git a/testdata/testinput6 b/testdata/testinput6
+index 197f6f76..c5231bd7 100644
+--- a/testdata/testinput6
++++ b/testdata/testinput6
+@@ -5270,4 +5270,10 @@
+ /(*LIMIT_HEAP=4)(?=(?=(?=(?=(?=(?=(?=(?=a))(?R)))))))./
+     a\=dfa
+ 
++# Whole-pattern recursion must preserve alternative match lengths.
++
++/(?:b(?R)a|a+)/
++    baa
++    baaa
++
+ # End of testinput6
+diff --git a/testdata/testoutput2 b/testdata/testoutput2
+index 897c026d..655fefd0 100644
+--- a/testdata/testoutput2
++++ b/testdata/testoutput2
+@@ -13607,6 +13607,102 @@ Starting code units: a b c d
+ Last code unit = 'd'
+ Subject length lower bound = 1
+ 
++# Whole-pattern recursion may backtrack through terminal iterators.
++
++/(?:b(?R)a|a+)/B
++------------------------------------------------------------------
++        Bra
++        Bra
++        b
++        Recurse
++        a
++        Alt
++        a+
++        Ket
++        Ket
++        End
++------------------------------------------------------------------
++    baa
++ 0: baa
++    bbaaa
++ 0: bbaaa
++    baaa
++ 0: baaa
++
++/(?:b(?0)a|a+)/B
++------------------------------------------------------------------
++        Bra
++        Bra
++        b
++        Recurse
++        a
++        Alt
++        a+
++        Ket
++        Ket
++        End
++------------------------------------------------------------------
++    baa
++ 0: baa
++
++# Local subroutine calls do not re-enter the whole pattern.
++
++/(?<r>b(?&r)a|x)a+/B
++------------------------------------------------------------------
++        Bra
++        CBra 1
++        b
++        Recurse
++        a
++        Alt
++        x
++        Ket
++        a++
++        Ket
++        End
++------------------------------------------------------------------
++    xaa
++ 0: xaa
++ 1: x
++    bxaaa
++ 0: bxaaa
++ 1: bxa
++
++# Confirm that non-terminal auto-possessification applies even with (?R)
++
++/(?:b(?R)a|a+b)/B
++------------------------------------------------------------------
++        Bra
++        Bra
++        b
++        Recurse
++        a
++        Alt
++        a++
++        b
++        Ket
++        Ket
++        End
++------------------------------------------------------------------
++
++# Confirm behaviour with character class possessification as well
++
++/(?:b(?R)a|[ac]+)/B
++------------------------------------------------------------------
++        Bra
++        Bra
++        b
++        Recurse
++        a
++        Alt
++        [ac]+
++        Ket
++        Ket
++        End
++------------------------------------------------------------------
++    baa
++ 0: baa
++
+ # End of special auto-possessive tests
+ 
+ /^A\o{1239}B/
+diff --git a/testdata/testoutput6 b/testdata/testoutput6
+index 4316c8a6..bad4acbd 100644
+--- a/testdata/testoutput6
++++ b/testdata/testoutput6
+@@ -8245,4 +8245,13 @@ Failed: error -41: function is not supported for DFA matching
+     a\=dfa
+ Failed: error -63: heap limit exceeded
+ 
++# Whole-pattern recursion must preserve alternative match lengths.
++
++/(?:b(?R)a|a+)/
++    baa
++ 0: baa
++    baaa
++ 0: baaa
++ 1: baa
++
+ # End of testinput6

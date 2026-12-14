@@ -1,0 +1,407 @@
+commit 41dcc3d8f03a24369b42246f280c2a5fa82ddfa4
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Sat Dec 5 17:18:28 2026 +0000
+
+    Backport of pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch
+    
+    Cherry-pick of 5827ef5d69ed272ffccbbf615d6be994dfb1a710
+    
+    Fix multiline ^ decoding UTF before the checked part of the subject (#1132)
+    
+    With NEWLINE_ANY or NEWLINE_ANYCRLF in UTF mode, the multiline ^ check in
+    the interpreter and DFA used BACKCHAR and GETCHAR on the character before the
+    current position, even when that character lay before check_subject and had
+    never been UTF-checked. An unchecked continuation byte or low surrogate made
+    BACKCHAR walk off the front of the subject, and an unchecked lead byte made
+    GETCHAR read past its end. With PCRE2_MATCH_INVALID_UTF the same happened at
+    the start of every fragment that follows invalid code units.
+    
+    WAS_NEWLINE now passes check_subject to was_newline() in place of the start
+    of the subject, as extuni() already does, so nothing before check_subject is
+    inspected. ^ therefore never matches at check_subject itself when that is
+    after the start of the subject, including at a fragment boundary. Fixed
+    newline types are still checked inline against the start of the subject.
+    
+    JIT does not yet have this bound, so it can still find a newline before
+    check_subject. The pcre2_jit_test case that compares the two engines on
+    such a subject is marked F_DIFF.
+
+diff --git a/src/pcre2_dfa_match.c b/src/pcre2_dfa_match.c
+index 9e17613c..b7347c1b 100644
+--- a/src/pcre2_dfa_match.c
++++ b/src/pcre2_dfa_match.c
+@@ -79,6 +79,7 @@ in others, so I abandoned this code. */
+ #define NLBLOCK mb             /* Block containing newline information */
+ #define PSSTART start_subject  /* Field containing processed string start */
+ #define PSEND   end_subject    /* Field containing processed string end */
++#define PSCHECK check_subject  /* Field containing UTF-checked string start */
+ 
+ #define PUBLIC_DFA_MATCH_OPTIONS \
+   (PCRE2_ANCHORED|PCRE2_ENDANCHORED|PCRE2_NOTBOL|PCRE2_NOTEOL|PCRE2_NOTEMPTY| \
+diff --git a/src/pcre2_internal.h b/src/pcre2_internal.h
+index 930c745b..bda5b3d8 100644
+--- a/src/pcre2_internal.h
++++ b/src/pcre2_internal.h
+@@ -462,7 +462,10 @@ PCRE (both APIs) for a long time. */
+ "any" and "anycrlf" at present). The following macros are used to package up
+ testing for newlines. NLBLOCK, PSSTART, and PSEND are defined in the various
+ modules to indicate in which datablock the parameters exist, and what the
+-start/end of string field names are. */
++start/end of string field names are. Modules that use WAS_NEWLINE also define
++PSCHECK, the start of the UTF-checked part of the string. A newline other than a
++fixed one may be a multi-code-unit character, so WAS_NEWLINE does not look for
++one before PSCHECK. */
+ 
+ #define NLTYPE_FIXED    0     /* Newline is a fixed length string */
+ #define NLTYPE_ANY      1     /* Newline is any Unicode line ending */
+@@ -486,8 +489,8 @@ start/end of string field names are. */
+ 
+ #define WAS_NEWLINE(p) \
+   ((NLBLOCK->nltype != NLTYPE_FIXED)? \
+-    ((p) > NLBLOCK->PSSTART && \
+-     PRIV(was_newline)((p), NLBLOCK->nltype, NLBLOCK->PSSTART, \
++    ((p) > NLBLOCK->PSCHECK && \
++     PRIV(was_newline)((p), NLBLOCK->nltype, NLBLOCK->PSCHECK, \
+        &(NLBLOCK->nllen), utf)) \
+     : \
+     ((p) >= NLBLOCK->PSSTART + NLBLOCK->nllen && \
+diff --git a/src/pcre2_jit_test.c b/src/pcre2_jit_test.c
+index dda52e72..b5982bbc 100644
+--- a/src/pcre2_jit_test.c
++++ b/src/pcre2_jit_test.c
+@@ -459,7 +459,9 @@ static struct regression_test_case regression_test_cases[] = {
+ 	{ M, PCRE2_NEWLINE_CR, 0, 0, "\\W{0,2}[^#]{3}", "\r\n#....." },
+ 	{ M, PCRE2_NEWLINE_CRLF, 0, 0, "\\W{1,3}[^#]", "\r\n##...." },
+ 	{ MU, A, PCRE2_NO_UTF_CHECK, 1, "^.a", "\n\x80\nxa" },
+-	{ MU, A, 0, 1, "^", "\r\n" },
++	/* The interpreter does not look for a newline before the UTF-checked part of
++	the subject, but JIT does, so the results differ. */
++	{ MU, A, 0, 1 | F_DIFF, "^", "\r\n" },
+ 	{ M, PCRE2_NEWLINE_CRLF, 0, 1 | F_NOMATCH, "^", "\r\n" },
+ 	{ M, PCRE2_NEWLINE_CRLF, 0, 1, "^", "\r\na" },
+ 
+diff --git a/src/pcre2_match.c b/src/pcre2_match.c
+index 69ee4108..d3d7b8f4 100644
+--- a/src/pcre2_match.c
++++ b/src/pcre2_match.c
+@@ -63,6 +63,7 @@ information, and fields within it. */
+ #define NLBLOCK mb              /* Block containing newline information */
+ #define PSSTART start_subject   /* Field containing processed string start */
+ #define PSEND   end_subject     /* Field containing processed string end */
++#define PSCHECK check_subject   /* Field containing UTF-checked string start */
+ 
+ #define RECURSE_UNSET 0xffffffffu  /* Bigger than max group number */
+ 
+diff --git a/src/pcre2_newline.c b/src/pcre2_newline.c
+index a7c92992..2d4a948f 100644
+--- a/src/pcre2_newline.c
++++ b/src/pcre2_newline.c
+@@ -149,12 +149,12 @@ else switch(c)
+ /* This function is called only via the WAS_NEWLINE macro, which does so only
+ when the newline type is NLTYPE_ANY or NLTYPE_ANYCRLF. The case of a fixed
+ newline (NLTYPE_FIXED) is handled inline. It is guaranteed that the initial
+-value of ptr is greater than the start of the string that is being processed.
++value of ptr is greater than checkptr. Nothing before checkptr is inspected.
+ 
+ Arguments:
+   ptr          pointer to possible newline
+   type         the newline type
+-  startptr     pointer to the start of the string
++  checkptr     pointer to start of validated subject
+   lenptr       where to return the length
+   utf          TRUE if in utf mode
+ 
+@@ -162,7 +162,7 @@ Returns:       TRUE or FALSE
+ */
+ 
+ BOOL
+-PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR startptr,
++PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR checkptr,
+   uint32_t *lenptr, BOOL utf)
+ {
+ uint32_t c;
+@@ -183,7 +183,7 @@ c = *ptr;
+ if (type == NLTYPE_ANYCRLF) switch(c)
+   {
+   case CHAR_LF:
+-  *lenptr = (ptr > startptr && ptr[-1] == CHAR_CR)? 2 : 1;
++  *lenptr = (ptr > checkptr && ptr[-1] == CHAR_CR)? 2 : 1;
+   return TRUE;
+ 
+   case CHAR_CR:
+@@ -199,7 +199,7 @@ if (type == NLTYPE_ANYCRLF) switch(c)
+ else switch(c)
+   {
+   case CHAR_LF:
+-  *lenptr = (ptr > startptr && ptr[-1] == CHAR_CR)? 2 : 1;
++  *lenptr = (ptr > checkptr && ptr[-1] == CHAR_CR)? 2 : 1;
+   return TRUE;
+ 
+ #ifdef EBCDIC
+diff --git a/testdata/testinput10 b/testdata/testinput10
+index bfa9dad8..f16e4223 100644
+--- a/testdata/testinput10
++++ b/testdata/testinput10
+@@ -741,4 +741,24 @@
+ /[\x00-\x2f\x11-\xff]{4,}/B,utf
+     abcd
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x80a\=offset=1,no_jit
++    \x80\x80a\=offset=2,no_jit
++
++/^/m,utf,newline=anycrlf
++    \x80a\=offset=1,no_jit
++
++/^/m,alt_circumflex,utf,newline=any
++    \xf0\=offset=1,no_jit
++
++/(?<=^a)x/m,utf,newline=any
++    \x80ax\=offset=2,no_jit
++
++/^a/m,utf,newline=any,match_invalid_utf
++    \x80a
++    \x80\x80a
++
+ # End of testinput10
+diff --git a/testdata/testinput12 b/testdata/testinput12
+index c4a89a26..4f8bd9f4 100644
+--- a/testdata/testinput12
++++ b/testdata/testinput12
+@@ -743,4 +743,19 @@
+ 
+ # --------------------------------------------------------- 
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x{dc00}a\=offset=1,no_jit
++
++/^/m,utf,newline=anycrlf
++    \x{dc00}a\=offset=1,no_jit
++
++/(?<=^a)x/m,utf,newline=any
++    \x{dc00}ax\=offset=2,no_jit
++
++/^a/m,utf,newline=any,match_invalid_utf
++    \x{dc00}a
++
+ # End of testinput12
+diff --git a/testdata/testinput14 b/testdata/testinput14
+index 597eb1ba..48b2515a 100644
+--- a/testdata/testinput14
++++ b/testdata/testinput14
+@@ -110,6 +110,21 @@
+     \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
+     \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x80a\=offset=1
++    \x{dc00}a\=offset=1
++
++/^/m,utf,newline=anycrlf
++    \x80a\=offset=1
++    \x{dc00}a\=offset=1
++
++/(?<=^a)x/m,utf,newline=any
++    \x80ax\=offset=2
++    \x{dc00}ax\=offset=2
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14
+diff --git a/testdata/testoutput10 b/testdata/testoutput10
+index 9e124e2b..7bda2ff3 100644
+--- a/testdata/testoutput10
++++ b/testdata/testoutput10
+@@ -2080,4 +2080,31 @@ Failed: error -57 at offset 4 in replacement: bad escape sequence in replacement
+     abcd
+  0: abcd
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x80a\=offset=1,no_jit
++No match
++    \x80\x80a\=offset=2,no_jit
++No match
++
++/^/m,utf,newline=anycrlf
++    \x80a\=offset=1,no_jit
++No match
++
++/^/m,alt_circumflex,utf,newline=any
++    \xf0\=offset=1,no_jit
++No match
++
++/(?<=^a)x/m,utf,newline=any
++    \x80ax\=offset=2,no_jit
++No match
++
++/^a/m,utf,newline=any,match_invalid_utf
++    \x80a
++No match
++    \x80\x80a
++No match
++
+ # End of testinput10
+diff --git a/testdata/testoutput12-16 b/testdata/testoutput12-16
+index b0676a19..c0197136 100644
+--- a/testdata/testoutput12-16
++++ b/testdata/testoutput12-16
+@@ -2104,4 +2104,23 @@ No match
+ 
+ # --------------------------------------------------------- 
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x{dc00}a\=offset=1,no_jit
++No match
++
++/^/m,utf,newline=anycrlf
++    \x{dc00}a\=offset=1,no_jit
++No match
++
++/(?<=^a)x/m,utf,newline=any
++    \x{dc00}ax\=offset=2,no_jit
++No match
++
++/^a/m,utf,newline=any,match_invalid_utf
++    \x{dc00}a
++No match
++
+ # End of testinput12
+diff --git a/testdata/testoutput12-32 b/testdata/testoutput12-32
+index a97051a6..9b2caa5c 100644
+--- a/testdata/testoutput12-32
++++ b/testdata/testoutput12-32
+@@ -2089,4 +2089,23 @@ No match
+ 
+ # --------------------------------------------------------- 
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x{dc00}a\=offset=1,no_jit
++No match
++
++/^/m,utf,newline=anycrlf
++    \x{dc00}a\=offset=1,no_jit
++No match
++
++/(?<=^a)x/m,utf,newline=any
++    \x{dc00}ax\=offset=2,no_jit
++No match
++
++/^a/m,utf,newline=any,match_invalid_utf
++    \x{dc00}a
++No match
++
+ # End of testinput12
+diff --git a/testdata/testoutput14-16 b/testdata/testoutput14-16
+index c3d4558c..6bfff1f6 100644
+--- a/testdata/testoutput14-16
++++ b/testdata/testoutput14-16
+@@ -172,6 +172,27 @@ No match
+     \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
+  0: \x{1f1e7}
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x80a\=offset=1
++No match
++    \x{dc00}a\=offset=1
++No match
++
++/^/m,utf,newline=anycrlf
++    \x80a\=offset=1
++No match
++    \x{dc00}a\=offset=1
++No match
++
++/(?<=^a)x/m,utf,newline=any
++    \x80ax\=offset=2
++No match
++    \x{dc00}ax\=offset=2
++No match
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14
+diff --git a/testdata/testoutput14-32 b/testdata/testoutput14-32
+index 0d1ea212..7c21e90e 100644
+--- a/testdata/testoutput14-32
++++ b/testdata/testoutput14-32
+@@ -164,6 +164,27 @@ No match
+     \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
+ Failed: error -33: bad offset value
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x80a\=offset=1
++No match
++    \x{dc00}a\=offset=1
++No match
++
++/^/m,utf,newline=anycrlf
++    \x80a\=offset=1
++No match
++    \x{dc00}a\=offset=1
++No match
++
++/(?<=^a)x/m,utf,newline=any
++    \x80ax\=offset=2
++No match
++    \x{dc00}ax\=offset=2
++No match
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14
+diff --git a/testdata/testoutput14-8 b/testdata/testoutput14-8
+index 8e8735f2..afc70c62 100644
+--- a/testdata/testoutput14-8
++++ b/testdata/testoutput14-8
+@@ -180,6 +180,27 @@ Error -36 (bad UTF-8 offset)
+     \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
+  0: \x{1f1e6}\x{1f1e7}
+ 
++# Multiline ^ must not decode a character that starts before the UTF-checked
++# part of the subject.
++
++/^/m,utf,newline=any
++    \x80a\=offset=1
++No match
++    \x{dc00}a\=offset=1
++Error -36 (bad UTF-8 offset)
++
++/^/m,utf,newline=anycrlf
++    \x80a\=offset=1
++No match
++    \x{dc00}a\=offset=1
++Error -36 (bad UTF-8 offset)
++
++/(?<=^a)x/m,utf,newline=any
++    \x80ax\=offset=2
++No match
++    \x{dc00}ax\=offset=2
++Error -36 (bad UTF-8 offset)
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14

@@ -1,0 +1,1524 @@
+commit 5704d9be47a06f0822b07e2f25891fd2cce8b2d4
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Thu Dec 10 14:57:18 2026 +0000
+
+    Backport of pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch
+    
+    Cherry-pick of a1e1fc47256818d1fea77ee5103724b8c36b301b
+    
+    Fix heap corruption for assertion repeats of {65535,} (#1163)
+    
+    An open-ended repeat of an assertion is limited to one more than its
+    minimum. For a minimum of 65535, one more equals the internal
+    unlimited-repeat marker, so the last copy of the assertion reached the
+    unlimited-repeat code. That code changes the bracket's opcode by an offset
+    intended for ordinary groups. Applied to an assertion, the offset can
+    produce a different assertion type, an atomic, script-run, or plain group,
+    or a capture bracket.
+    
+    In the interpreter this could, depending on the assertion type, whether
+    its contents can match an empty string, and whether the repeat is
+    possessive:
+    
+     - write a capture outside the backtracking frame's capture vector, using
+       a capture number read from the assertion's operands (scan-substring,
+       and possessive non-atomic lookbehind);
+     - write through a NULL frame pointer (possessive negative lookbehind);
+     - otherwise give wrong results: inverted or always-failing assertions,
+       groups that consume input, match positions moving backwards, internal
+       errors, or looping until a resource limit.
+    
+    Limit {65535,} on an assertion to {65535}, and treat an assertion
+    reaching the unlimited-repeat code as an internal error.
+    
+    Add tests for every assertion type, with contents that always consume or
+    can match an empty string, and with greedy and possessive repeats.
+
+diff --git a/src/pcre2_compile.c b/src/pcre2_compile.c
+index f82f8c4c..7fd3eef1 100644
+--- a/src/pcre2_compile.c
++++ b/src/pcre2_compile.c
+@@ -7576,11 +7576,16 @@ for (;; pptr++)
+         always a bit pointless, since an assertion could be wrapped with a
+         repeated group to achieve the effect. General repetition is now
+         permitted, but if the maximum is unlimited it is set to one more than
+-        the minimum. */
++        the minimum. When the minimum is MAX_REPEAT_COUNT, one more would be
++        REPEAT_UNLIMITED, so the maximum is set equal to the minimum instead. An
++        assertion must never reach the unlimited repeat code below, which could
++        convert its opcode into a different kind of bracket. */
+ 
+         if (op_previous < OP_ONCE)    /* Assertion */
+           {
+-          if (repeat_max == REPEAT_UNLIMITED) repeat_max = repeat_min + 1;
++          if (repeat_max == REPEAT_UNLIMITED)
++            repeat_max = (repeat_min < MAX_REPEAT_COUNT)?
++              repeat_min + 1 : repeat_min;
+           }
+ 
+         /* The case of a zero minimum is special because of the need to stick
+@@ -7794,6 +7799,15 @@ for (;; pptr++)
+           PCRE2_UCHAR *ketcode = code - 1 - LINK_SIZE;
+           PCRE2_UCHAR *bracode = ketcode - GET(ketcode, 1);
+ 
++          /* LCOV_EXCL_START */
++          if (*bracode < OP_ONCE)
++            {
++            PCRE2_DEBUG_UNREACHABLE();
++            *errorcodeptr = ERR10;  /* Unlimited assertion repeat - internal error */
++            return 0;
++            }
++          /* LCOV_EXCL_STOP */
++
+           /* Convert possessive ONCE brackets to non-capturing */
+ 
+           if (*bracode == OP_ONCE && possessive_quantifier) *bracode = OP_BRA;
+diff --git a/testdata/testinput2 b/testdata/testinput2
+index e0109d88..f609eec1 100644
+--- a/testdata/testinput2
++++ b/testdata/testinput2
+@@ -8568,4 +8568,25 @@ a)"xI
+ /(?>a(){5462}b)|a/
+     a\=jitstack=1024
+ 
++# An open-ended assertion repeat below the ceiling permits one extra copy.
++# Each successful match must invoke its callout three times.
++
++/\A(?=(?C1)a){2,}.\z/
++    a
++
++/\A(?!(?C1)b){2,}.\z/
++    a
++
++/\A.(?<=(?C1)a){2,}\z/
++    a
++
++/\A.(?<!(?C1)b){2,}\z/
++    a
++
++/\A(?*(?C1)a){2,}.\z/
++    a
++
++/\A.(?<*(?C1)a){2,}\z/
++    a
++
+ # End of testinput2
+diff --git a/testdata/testinput8 b/testdata/testinput8
+index 550631db..e70015c3 100644
+--- a/testdata/testinput8
++++ b/testdata/testinput8
+@@ -186,4 +186,144 @@
+ 
+ /\[()]{65535}/expand
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++    x\=no_jit
++
++/(?=(x)){65535,}x/
++    x
++\= Expect no match
++    y
++
++/(?!(y)){65535,}./
++    x
++\= Expect no match
++    y
++
++/.(?<=(x)){65535,}/
++    x
++\= Expect no match
++    y
++
++/.(?<!(y)){65535,}/
++    x
++\= Expect no match
++    y
++
++/(*napla:(x)){65535,}x/
++    x
++\= Expect no match
++    y
++
++/.(*naplb:(x)){65535,}/
++    x
++\= Expect no match
++    y
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++    aab
++\= Expect no match
++    ab
++
++/^(?!x?$){65535,}./
++    ab
++\= Expect no match
++    x
++
++/a(?<=x?){65535,}b/
++    ab
++\= Expect no match
++    ac
++
++/(?<!\b){65535,}b/
++    ab
++\= Expect no match
++    b
++
++/(*napla:x?){65535,}y/
++    xy\=match_limit=1000000,heap_limit=20000
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++
++/a(*naplb:x?){65535,}ab/
++    aab
++\= Expect no match
++    ab
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++    x
++\= Expect no match
++    y
++
++/(?!y){65535,}+./
++    x
++\= Expect no match
++    y
++
++/.(?<=(x)){65535,}+/
++    x
++\= Expect no match
++    y
++
++/.(?<!y){65535,}+/
++    x
++\= Expect no match
++    y
++
++/(*napla:(x)){65535,}+x/
++    x
++\= Expect no match
++    y
++
++/.(*naplb:(x)){65535,}+/
++    x
++\= Expect no match
++    y
++
++/(x)(*scs:(1)x){65535,}+/
++    x\=no_jit
++\= Expect no match
++    y\=no_jit
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++    aab
++\= Expect no match
++    ab
++
++/^(?!x?$){65535,}+./
++    ab
++\= Expect no match
++    x
++
++/a(?<=x?){65535,}+b/
++    ab
++\= Expect no match
++    ac
++
++/(?<!\b){65535,}+b/
++    ab
++\= Expect no match
++    b
++
++/(*napla:x?){65535,}+y/
++    xy
++\= Expect no match
++    x
++
++/a(*naplb:x?){65535,}+b/
++    ab
++\= Expect no match
++    ac
++
++/(x)(*scs:(1)|){65535,}+/
++    x\=no_jit
++
+ # End of testinput8
+diff --git a/testdata/testoutput2 b/testdata/testoutput2
+index 7bdc0b07..57bb761b 100644
+--- a/testdata/testoutput2
++++ b/testdata/testoutput2
+@@ -24240,6 +24240,57 @@ Failed: error -76 at offset 3 in replacement: replacement $' or $_ not supported
+     a\=jitstack=1024
+  0: a
+ 
++# An open-ended assertion repeat below the ceiling permits one extra copy.
++# Each successful match must invoke its callout three times.
++
++/\A(?=(?C1)a){2,}.\z/
++    a
++--->a
++  1 ^     a
++  1 ^     a
++  1 ^     a
++ 0: a
++
++/\A(?!(?C1)b){2,}.\z/
++    a
++--->a
++  1 ^     b
++  1 ^     b
++  1 ^     b
++ 0: a
++
++/\A.(?<=(?C1)a){2,}\z/
++    a
++--->a
++  1 ^     a
++  1 ^     a
++  1 ^     a
++ 0: a
++
++/\A.(?<!(?C1)b){2,}\z/
++    a
++--->a
++  1 ^     b
++  1 ^     b
++  1 ^     b
++ 0: a
++
++/\A(?*(?C1)a){2,}.\z/
++    a
++--->a
++  1 ^     a
++  1 ^     a
++  1 ^     a
++ 0: a
++
++/\A.(?<*(?C1)a){2,}\z/
++    a
++--->a
++  1 ^     a
++  1 ^     a
++  1 ^     a
++ 0: a
++
+ # End of testinput2
+ Error -80: PCRE2_ERROR_BADDATA (unknown error number)
+ Error -62: bad serialized data
+diff --git a/testdata/testoutput8-16-2 b/testdata/testoutput8-16-2
+index c16e4664..e0ab744a 100644
+--- a/testdata/testoutput8-16-2
++++ b/testdata/testoutput8-16-2
+@@ -1022,4 +1022,171 @@ Failed: error 114 at offset 509: missing closing parenthesis
+ /\[()]{65535}/expand
+ Failed: error 120 at offset 0: regular expression is too large
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x\=no_jit
++
++/(?=(x)){65535,}x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(?!(y)){65535,}./
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<=(x)){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<!(y)){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(*napla:(x)){65535,}x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(*naplb:(x)){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++Failed: error 120 at offset 0: regular expression is too large
++    aab
++\= Expect no match
++    ab
++
++/^(?!x?$){65535,}./
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    x
++
++/a(?<=x?){65535,}b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    ac
++
++/(?<!\b){65535,}b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    b
++
++/(*napla:x?){65535,}y/
++Failed: error 120 at offset 0: regular expression is too large
++    xy\=match_limit=1000000,heap_limit=20000
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++
++/a(*naplb:x?){65535,}ab/
++Failed: error 120 at offset 0: regular expression is too large
++    aab
++\= Expect no match
++    ab
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(?!y){65535,}+./
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<=(x)){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<!y){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(*napla:(x)){65535,}+x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(*naplb:(x)){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(x)(*scs:(1)x){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x\=no_jit
++\= Expect no match
++    y\=no_jit
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++Failed: error 120 at offset 0: regular expression is too large
++    aab
++\= Expect no match
++    ab
++
++/^(?!x?$){65535,}+./
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    x
++
++/a(?<=x?){65535,}+b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    ac
++
++/(?<!\b){65535,}+b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    b
++
++/(*napla:x?){65535,}+y/
++Failed: error 120 at offset 0: regular expression is too large
++    xy
++\= Expect no match
++    x
++
++/a(*naplb:x?){65535,}+b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    ac
++
++/(x)(*scs:(1)|){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x\=no_jit
++
+ # End of testinput8
+diff --git a/testdata/testoutput8-16-4 b/testdata/testoutput8-16-4
+index e3f30dfa..973aedb0 100644
+--- a/testdata/testoutput8-16-4
++++ b/testdata/testoutput8-16-4
+@@ -1019,4 +1019,209 @@ Failed: error 114 at offset 509: missing closing parenthesis
+ 
+ /\[()]{65535}/expand
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++    x\=no_jit
++ 0: x
++ 1: x
++
++/(?=(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!(y)){65535,}./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!(y)){65535,}/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}y/
++    xy\=match_limit=1000000,heap_limit=20000
++ 0: y
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++No match
++
++/a(*naplb:x?){65535,}ab/
++    aab
++ 0: aab
++\= Expect no match
++    ab
++No match
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!y){65535,}+./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!y){65535,}+/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(x)(*scs:(1)x){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++\= Expect no match
++    y\=no_jit
++No match
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}+./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}+b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}+y/
++    xy
++ 0: y
++\= Expect no match
++    x
++No match
++
++/a(*naplb:x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(x)(*scs:(1)|){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++
+ # End of testinput8
+diff --git a/testdata/testoutput8-32-4 b/testdata/testoutput8-32-4
+index 76486540..3e8d7f38 100644
+--- a/testdata/testoutput8-32-4
++++ b/testdata/testoutput8-32-4
+@@ -1019,4 +1019,209 @@ Failed: error 114 at offset 509: missing closing parenthesis
+ 
+ /\[()]{65535}/expand
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++    x\=no_jit
++ 0: x
++ 1: x
++
++/(?=(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!(y)){65535,}./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!(y)){65535,}/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}y/
++    xy\=match_limit=1000000,heap_limit=20000
++ 0: y
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++No match
++
++/a(*naplb:x?){65535,}ab/
++    aab
++ 0: aab
++\= Expect no match
++    ab
++No match
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!y){65535,}+./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!y){65535,}+/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(x)(*scs:(1)x){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++\= Expect no match
++    y\=no_jit
++No match
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}+./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}+b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}+y/
++    xy
++ 0: y
++\= Expect no match
++    x
++No match
++
++/a(*naplb:x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(x)(*scs:(1)|){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++
+ # End of testinput8
+diff --git a/testdata/testoutput8-8-2 b/testdata/testoutput8-8-2
+index 23da6cbb..11bde552 100644
+--- a/testdata/testoutput8-8-2
++++ b/testdata/testoutput8-8-2
+@@ -1022,4 +1022,171 @@ Failed: error 114 at offset 509: missing closing parenthesis
+ /\[()]{65535}/expand
+ Failed: error 120 at offset 0: regular expression is too large
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x\=no_jit
++
++/(?=(x)){65535,}x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(?!(y)){65535,}./
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<=(x)){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<!(y)){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(*napla:(x)){65535,}x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(*naplb:(x)){65535,}/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++Failed: error 120 at offset 0: regular expression is too large
++    aab
++\= Expect no match
++    ab
++
++/^(?!x?$){65535,}./
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    x
++
++/a(?<=x?){65535,}b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    ac
++
++/(?<!\b){65535,}b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    b
++
++/(*napla:x?){65535,}y/
++Failed: error 120 at offset 0: regular expression is too large
++    xy\=match_limit=1000000,heap_limit=20000
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++
++/a(*naplb:x?){65535,}ab/
++Failed: error 120 at offset 0: regular expression is too large
++    aab
++\= Expect no match
++    ab
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(?!y){65535,}+./
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<=(x)){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(?<!y){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(*napla:(x)){65535,}+x/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/.(*naplb:(x)){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x
++\= Expect no match
++    y
++
++/(x)(*scs:(1)x){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x\=no_jit
++\= Expect no match
++    y\=no_jit
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++Failed: error 120 at offset 0: regular expression is too large
++    aab
++\= Expect no match
++    ab
++
++/^(?!x?$){65535,}+./
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    x
++
++/a(?<=x?){65535,}+b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    ac
++
++/(?<!\b){65535,}+b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    b
++
++/(*napla:x?){65535,}+y/
++Failed: error 120 at offset 0: regular expression is too large
++    xy
++\= Expect no match
++    x
++
++/a(*naplb:x?){65535,}+b/
++Failed: error 120 at offset 0: regular expression is too large
++    ab
++\= Expect no match
++    ac
++
++/(x)(*scs:(1)|){65535,}+/
++Failed: error 120 at offset 0: regular expression is too large
++    x\=no_jit
++
+ # End of testinput8
+diff --git a/testdata/testoutput8-8-3 b/testdata/testoutput8-8-3
+index 0fa59f95..a7124c32 100644
+--- a/testdata/testoutput8-8-3
++++ b/testdata/testoutput8-8-3
+@@ -1019,4 +1019,209 @@ Failed: error 114 at offset 509: missing closing parenthesis
+ 
+ /\[()]{65535}/expand
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++    x\=no_jit
++ 0: x
++ 1: x
++
++/(?=(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!(y)){65535,}./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!(y)){65535,}/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}y/
++    xy\=match_limit=1000000,heap_limit=20000
++ 0: y
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++No match
++
++/a(*naplb:x?){65535,}ab/
++    aab
++ 0: aab
++\= Expect no match
++    ab
++No match
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!y){65535,}+./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!y){65535,}+/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(x)(*scs:(1)x){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++\= Expect no match
++    y\=no_jit
++No match
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}+./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}+b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}+y/
++    xy
++ 0: y
++\= Expect no match
++    x
++No match
++
++/a(*naplb:x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(x)(*scs:(1)|){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++
+ # End of testinput8
+diff --git a/testdata/testoutput8-8-4 b/testdata/testoutput8-8-4
+index c6adb165..26ab69da 100644
+--- a/testdata/testoutput8-8-4
++++ b/testdata/testoutput8-8-4
+@@ -1019,4 +1019,209 @@ Failed: error 114 at offset 509: missing closing parenthesis
+ 
+ /\[()]{65535}/expand
+ 
++# An assertion quantified {65535,} must remain an assertion. This fits only when
++# a compiled pattern may exceed 65535 code units.
++
++/(x)(*scs:(1)|){65535,}/
++    x\=no_jit
++ 0: x
++ 1: x
++
++/(?=(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!(y)){65535,}./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!(y)){65535,}/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++# Assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}y/
++    xy\=match_limit=1000000,heap_limit=20000
++ 0: y
++\= Expect no match
++    x\=match_limit=1000000,heap_limit=20000
++No match
++
++/a(*naplb:x?){65535,}ab/
++    aab
++ 0: aab
++\= Expect no match
++    ab
++No match
++
++# Possessive repeats
++
++/(?=(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(?!y){65535,}+./
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/.(?<=(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(?<!y){65535,}+/
++    x
++ 0: x
++\= Expect no match
++    y
++No match
++
++/(*napla:(x)){65535,}+x/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/.(*naplb:(x)){65535,}+/
++    x
++ 0: x
++ 1: x
++\= Expect no match
++    y
++No match
++
++/(x)(*scs:(1)x){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++\= Expect no match
++    y\=no_jit
++No match
++
++# Possessive repeats of assertions whose contents can match an empty string
++
++/^(?=(a?)){65535,}+a\1b/
++    aab
++ 0: aab
++ 1: a
++\= Expect no match
++    ab
++No match
++
++/^(?!x?$){65535,}+./
++    ab
++ 0: a
++\= Expect no match
++    x
++No match
++
++/a(?<=x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(?<!\b){65535,}+b/
++    ab
++ 0: b
++\= Expect no match
++    b
++No match
++
++/(*napla:x?){65535,}+y/
++    xy
++ 0: y
++\= Expect no match
++    x
++No match
++
++/a(*naplb:x?){65535,}+b/
++    ab
++ 0: ab
++\= Expect no match
++    ac
++No match
++
++/(x)(*scs:(1)|){65535,}+/
++    x\=no_jit
++ 0: x
++ 1: x
++
+ # End of testinput8

@@ -560,6 +560,9 @@ Patches introduced:
 
 ### PCRE2 10.50 14-December-2026
 
+The patches below are dumps of the backport commits on `release/pcre2-10.49`,
+because the source code was reformatted after 10.49.
+
 Patches introduced:
 * `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`: Fixes JIT false
   negatives in the 16-bit and 32-bit libraries for patterns starting with a

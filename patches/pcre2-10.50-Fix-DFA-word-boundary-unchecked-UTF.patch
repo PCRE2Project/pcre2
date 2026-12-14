@@ -1,0 +1,192 @@
+commit a3437597f98428117065e40d3986784dea744fc7
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Sat Dec 5 19:16:26 2026 +0000
+
+    Backport of pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch
+    
+    Cherry-pick of 931785d3c6e62a59df92a5aacfa12867721058e4
+    
+    Fix DFA \b and lookbehinds reading UTF before the checked subject (#1133)
+    
+    In UTF mode, pcre2_dfa_match() checks UTF only from the longest lookbehind
+    before the start offset. Two DFA paths went further back than that:
+    
+    - \b and \B decoded the previous character whenever the current position was
+      after the start of the subject. When a lookbehind had brought the position
+      back to check_subject, an unchecked continuation byte or low surrogate made
+      BACKCHAR walk off the front of the subject.
+    
+    - Stepping back for a lookbehind was bounded only by the start of the
+      subject. Nested lookbehinds can need more than the longest single
+      lookbehind, so characters before check_subject were then decoded, and an
+      unchecked lead byte made the forward decode read past the end.
+    
+    Bound both by check_subject, as the interpreter already does.
+
+diff --git a/src/pcre2_dfa_match.c b/src/pcre2_dfa_match.c
+index b7347c1b..6cdf6b3b 100644
+--- a/src/pcre2_dfa_match.c
++++ b/src/pcre2_dfa_match.c
+@@ -640,7 +640,9 @@ if (*this_start_code == OP_ASSERTBACK || *this_start_code == OP_ASSERTBACK_NOT)
+   while (*end_code == OP_ALT);
+ 
+   /* If we can't go back the amount required for the longest lookbehind
+-  pattern, go back as far as we can; some alternatives may still be viable. */
++  pattern, go back as far as we can; some alternatives may still be viable.
++  In UTF mode, characters before check_subject have not been UTF-checked, so
++  we cannot go back past it. */
+ 
+ #ifdef SUPPORT_UNICODE
+   /* In character mode we have to step back character by character */
+@@ -649,9 +651,9 @@ if (*this_start_code == OP_ASSERTBACK || *this_start_code == OP_ASSERTBACK_NOT)
+     {
+     for (gone_back = 0; gone_back < max_back; gone_back++)
+       {
+-      if (current_subject <= start_subject) break;
++      if (current_subject <= mb->check_subject) break;
+       current_subject--;
+-      ACROSSCHAR(current_subject > start_subject, current_subject,
++      ACROSSCHAR(current_subject > mb->check_subject, current_subject,
+         current_subject--);
+       }
+     }
+@@ -1135,7 +1137,9 @@ for (;;)
+         {
+         int left_word, right_word;
+ 
+-        if (ptr > start_subject)
++        /* Characters before check_subject have not been UTF-checked. */
++
++        if (ptr > mb->check_subject)
+           {
+           PCRE2_SPTR temp = ptr - 1;
+           if (temp < mb->start_used_ptr) mb->start_used_ptr = temp;
+diff --git a/testdata/testinput14 b/testdata/testinput14
+index 48b2515a..9b70e3c3 100644
+--- a/testdata/testinput14
++++ b/testdata/testinput14
+@@ -103,6 +103,22 @@
+ \= Expect no match
+     Kk\x{ffffffff}\x{ffffffff}\x{ffffffff}Z
+ 
++# \b and lookbehinds do not inspect characters before the UTF-checked part of
++# the subject.
++
++/(?<=\ba)x/utf
++    \x80ax\=offset=2
++    \x{dc00}ax\=offset=2
++
++/(?<=\ba)x/utf,ucp
++    \x80ax\=offset=2
++    \x{dc00}ax\=offset=2
++
++/(?<=(?<=.)b)c/utf
++    \x80bc\=offset=2
++    \x{dc00}bc\=offset=2
++    \xf0bc\=offset=2
++
+ # \X inspects regional indicators before the UTF-checked part of the subject.
+ 
+ /\X/utf
+diff --git a/testdata/testoutput14-16 b/testdata/testoutput14-16
+index 6bfff1f6..ed7dc025 100644
+--- a/testdata/testoutput14-16
++++ b/testdata/testoutput14-16
+@@ -162,6 +162,29 @@ Failed: error 134 at offset 12: character code point value in \x{} or \o{} is to
+ ** Truncation will probably give the wrong result.
+ No match
+ 
++# \b and lookbehinds do not inspect characters before the UTF-checked part of
++# the subject.
++
++/(?<=\ba)x/utf
++    \x80ax\=offset=2
++ 0: x
++    \x{dc00}ax\=offset=2
++ 0: x
++
++/(?<=\ba)x/utf,ucp
++    \x80ax\=offset=2
++ 0: x
++    \x{dc00}ax\=offset=2
++ 0: x
++
++/(?<=(?<=.)b)c/utf
++    \x80bc\=offset=2
++No match
++    \x{dc00}bc\=offset=2
++No match
++    \xf0bc\=offset=2
++No match
++
+ # \X inspects regional indicators before the UTF-checked part of the subject.
+ 
+ /\X/utf
+diff --git a/testdata/testoutput14-32 b/testdata/testoutput14-32
+index 7c21e90e..a53b1f38 100644
+--- a/testdata/testoutput14-32
++++ b/testdata/testoutput14-32
+@@ -154,6 +154,29 @@ No match
+     Kk\x{ffffffff}\x{ffffffff}\x{ffffffff}Z
+ No match
+ 
++# \b and lookbehinds do not inspect characters before the UTF-checked part of
++# the subject.
++
++/(?<=\ba)x/utf
++    \x80ax\=offset=2
++ 0: x
++    \x{dc00}ax\=offset=2
++ 0: x
++
++/(?<=\ba)x/utf,ucp
++    \x80ax\=offset=2
++ 0: x
++    \x{dc00}ax\=offset=2
++ 0: x
++
++/(?<=(?<=.)b)c/utf
++    \x80bc\=offset=2
++No match
++    \x{dc00}bc\=offset=2
++No match
++    \xf0bc\=offset=2
++No match
++
+ # \X inspects regional indicators before the UTF-checked part of the subject.
+ 
+ /\X/utf
+diff --git a/testdata/testoutput14-8 b/testdata/testoutput14-8
+index afc70c62..d39af875 100644
+--- a/testdata/testoutput14-8
++++ b/testdata/testoutput14-8
+@@ -170,6 +170,29 @@ Failed: error 134 at offset 12: character code point value in \x{} or \o{} is to
+ ** Truncation will probably give the wrong result.
+ No match
+ 
++# \b and lookbehinds do not inspect characters before the UTF-checked part of
++# the subject.
++
++/(?<=\ba)x/utf
++    \x80ax\=offset=2
++ 0: x
++    \x{dc00}ax\=offset=2
++Error -36 (bad UTF-8 offset)
++
++/(?<=\ba)x/utf,ucp
++    \x80ax\=offset=2
++ 0: x
++    \x{dc00}ax\=offset=2
++Error -36 (bad UTF-8 offset)
++
++/(?<=(?<=.)b)c/utf
++    \x80bc\=offset=2
++No match
++    \x{dc00}bc\=offset=2
++Error -36 (bad UTF-8 offset)
++    \xf0bc\=offset=2
++No match
++
+ # \X inspects regional indicators before the UTF-checked part of the subject.
+ 
+ /\X/utf

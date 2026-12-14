@@ -458,7 +458,26 @@ EXTRA_DIST += \
   patches/pcre2-10.48-Fix-scan-prefix-repeat-reset.patch \
   patches/pcre2-10.48-Keep-escape-error-offset-in-pattern.patch \
   patches/pcre2-10.48-Write-serialization-padding.patch \
-  patches/pcre2-10.49-Fix-large-stack-allocation.patch
+  patches/pcre2-10.49-Fix-large-stack-allocation.patch \
+  patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch \
+  patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch \
+  patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch \
+  patches/pcre2-10.50-Fix-JIT-backreference-locals-size.patch \
+  patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch \
+  patches/pcre2-10.50-Fix-JIT-possessive-capture-frames.patch \
+  patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch \
+  patches/pcre2-10.50-Fix-JIT-wrong-type-cast.patch \
+  patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch \
+  patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch \
+  patches/pcre2-10.50-Fix-class-range-list-sizing.patch \
+  patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch \
+  patches/pcre2-10.50-Fix-recurse-capture-list-sizing.patch \
+  patches/pcre2-10.50-Fix-repeat-reset-after-alternatives.patch \
+  patches/pcre2-10.50-Fix-substitute-matched-free.patch \
+  patches/pcre2-10.50-Fix-substring-list-sizing.patch \
+  patches/pcre2-10.50-Handle-negative-callout-returns.patch \
+  patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch \
+  patches/pcre2-10.50-Preserve-match-data-in-substitute.patch
 
 # These are support files for building with Bazel or Zig
 

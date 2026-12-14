@@ -1,0 +1,66 @@
+commit de772ccd4e2d4e1786bbe4c31f7cf669f2a243e2
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Mon Nov 16 20:26:53 2026 +0000
+
+    Backport of pcre2-10.50-Preserve-match-data-in-substitute.patch
+    
+    Cherry-pick of 8e16965d323b7f07ce1be7f58d87d7ab547f935b
+    
+    pcre2_substitute: leave a caller's match data as pcre2_match() left it (#1088)
+    
+    When given a caller-supplied match data block (without
+    PCRE2_SUBSTITUTE_MATCHED), pcre2_substitute() overwrote match_data->rc with
+    its own return value: the number of substitutions, or a substitute-specific
+    error. However, the rc field in a match_data block has a very different
+    interpretation than the number of substitutions.
+    
+    Calling functions such as pcre2_substring_list_get() on the match data
+    block as modified by pcre2_substitute() would then return incorrect
+    results, possibly reading invalid pointers from the ovector.
+
+diff --git a/src/pcre2_substitute.c b/src/pcre2_substitute.c
+index 212ebe1b..cca62203 100644
+--- a/src/pcre2_substitute.c
++++ b/src/pcre2_substitute.c
+@@ -1765,8 +1765,11 @@ else
+   }
+ 
+ EXIT:
++/* Free our internal match data. Note that a caller-supplied match data block
++must be left exactly as the final call to pcre2_match() left it, as promised
++by our API contract. */
++
+ if (internal_match_data != NULL) pcre2_match_data_free(internal_match_data);
+-  else match_data->rc = rc;
+ return rc;
+ 
+ NOROOM:
+diff --git a/src/pcre2test_inc.h b/src/pcre2test_inc.h
+index 265e6848..2914b19b 100644
+--- a/src/pcre2test_inc.h
++++ b/src/pcre2test_inc.h
+@@ -6389,6 +6389,24 @@ rc = pcre2_substitute(subs_other_code, substitute_subject,
+   NULL, 0, replace_buf, &sizeval);
+ ASSERT(rc == PCRE2_ERROR_DIFFSUBSPATTERN, "pcre2_substitute(pattern)");
+ 
++/* A substitution that finds no match must leave the match data as
++pcre2_match() left it. */
++memcpy(substitute_subject, subject_abcz, sizeof(subject_abcz));
++rc = pcre2_match(test_compiled_code, substitute_subject, PCRE2_ZERO_TERMINATED,
++  0, 0, test_match_data, NULL);
++ASSERT(rc == 1, "pcre2_match()");
++sizeval = sizeof(replace_buf)/sizeof(*replace_buf);
++rc = pcre2_substitute(test_compiled_code, substitute_subject+3,
++  PCRE2_ZERO_TERMINATED, 0, 0, test_match_data, NULL, NULL, 0, replace_buf,
++  &sizeval);
++ASSERT(rc == 0, "pcre2_substitute(no match)");
++sizeval = sizeof(replace_buf)/sizeof(*replace_buf);
++rc = pcre2_substitute(test_compiled_code, substitute_subject+3,
++  PCRE2_ZERO_TERMINATED, 0, PCRE2_SUBSTITUTE_MATCHED, test_match_data, NULL,
++  NULL, 0, replace_buf, &sizeval);
++ASSERT(rc == 0 && sizeval == 1 && replace_buf[0] == CHAR_Z,
++  "pcre2_substitute(matched, after no match)");
++
+ /* -------------- pcre2_serialize_decode: three goto cleanup branches -------- */
+ 
+ {

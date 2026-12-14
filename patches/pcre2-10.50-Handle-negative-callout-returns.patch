@@ -1,0 +1,684 @@
+commit 3ad4e894020393f0929f95b4e1f3ce9925c1bb86
+Author: Nicholas Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Mon Dec 14 02:57:12 2026 +0000
+
+    Backport of pcre2-10.50-Handle-negative-callout-returns.patch
+    
+    Reimplementation of ca13f3b68a13fdefdd221e643cde3ab1ad34c7f9 for 10.49
+    
+    A negative value returned by a callout was passed back through the
+    interpreter and the DFA matcher as if it were one of their own codes. In the
+    interpreter, values from -999 to -993 were acted on as internal backtracking
+    codes, causing crashes, infinite loops, and wrong matches, and
+    PCRE2_ERROR_PARTIAL was handled as a partial match at the top level. In the
+    DFA matcher, PCRE2_ERROR_NOMATCH failed only the current assertion or
+    starting position, and PCRE2_ERROR_PARTIAL was reported as a partial match.
+    
+    When a callout returns a negative value, it is now saved in the match
+    block, and PCRE2_ERROR_CALLOUT is passed back inside the matcher instead. At
+    the top level, pcre2_match() and pcre2_dfa_match() return the saved value.
+    The documented behaviour is unchanged: any negative value abandons the match
+    and the matching function returns that value. The JIT is not changed.
+    
+    pcre2test shows a returned value that is not a PCRE2 error code as
+    "callout-defined error".
+
+diff --git a/src/pcre2_dfa_match.c b/src/pcre2_dfa_match.c
+index 8e9512c4..dae4aab7 100644
+--- a/src/pcre2_dfa_match.c
++++ b/src/pcre2_dfa_match.c
+@@ -354,7 +354,10 @@ Arguments:
+   extracode         extra code offset when called from condition
+   lengthptr         where to return the callout length
+ 
+-Returns:            the return from the callout
++Returns:            the return from the callout if it is not negative,
++                    PCRE2_ERROR_CALLOUT if it is negative (the value is saved
++                      in the match block, and is returned to the caller
++                      by pcre2_dfa_match()), or 0 if there is no callout
+ */
+ 
+ static int
+@@ -362,6 +365,7 @@ do_callout_dfa(PCRE2_SPTR code, PCRE2_SIZE *offsets, PCRE2_SPTR current_subject,
+   PCRE2_SPTR ptr, dfa_match_block *mb, PCRE2_SIZE extracode,
+   PCRE2_SIZE *lengthptr)
+ {
++int rc;
+ pcre2_callout_block *cb = mb->cb;
+ 
+ *lengthptr = (code[extracode] == OP_CALLOUT)?
+@@ -394,7 +398,13 @@ else
+   cb->callout_string_length = *lengthptr - (1 + 4*LINK_SIZE) - 2;
+   }
+ 
+-return (mb->callout)(cb, mb->callout_data);
++rc = (mb->callout)(cb, mb->callout_data);
++if (rc < 0)
++  {
++  mb->callout_rc = rc;
++  return PCRE2_ERROR_CALLOUT;
++  }
++return rc;
+ }
+ 
+ 
+@@ -3505,9 +3515,10 @@ firstline = !anchored && (re->overall_options & PCRE2_FIRSTLINE) != 0;
+ bumpalong_limit = end_subject;
+ 
+ /* Initialize and set up the fixed fields in the callout block, with a pointer
+-in the match block. */
++in the match block, which also saves a negative callout return. */
+ 
+ mb->cb = &cb;
++mb->callout_rc = 0;
+ cb.version = 2;
+ cb.subject = subject;
+ cb.subject_length = (PCRE2_SIZE)(end_subject - subject);
+@@ -4151,6 +4162,10 @@ while (rws->next != NULL)
+   mb->memctl.free(next, mb->memctl.memory_data);
+   }
+ 
++/* PCRE2_ERROR_CALLOUT is returned internally when a callout returns a negative
++value, which is saved in the match block and is returned instead. */
++
++if (rc == PCRE2_ERROR_CALLOUT) rc = mb->callout_rc;
+ match_data->rc = rc;
+ return rc;
+ }
+diff --git a/src/pcre2_intmodedep.h b/src/pcre2_intmodedep.h
+index 7075eef5..5d874ee3 100644
+--- a/src/pcre2_intmodedep.h
++++ b/src/pcre2_intmodedep.h
+@@ -1078,6 +1078,7 @@ typedef struct match_block {
+   pcre2_callout_block *cb;        /* Points to a callout block */
+   void  *callout_data;            /* To pass back to callouts */
+   int (*callout)(pcre2_callout_block *,void *);  /* Callout function or NULL */
++  int callout_rc;                 /* Negative return from a callout */
+ } match_block;
+ 
+ /* A similar structure is used for the same purpose by the DFA matching
+@@ -1107,6 +1108,7 @@ typedef struct dfa_match_block {
+   pcre2_callout_block *cb;        /* Points to a callout block */
+   void *callout_data;             /* To pass back to callouts */
+   int (*callout)(pcre2_callout_block *,void *);  /* Callout function or NULL */
++  int callout_rc;                 /* Negative return from a callout */
+   dfa_recursion_info *recursive;  /* Linked list of pattern recursion data */
+ } dfa_match_block;
+ 
+diff --git a/src/pcre2_match.c b/src/pcre2_match.c
+index 966576e1..69ee4108 100644
+--- a/src/pcre2_match.c
++++ b/src/pcre2_match.c
+@@ -256,12 +256,18 @@ start of a conditional group. Feptr will be pointing to either OP_CALLOUT or
+ OP_CALLOUT_STR. A callout block is allocated in pcre2_match() and initialized
+ with fixed values.
+ 
++A negative return from the callout is saved in the match block, and
++PCRE2_ERROR_CALLOUT is returned instead, so that it cannot be confused with
++any of the internal codes. The top level of pcre2_match() returns the saved
++value to the caller.
++
+ Arguments:
+   F          points to the current backtracking frame
+   mb         points to the match block
+   lengthptr  where to return the length of the callout item
+ 
+-Returns:     the return from the callout
++Returns:     the return from the callout if it is not negative,
++             PCRE2_ERROR_CALLOUT if it is negative,
+              or 0 if no callout function exists
+ */
+ 
+@@ -326,6 +332,11 @@ rc = mb->callout(cb, mb->callout_data);
+ callout_ovector[0] = save0;
+ callout_ovector[1] = save1;
+ cb->callout_flags = 0;
++if (rc < 0)
++  {
++  mb->callout_rc = rc;
++  return PCRE2_ERROR_CALLOUT;
++  }
+ return rc;
+ }
+ 
+@@ -7378,9 +7389,10 @@ bumpalong_limit = (mcontext->offset_limit == PCRE2_UNSET)?
+   true_end_subject : subject + mcontext->offset_limit;
+ 
+ /* Initialize and set up the fixed fields in the callout block, with a pointer
+-in the match block. */
++in the match block, which also saves a negative callout return. */
+ 
+ mb->cb = &cb;
++mb->callout_rc = 0;
+ cb.version = 2;
+ cb.subject = subject;
+ cb.subject_length = (PCRE2_SIZE)(end_subject - subject);
+@@ -8187,9 +8199,12 @@ data is in the nomatch_mark field. */
+ 
+ match_data->mark = mb->nomatch_mark;
+ 
+-/* For anything other than nomatch or partial match, just return the code. */
++/* For anything other than nomatch or partial match, just return the code.
++PCRE2_ERROR_CALLOUT is returned internally when a callout returns a negative
++value, which is saved in the match block and is returned instead. */
+ 
+-if (rc != MATCH_NOMATCH && rc != PCRE2_ERROR_PARTIAL) match_data->rc = rc;
++if (rc != MATCH_NOMATCH && rc != PCRE2_ERROR_PARTIAL)
++  match_data->rc = (rc == PCRE2_ERROR_CALLOUT)? mb->callout_rc : rc;
+ 
+ /* Handle a partial match. If a "soft" partial match was requested, searching
+ for a complete match will have continued, and the value of rc at this point
+diff --git a/src/pcre2test_inc.h b/src/pcre2test_inc.h
+index 69c64f73..265e6848 100644
+--- a/src/pcre2test_inc.h
++++ b/src/pcre2test_inc.h
+@@ -1209,6 +1209,15 @@ if (len == PCRE2_ERROR_BADDATA && badcode_ok)
+   cfprintf(clr_api_error, file, "%sPCRE2_ERROR_BADDATA (unknown error number)%s", before,
+     after);
+   }
++
++/* A callout may return any negative value, which the matching function then
++returns. Values that are not PCRE2 error codes have no message. */
++
++else if (len == PCRE2_ERROR_BADDATA && errorcode < 0)
++  {
++  cfprintf(clr_api_error, file, "%scallout-defined error%s", before, after);
++  return TRUE;
++  }
+ else if (len < 0)
+   {
+   cfprintf(clr_test_error, file, "\n** pcre2test internal error: cannot interpret error "
+diff --git a/testdata/testinput2 b/testdata/testinput2
+index 67aef7a8..a79d0dd6 100644
+--- a/testdata/testinput2
++++ b/testdata/testinput2
+@@ -5727,6 +5727,71 @@ a)"xI
+ /^(?(?!A(?C1)B)C)/
+     ABC\=callout_error=1
+ 
++# Callout return values. A positive value causes backtracking and zero lets
++# matching continue. A negative value ends the match, and the matching function
++# returns it unchanged, even if PCRE2 uses the same value internally or gives it
++# a special meaning, such as PCRE2_ERROR_PARTIAL. pcre2test shows values that
++# are not PCRE2 error codes as "callout-defined error".
++
++/(?C1)a/
++    a\=callout_data=-1
++    a\=callout_data=-2
++    a\=callout_data=-37
++    a\=callout_data=-47
++    a\=callout_data=-79
++    a\=callout_data=-993
++    a\=callout_data=-994
++    a\=callout_data=-998
++    a\=callout_data=-999
++    a\=callout_data=-1000
++
++# Values that the interpreter uses internally must not be acted on when a
++# callout returns them from inside groups and assertions.
++
++/(?=(?C1)a)a/
++    a\=callout_data=-999
++
++/(?=(a)(*ACCEPT))(?=(?C1)b)/
++    ab\=callout_data=-999
++
++/(?:(?C1)a)++b/no_start_optimize
++    b\=callout_data=-998
++
++/(?!(?C1)x)a/
++    a\=callout_data=-1
++    a\=callout_data=-997
++
++/(a|ab)(?C1)c/
++    abc\=callout_data=-996
++
++/(?!aa(*SKIP)x)(?C1)./
++    aabcd\=callout_data=-995
++
++/^(*MARK:A)(?C1)a/
++    a\=callout_data=-994
++
++/(?:(?C1)ab|ac)|(*THEN)z/
++    ac\=callout_data=-993
++
++# A callout's negative value must not be turned into a partial match found at
++# an earlier starting position. When a callout returns PCRE2_ERROR_PARTIAL,
++# pcre2test shows a partial match, but no offsets are set.
++
++/xab|a(?C1)/no_start_optimize
++    xa\=ps,callout_data=-1
++    xa\=ps,callout_data=-2
++
++# A callout's negative value at the end of the subject must not be turned into
++# a hard or soft partial match.
++
++/a(?C1)b/
++    a\=ph
++    a\=ph,callout_data=-1
++    a\=ph,callout_data=-2
++    a\=ps
++    a\=ps,callout_data=-1
++    a\=ps,callout_data=-2
++
+ # ----------------------------------------------------------------------
+ 
+ /[a b c]/BxxI
+diff --git a/testdata/testinput6 b/testdata/testinput6
+index c5231bd7..c3fba517 100644
+--- a/testdata/testinput6
++++ b/testdata/testinput6
+@@ -5276,4 +5276,60 @@
+     baa
+     baaa
+ 
++# Callout return values. A negative value ends the match, and the matching
++# function returns it unchanged. When a callout returns PCRE2_ERROR_PARTIAL,
++# pcre2test shows a partial match, but no offsets are set.
++
++/(?C1)a/
++    a\=callout_data=-1
++    a\=callout_data=-2
++    a\=callout_data=-999
++    a\=callout_data=-1000
++
++/(?=(?C1)a)a/
++    a\=callout_data=-999
++
++/(?:(?C1)a)++b/no_start_optimize
++    b\=callout_data=-998
++
++# A callout's "no match" ends the whole match, not just the assertion.
++
++/(?!(?C1)x)a/
++    a\=callout_data=-1
++    a\=callout_data=-997
++
++# The same applies inside conditions, recursions, and atomic groups. Other
++# negative values also end the whole match.
++
++/(?(?=(?C1)x)x|a)/
++    a
++    a\=callout_data=-1
++    a\=callout_data=-999
++
++/(?(?C1)(?=x)x|a)/
++    a
++    a\=callout_data=-1
++    a\=callout_data=-999
++
++/(?(DEFINE)(?<A>(?C1)x))(?&A)|a/
++    a
++    a\=callout_data=-1
++    a\=callout_data=-999
++
++/(?>(?C1)x)|a/
++    a
++    a\=callout_data=-1
++    a\=callout_data=-999
++
++# A callout's negative value at the end of the subject must not be turned into
++# a hard or soft partial match.
++
++/a(?C1)b/
++    a\=ph
++    a\=ph,callout_data=-1
++    a\=ph,callout_data=-2
++    a\=ps
++    a\=ps,callout_data=-1
++    a\=ps,callout_data=-2
++
+ # End of testinput6
+diff --git a/testdata/testoutput2 b/testdata/testoutput2
+index 0b29295a..6ecf5c3f 100644
+--- a/testdata/testoutput2
++++ b/testdata/testoutput2
+@@ -17438,6 +17438,182 @@ Failed: error -37: callout error code
+   1 ^^      B
+ Failed: error -37: callout error code
+ 
++# Callout return values. A positive value causes backtracking and zero lets
++# matching continue. A negative value ends the match, and the matching function
++# returns it unchanged, even if PCRE2 uses the same value internally or gives it
++# a special meaning, such as PCRE2_ERROR_PARTIAL. pcre2test shows values that
++# are not PCRE2 error codes as "callout-defined error".
++
++/(?C1)a/
++    a\=callout_data=-1
++--->a
++  1 ^     a
++Callout data = -1
++No match
++    a\=callout_data=-2
++--->a
++  1 ^     a
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 1
++    a\=callout_data=-37
++--->a
++  1 ^     a
++Callout data = -37
++Failed: error -37: callout error code
++    a\=callout_data=-47
++--->a
++  1 ^     a
++Callout data = -47
++Failed: error -47: match limit exceeded
++    a\=callout_data=-79
++--->a
++  1 ^     a
++Callout data = -79
++Failed: error -79: callout-defined error
++    a\=callout_data=-993
++--->a
++  1 ^     a
++Callout data = -993
++Failed: error -993: callout-defined error
++    a\=callout_data=-994
++--->a
++  1 ^     a
++Callout data = -994
++Failed: error -994: callout-defined error
++    a\=callout_data=-998
++--->a
++  1 ^     a
++Callout data = -998
++Failed: error -998: callout-defined error
++    a\=callout_data=-999
++--->a
++  1 ^     a
++Callout data = -999
++Failed: error -999: callout-defined error
++    a\=callout_data=-1000
++--->a
++  1 ^     a
++Callout data = -1000
++Failed: error -1000: callout-defined error
++
++# Values that the interpreter uses internally must not be acted on when a
++# callout returns them from inside groups and assertions.
++
++/(?=(?C1)a)a/
++    a\=callout_data=-999
++--->a
++  1 ^     a
++Callout data = -999
++Failed: error -999: callout-defined error
++
++/(?=(a)(*ACCEPT))(?=(?C1)b)/
++    ab\=callout_data=-999
++--->ab
++  1 ^      b
++Callout data = -999
++Failed: error -999: callout-defined error
++
++/(?:(?C1)a)++b/no_start_optimize
++    b\=callout_data=-998
++--->b
++  1 ^     a
++Callout data = -998
++Failed: error -998: callout-defined error
++
++/(?!(?C1)x)a/
++    a\=callout_data=-1
++--->a
++  1 ^     x
++Callout data = -1
++No match
++    a\=callout_data=-997
++--->a
++  1 ^     x
++Callout data = -997
++Failed: error -997: callout-defined error
++
++/(a|ab)(?C1)c/
++    abc\=callout_data=-996
++--->abc
++  1 ^^      c
++Callout data = -996
++Failed: error -996: callout-defined error
++
++/(?!aa(*SKIP)x)(?C1)./
++    aabcd\=callout_data=-995
++--->aabcd
++  1 ^         .
++Callout data = -995
++Failed: error -995: callout-defined error
++
++/^(*MARK:A)(?C1)a/
++    a\=callout_data=-994
++--->a
++  1 ^     a
++Latest Mark: A
++Callout data = -994
++Failed: error -994: callout-defined error
++
++/(?:(?C1)ab|ac)|(*THEN)z/
++    ac\=callout_data=-993
++--->ac
++  1 ^      a
++Callout data = -993
++Failed: error -993: callout-defined error
++
++# A callout's negative value must not be turned into a partial match found at
++# an earlier starting position. When a callout returns PCRE2_ERROR_PARTIAL,
++# pcre2test shows a partial match, but no offsets are set.
++
++/xab|a(?C1)/no_start_optimize
++    xa\=ps,callout_data=-1
++--->xa
++  1  ^^    End of pattern
++Callout data = -1
++No match
++    xa\=ps,callout_data=-2
++--->xa
++  1  ^^    End of pattern
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 2
++
++# A callout's negative value at the end of the subject must not be turned into
++# a hard or soft partial match.
++
++/a(?C1)b/
++    a\=ph
++--->a
++  1 ^^    b
++Partial match: a
++    a\=ph,callout_data=-1
++--->a
++  1 ^^    b
++Callout data = -1
++No match
++    a\=ph,callout_data=-2
++--->a
++  1 ^^    b
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 1
++    a\=ps
++--->a
++  1 ^^    b
++Partial match: a
++    a\=ps,callout_data=-1
++--->a
++  1 ^^    b
++Callout data = -1
++No match
++    a\=ps,callout_data=-2
++--->a
++  1 ^^    b
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 1
++
+ # ----------------------------------------------------------------------
+ 
+ /[a b c]/BxxI
+diff --git a/testdata/testoutput6 b/testdata/testoutput6
+index bad4acbd..90b1bac5 100644
+--- a/testdata/testoutput6
++++ b/testdata/testoutput6
+@@ -8254,4 +8254,161 @@ Failed: error -63: heap limit exceeded
+  0: baaa
+  1: baa
+ 
++# Callout return values. A negative value ends the match, and the matching
++# function returns it unchanged. When a callout returns PCRE2_ERROR_PARTIAL,
++# pcre2test shows a partial match, but no offsets are set.
++
++/(?C1)a/
++    a\=callout_data=-1
++--->a
++  1 ^     a
++Callout data = -1
++No match
++    a\=callout_data=-2
++--->a
++  1 ^     a
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 1
++    a\=callout_data=-999
++--->a
++  1 ^     a
++Callout data = -999
++Failed: error -999: callout-defined error
++    a\=callout_data=-1000
++--->a
++  1 ^     a
++Callout data = -1000
++Failed: error -1000: callout-defined error
++
++/(?=(?C1)a)a/
++    a\=callout_data=-999
++--->a
++  1 ^     a
++Callout data = -999
++Failed: error -999: callout-defined error
++
++/(?:(?C1)a)++b/no_start_optimize
++    b\=callout_data=-998
++--->b
++  1 ^     a
++Callout data = -998
++Failed: error -998: callout-defined error
++
++# A callout's "no match" ends the whole match, not just the assertion.
++
++/(?!(?C1)x)a/
++    a\=callout_data=-1
++--->a
++  1 ^     x
++Callout data = -1
++No match
++    a\=callout_data=-997
++--->a
++  1 ^     x
++Callout data = -997
++Failed: error -997: callout-defined error
++
++# The same applies inside conditions, recursions, and atomic groups. Other
++# negative values also end the whole match.
++
++/(?(?=(?C1)x)x|a)/
++    a
++--->a
++  1 ^     x
++ 0: a
++    a\=callout_data=-1
++--->a
++  1 ^     x
++Callout data = -1
++No match
++    a\=callout_data=-999
++--->a
++  1 ^     x
++Callout data = -999
++Failed: error -999: callout-defined error
++
++/(?(?C1)(?=x)x|a)/
++    a
++--->a
++  1 ^     (?=
++ 0: a
++    a\=callout_data=-1
++--->a
++  1 ^     (?=
++Callout data = -1
++No match
++    a\=callout_data=-999
++--->a
++  1 ^     (?=
++Callout data = -999
++Failed: error -999: callout-defined error
++
++/(?(DEFINE)(?<A>(?C1)x))(?&A)|a/
++    a
++--->a
++  1 ^     x
++ 0: a
++    a\=callout_data=-1
++--->a
++  1 ^     x
++Callout data = -1
++No match
++    a\=callout_data=-999
++--->a
++  1 ^     x
++Callout data = -999
++Failed: error -999: callout-defined error
++
++/(?>(?C1)x)|a/
++    a
++--->a
++  1 ^     x
++ 0: a
++    a\=callout_data=-1
++--->a
++  1 ^     x
++Callout data = -1
++No match
++    a\=callout_data=-999
++--->a
++  1 ^     x
++Callout data = -999
++Failed: error -999: callout-defined error
++
++# A callout's negative value at the end of the subject must not be turned into
++# a hard or soft partial match.
++
++/a(?C1)b/
++    a\=ph
++--->a
++  1 ^^    b
++Partial match: a
++    a\=ph,callout_data=-1
++--->a
++  1 ^^    b
++Callout data = -1
++No match
++    a\=ph,callout_data=-2
++--->a
++  1 ^^    b
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 1
++    a\=ps
++--->a
++  1 ^^    b
++Partial match: a
++    a\=ps,callout_data=-1
++--->a
++  1 ^^    b
++Callout data = -1
++No match
++    a\=ps,callout_data=-2
++--->a
++  1 ^^    b
++Callout data = -2
++Partial match: 
++** ovector[1] is not equal to the subject length: 3735928559 != 1
++
+ # End of testinput6

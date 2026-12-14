@@ -1,0 +1,62 @@
+commit fdf03378d0a5cfb8f053a42778b94cbca9fd66b4
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Thu Dec 10 14:55:39 2026 +0000
+
+    Backport of pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch
+    
+    Cherry-pick of b9d1221385919976cb426e743190f7a99d40e246
+    
+    Fix out-of-bounds JIT stack accesses after OP_SKIPZERO (#1162)
+    
+    The sizing pass could count a skipped {0} group as part of a run of
+    identical groups. The emitted code still uses stack slots for the
+    groups that execute, so it can write to slots outside the space reserved
+    for them, leading to possible heap corruption and loading pointer-typed
+    values with attacker-controlled values during matching.
+    
+    Disable repeat detection at OP_SKIPZERO, as for the other zero-repeat
+    prefixes.
+
+diff --git a/src/pcre2_jit_compile.c b/src/pcre2_jit_compile.c
+index 0908933e..6b4def27 100644
+--- a/src/pcre2_jit_compile.c
++++ b/src/pcre2_jit_compile.c
+@@ -2048,6 +2048,7 @@ while (cc < ccend)
+     bracketlen = 1 + LINK_SIZE + IMM2_SIZE;
+     break;
+ 
++    case OP_SKIPZERO:
+     case OP_BRAZERO:
+     case OP_BRAMINZERO:
+     case OP_BRAPOSZERO:
+diff --git a/testdata/testinput17 b/testdata/testinput17
+index a02e6be2..315fff71 100644
+--- a/testdata/testinput17
++++ b/testdata/testinput17
+@@ -363,4 +363,10 @@
+ 
+ #endif
+ 
++# A {0} group is compiled as OP_SKIPZERO. It must not be absorbed into the
++# following groups when the JIT stack is sized.
++
++/^(?>(?:)){0}(?>(?:)){119}/jit
++    a
++
+ # End of testinput17
+diff --git a/testdata/testoutput17 b/testdata/testoutput17
+index c678587f..380eadc8 100644
+--- a/testdata/testoutput17
++++ b/testdata/testoutput17
+@@ -643,4 +643,11 @@ Partial match:
+ 
+ #endif
+ 
++# A {0} group is compiled as OP_SKIPZERO. It must not be absorbed into the
++# following groups when the JIT stack is sized.
++
++/^(?>(?:)){0}(?>(?:)){119}/jit
++    a
++ 0:  (JIT)
++
+ # End of testinput17

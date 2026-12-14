@@ -1,0 +1,256 @@
+commit 0d37a0b5c5aba0d01b25e5be138acde7b285c27c
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Thu Dec 10 14:52:50 2026 +0000
+
+    Backport of pcre2-10.50-Fix-recurse-capture-list-sizing.patch
+    
+    Cherry-pick of 9206b1ee0dac636771c8cae6a5f62782e7b2b2f1 and 4cf1743041d910f52fb634cec67f84b4ba1d6a96
+    
+    Add some missing testcases for dupnames and capture lists
+    
+    pcre2_compile: fix overflow when sizing recurse capture lists (#1155)
+    
+    On 32-bit systems, expanding duplicate names could overflow the capture
+    count or allocation size, leaving the temporary list too small for the
+    entries written to it.
+
+diff --git a/src/pcre2_compile.c b/src/pcre2_compile.c
+index 10798689..608787e6 100644
+--- a/src/pcre2_compile.c
++++ b/src/pcre2_compile.c
+@@ -8217,6 +8217,13 @@ for (;; pptr++)
+           return 0;
+ 
+         args = (recurse_arguments*)cb->last_data;
++
++        /* After duplicates are removed, args->size is at most 65536.
++        Both recursion items are non-quantifiers, so the loop has already
++        bounded *lengthptr to MAX_PATTERN_SIZE before we get here. */
++        PCRE2_ASSERT(args->size <= MAX_GROUP_NUMBER + 1u);
++        PCRE2_ASSERT(*lengthptr <= MAX_PATTERN_SIZE);
++
+         length_prevgroup += (args->size * (1 + IMM2_SIZE));
+         *lengthptr += (args->size * (1 + IMM2_SIZE));
+         pptr += args->skip_size;
+diff --git a/src/pcre2_compile_cgroup.c b/src/pcre2_compile_cgroup.c
+index ee0cd06b..d5ca3e56 100644
+--- a/src/pcre2_compile_cgroup.c
++++ b/src/pcre2_compile_cgroup.c
+@@ -261,9 +261,9 @@ return TRUE;
+ }
+ 
+ 
+-/* Process the capture list of scan substring and recurse
+-operations. Since at least one argument must be present,
+-a 0 return value represents error. */
++/* Process the capture list of scan substring and recurse operations. Return the
++expanded entry count, or 0 on error after setting the error code and offset (at
++least one argument must be present, so 0 cannot be a valid count). */
+ 
+ static size_t
+ PRIV(compile_process_capture_list)(uint32_t *pptr, PCRE2_SIZE offset,
+@@ -277,6 +277,8 @@ named_group *end = cb->named_groups + cb->names_found;
+ 
+ while (TRUE)
+   {
++  size_t count = 1;
++
+   ++pptr;
+ 
+   switch (META_CODE(*pptr))
+@@ -303,19 +305,17 @@ while (TRUE)
+       {
+       pptr[-1] = META_CAPTURE_NUMBER;
+       pptr[0] = ng->number;
+-      size++;
+-      continue;
++      break;
+       }
+ 
+     /* Remains only for duplicated names. */
+     pptr[-1] = META_CAPTURE_NAME;
+     pptr[0] = (uint32_t)(ng - cb->named_groups);
+-    size++;
+     name = ng->name;
+ 
+     while (++ng < end)
+-      if (ng->name == name) size++;
+-    continue;
++      if (ng->name == name) count++;
++    break;
+ 
+     case META_CAPTURE_NUMBER:
+     offset += META_DATA(*pptr);
+@@ -328,15 +328,21 @@ while (TRUE)
+       return 0;
+       }
+     if (i > cb->top_backref) cb->top_backref = (uint16_t)i;
+-    size++;
+-    continue;
++    break;
+ 
+     default:
+-    break;
++    PCRE2_ASSERT(size > 0);
++    return size;
+     }
+ 
+-  PCRE2_ASSERT(size > 0);
+-  return size;
++  if (count > PCRE2_SIZE_MAX - size)
++    {
++    *errorcodeptr = ERR20;
++    cb->erroroffset = 0;
++    return 0;
++    }
++
++  size += count;
+   }
+ }
+ 
+@@ -382,7 +388,7 @@ captures = (uint8_t*)cb->cx->memctl.malloc(size, cb->cx->memctl.memory_data);
+ if (captures == NULL)
+   {
+   *errorcodeptr = ERR21;
+-  READPLUSOFFSET(cb->erroroffset, pptr);
++  cb->erroroffset = 0;
+   return NULL;
+   }
+ 
+@@ -523,13 +529,20 @@ uint16_t tmp;
+ size = PRIV(compile_process_capture_list)(pptr, offset, errorcodeptr, cb);
+ if (size == 0) return FALSE;
+ 
++if (size > (PCRE2_SIZE_MAX - sizeof(recurse_arguments)) / sizeof(uint16_t))
++  {
++  *errorcodeptr = ERR20;
++  cb->erroroffset = 0;
++  return FALSE;
++  }
++
+ args = cb->cx->memctl.malloc(
+   sizeof(recurse_arguments) + size * sizeof(uint16_t), cb->cx->memctl.memory_data);
+ 
+ if (args == NULL)
+   {
+   *errorcodeptr = ERR21;
+-  cb->erroroffset = offset;
++  cb->erroroffset = 0;
+   return FALSE;
+   }
+ 
+diff --git a/testdata/testinput2 b/testdata/testinput2
+index 9d89f257..e0109d88 100644
+--- a/testdata/testinput2
++++ b/testdata/testinput2
+@@ -7016,6 +7016,12 @@ a)"xI
+ 
+ /(?<n>a)(?<n>b)(?<n>c)(d)(?<m>e)(?<m>f)(*scs:(<n>,5,3,2,1,4,1,4,<m>,6,<n>,<m>)abc)/B,dupnames
+ 
++/^(?:(?<n>a)|(?<n>b)|(?<m>c))(*scs:(<n>,'n',2,<m>,3)[ab])$/dupnames
++    a
++    b
++\= Expect no match
++    c
++
+ # Tests for pcre2_set_optimize()
+ 
+ /abc/I,optimization_none
+@@ -8304,6 +8310,12 @@ a)"xI
+   abcd!
+   abcde
+ 
++/^(?1(<n>,'n',<n>,2))(?(DEFINE)((?<n>.)(?<n>.)))/B,dupnames
++  ab
++
++/^(?&r(<n>,'n',2))$(?(DEFINE)(?<r>(?<n>.)(?<n>.)))/B,dupnames
++  ab
++
+ /<(?:[^<>]*?(?:(AB)[^<>]*|)(?:|(?R(1))))+>/
+   <aa<bb>cc<dd>ee>
+   <aa<bb<cc>dd>ee<ff<gg>hh>ii>
+diff --git a/testdata/testoutput2 b/testdata/testoutput2
+index 2606a3d2..7bdc0b07 100644
+--- a/testdata/testoutput2
++++ b/testdata/testoutput2
+@@ -20934,6 +20934,18 @@ No match
+         End
+ ------------------------------------------------------------------
+ 
++/^(?:(?<n>a)|(?<n>b)|(?<m>c))(*scs:(<n>,'n',2,<m>,3)[ab])$/dupnames
++    a
++ 0: a
++ 1: a
++    b
++ 0: b
++ 1: <unset>
++ 2: b
++\= Expect no match
++    c
++No match
++
+ # Tests for pcre2_set_optimize()
+ 
+ /abc/I,optimization_none
+@@ -23739,6 +23751,61 @@ No match
+   abcde
+  0: abcde
+ 
++/^(?1(<n>,'n',<n>,2))(?(DEFINE)((?<n>.)(?<n>.)))/B,dupnames
++------------------------------------------------------------------
++        Bra
++        ^
++        Recurse
++      2 Capture ref
++      3 Capture ref
++        Cond
++        Cond false
++        CBra 1
++        CBra 2
++        Any
++        Ket
++        CBra 3
++        Any
++        Ket
++        Ket
++        Ket
++        Ket
++        End
++------------------------------------------------------------------
++  ab
++ 0: ab
++ 1: <unset>
++ 2: a
++ 3: b
++
++/^(?&r(<n>,'n',2))$(?(DEFINE)(?<r>(?<n>.)(?<n>.)))/B,dupnames
++------------------------------------------------------------------
++        Bra
++        ^
++        Recurse
++      2 Capture ref
++      3 Capture ref
++        $
++        Cond
++        Cond false
++        CBra 1
++        CBra 2
++        Any
++        Ket
++        CBra 3
++        Any
++        Ket
++        Ket
++        Ket
++        Ket
++        End
++------------------------------------------------------------------
++  ab
++ 0: ab
++ 1: <unset>
++ 2: a
++ 3: b
++
+ /<(?:[^<>]*?(?:(AB)[^<>]*|)(?:|(?R(1))))+>/
+   <aa<bb>cc<dd>ee>
+  0: <aa<bb>cc<dd>ee>

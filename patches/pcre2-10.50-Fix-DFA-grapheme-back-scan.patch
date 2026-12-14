@@ -1,0 +1,165 @@
+commit f37ed1d1fc82954d180d3f21bb5856a669c1ac1e
+Author: Jorg Adam Sowa <jorg.sowa@gmail.com>
+Date:   Sat Dec 5 17:05:07 2026 +0100
+
+    Backport of pcre2-10.50-Fix-DFA-grapheme-back-scan.patch
+    
+    Cherry-pick of 280006ddc223b6e999ac198442f40cbfec7e365a
+    
+    Fix DFA \X regional-indicator back-scan reading unchecked UTF (#1085)
+    
+    When counting regional indicators that precede a pair, DFA decoded
+    backwards with BACKCHAR from the subject start, including text before the
+    start offset that was never UTF-checked. An invalid code unit there made
+    BACKCHAR walk off the front of the subject, or across to an earlier
+    character. Stop at the UTF-checked start, as the interpreter does.
+
+diff --git a/src/pcre2_dfa_match.c b/src/pcre2_dfa_match.c
+index dae4aab7..9e17613c 100644
+--- a/src/pcre2_dfa_match.c
++++ b/src/pcre2_dfa_match.c
+@@ -1606,7 +1606,7 @@ for (;;)
+           active_count--;           /* Remove non-match possibility */
+           next_active_state--;
+           }
+-        (void)PRIV(extuni)(c, ptr + clen, mb->start_subject, end_subject, utf,
++        (void)PRIV(extuni)(c, ptr + clen, mb->check_subject, end_subject, utf,
+           &ncount);
+         count++;
+         ADD_NEW_DATA(-state_offset, count, ncount);
+@@ -1877,7 +1877,7 @@ for (;;)
+           active_count--;           /* Remove non-match possibility */
+           next_active_state--;
+           }
+-        (void)PRIV(extuni)(c, ptr + clen, mb->start_subject, end_subject, utf,
++        (void)PRIV(extuni)(c, ptr + clen, mb->check_subject, end_subject, utf,
+           &ncount);
+         ADD_NEW_DATA(-(state_offset + count), 0, ncount);
+         }
+@@ -2159,7 +2159,7 @@ for (;;)
+           active_count--;           /* Remove non-match possibility */
+           next_active_state--;
+           }
+-        nptr = PRIV(extuni)(c, ptr + clen, mb->start_subject, end_subject, utf,
++        nptr = PRIV(extuni)(c, ptr + clen, mb->check_subject, end_subject, utf,
+           &ncount);
+         if (nptr >= end_subject && (mb->moptions & PCRE2_PARTIAL_HARD) != 0)
+             reset_could_continue = TRUE;
+@@ -2338,7 +2338,7 @@ for (;;)
+       if (clen > 0)
+         {
+         int ncount = 0;
+-        PCRE2_SPTR nptr = PRIV(extuni)(c, ptr + clen, mb->start_subject,
++        PCRE2_SPTR nptr = PRIV(extuni)(c, ptr + clen, mb->check_subject,
+           end_subject, utf, &ncount);
+         if (nptr >= end_subject && (mb->moptions & PCRE2_PARTIAL_HARD) != 0)
+             reset_could_continue = TRUE;
+@@ -3567,6 +3567,7 @@ if (mb->heap_limit > re->limit_heap)
+ mb->start_code = (PCRE2_SPTR)((const uint8_t *)re + re->code_start);
+ mb->tables = re->tables;
+ mb->start_subject = subject;
++mb->check_subject = subject;
+ mb->end_subject = end_subject;
+ mb->start_offset = start_offset;
+ mb->allowemptypartial = (re->max_lookbehind > 0) ||
+@@ -3665,6 +3666,7 @@ if (utf && (options & PCRE2_NO_UTF_CHECK) == 0)
+     match_data->startchar += (PCRE2_SIZE)(check_subject - subject);
+     goto EXIT;
+     }
++  mb->check_subject = check_subject;
+   }
+ #endif  /* SUPPORT_UNICODE */
+ 
+diff --git a/src/pcre2_intmodedep.h b/src/pcre2_intmodedep.h
+index 5d874ee3..f9609d60 100644
+--- a/src/pcre2_intmodedep.h
++++ b/src/pcre2_intmodedep.h
+@@ -1088,6 +1088,7 @@ typedef struct dfa_match_block {
+   pcre2_memctl memctl;            /* For general use */
+   PCRE2_SPTR start_code;          /* Start of the compiled pattern */
+   PCRE2_SPTR start_subject ;      /* Start of the subject string */
++  PCRE2_SPTR check_subject;       /* Where UTF-checked from */
+   PCRE2_SPTR end_subject;         /* End of subject string */
+   PCRE2_SPTR start_used_ptr;      /* Earliest consulted character */
+   PCRE2_SPTR last_used_ptr;       /* Latest consulted character */
+diff --git a/testdata/testinput14 b/testdata/testinput14
+index 8880b5ca..597eb1ba 100644
+--- a/testdata/testinput14
++++ b/testdata/testinput14
+@@ -103,6 +103,13 @@
+ \= Expect no match
+     Kk\x{ffffffff}\x{ffffffff}\x{ffffffff}Z
+ 
++# \X inspects regional indicators before the UTF-checked part of the subject.
++
++/\X/utf
++    \x80\x{1f1e6}\x{1f1e7}\=offset=1
++    \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
++    \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14
+diff --git a/testdata/testoutput14-16 b/testdata/testoutput14-16
+index 1356a379..c3d4558c 100644
+--- a/testdata/testoutput14-16
++++ b/testdata/testoutput14-16
+@@ -162,6 +162,16 @@ Failed: error 134 at offset 12: character code point value in \x{} or \o{} is to
+ ** Truncation will probably give the wrong result.
+ No match
+ 
++# \X inspects regional indicators before the UTF-checked part of the subject.
++
++/\X/utf
++    \x80\x{1f1e6}\x{1f1e7}\=offset=1
++ 0: \x{1f1e6}\x{1f1e7}
++    \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
++ 0: \x{1f1e6}\x{1f1e7}
++    \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
++ 0: \x{1f1e7}
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14
+diff --git a/testdata/testoutput14-32 b/testdata/testoutput14-32
+index dc21569c..0d1ea212 100644
+--- a/testdata/testoutput14-32
++++ b/testdata/testoutput14-32
+@@ -154,6 +154,16 @@ No match
+     Kk\x{ffffffff}\x{ffffffff}\x{ffffffff}Z
+ No match
+ 
++# \X inspects regional indicators before the UTF-checked part of the subject.
++
++/\X/utf
++    \x80\x{1f1e6}\x{1f1e7}\=offset=1
++ 0: \x{1f1e6}\x{1f1e7}
++    \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
++ 0: \x{1f1e6}\x{1f1e7}
++    \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
++Failed: error -33: bad offset value
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14
+diff --git a/testdata/testoutput14-8 b/testdata/testoutput14-8
+index 2319f7a8..8e8735f2 100644
+--- a/testdata/testoutput14-8
++++ b/testdata/testoutput14-8
+@@ -170,6 +170,16 @@ Failed: error 134 at offset 12: character code point value in \x{} or \o{} is to
+ ** Truncation will probably give the wrong result.
+ No match
+ 
++# \X inspects regional indicators before the UTF-checked part of the subject.
++
++/\X/utf
++    \x80\x{1f1e6}\x{1f1e7}\=offset=1
++ 0: \x{1f1e6}\x{1f1e7}
++    \x{dc00}\x{1f1e6}\x{1f1e7}\=offset=1
++Error -36 (bad UTF-8 offset)
++    \x{1f1e6}\x80\x{1f1e6}\x{1f1e7}\=offset=5
++ 0: \x{1f1e6}\x{1f1e7}
++
+ # ---------------------------------------------------- 
+ 
+ # End of testinput14

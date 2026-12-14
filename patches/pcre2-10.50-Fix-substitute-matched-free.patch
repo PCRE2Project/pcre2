@@ -1,0 +1,46 @@
+commit a25e3a1eb5bcfa106feb09857253e6e519217f89
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Wed Oct 7 05:03:58 2026 +0100
+
+    Backport of pcre2-10.50-Fix-substitute-matched-free.patch
+    
+    Cherry-pick of e5d5622c1b1f83296719ba16f98aa9dc6a5bc415
+    
+    pcre2_substitute: free with correct memory context for PCRE2_SUBSTITUTE_MATCHED (#1031)
+    
+    In pcre2_substitute, when PCRE2_SUBSTITUTE_MATCHED is used a copy is
+    taken of the passed-in match data. This copy is made with the memory
+    arena belonging to pcre2_substitute's call, but the stored context used
+    to free the block is the one stored in the passed-in match data.
+    
+    This would result in the wrong free() function being called, if an
+    application used separate memory arenas.
+    
+    This is potentially serious, but I consider it very unlikely to
+    affect existing applications.
+
+diff --git a/src/pcre2_substitute.c b/src/pcre2_substitute.c
+index d512f69b..212ebe1b 100644
+--- a/src/pcre2_substitute.c
++++ b/src/pcre2_substitute.c
+@@ -875,9 +875,9 @@ if (use_existing_match)
+ match data block. We create an internal match_data block in two cases: (a) an
+ external one is not supplied (and we are not starting from an existing match);
+ (b) an existing match is to be used for the first substitution. In the latter
+-case, we copy the existing match into the internal block, except for any cached
+-heap frame size and pointer. This ensures that no changes are made to the
+-external match data block. */
++case, we copy the existing match into the internal block, retaining its new
++allocator and clearing any cached heap frame size and pointer. This ensures
++that no changes are made to the external match data block. */
+ 
+ /* WARNING: In both cases below a general context is constructed "by hand"
+ because calling pcre2_general_context_create() involves a memory allocation. If
+@@ -909,6 +909,7 @@ else if (use_existing_match)
+   if (internal_match_data == NULL) return PCRE2_ERROR_NOMEMORY;
+   memcpy(internal_match_data, match_data, offsetof(pcre2_match_data, ovector)
+     + 2*pairs*sizeof(PCRE2_SIZE));
++  internal_match_data->memctl = gcontext.memctl;
+   internal_match_data->heapframes = NULL;
+   internal_match_data->heapframes_size = 0;
+   /* Ensure that the subject is not freed when internal_match_data is */

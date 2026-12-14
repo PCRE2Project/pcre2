@@ -1,0 +1,74 @@
+commit 1d7a1a33b225275277ccfc9d89ef7e30fa0921e8
+Author: Nick Wilson <nicholas@nicholaswilson.me.uk>
+Date:   Thu Dec 10 14:54:06 2026 +0000
+
+    Backport of pcre2-10.50-Fix-callout-and-class-size-overflows.patch
+    
+    Cherry-pick of 48023c18d3e24d8824e760ea1416686ee36b6e5a
+    
+    pcre2_compile: fix callout and extended class size overflows (#1157)
+    
+    Adding the string callout header to the recorded length could wrap in
+    32-bit arithmetic, even on a 64-bit system. This could leave the compiled
+    pattern buffer too small for the callout written in the second pass.
+    Check the full addition before updating the accumulator.
+    
+    Extended classes accumulate temporary bitmap reservations before the
+    enclosing branch checks the pattern size. If that total wraps, the
+    second pass could write a temporary bitmap past the allocated buffer.
+    Check each reservation before adding it.
+
+diff --git a/src/pcre2_compile.c b/src/pcre2_compile.c
+index 608787e6..f82f8c4c 100644
+--- a/src/pcre2_compile.c
++++ b/src/pcre2_compile.c
+@@ -7228,7 +7228,17 @@ for (;; pptr++)
+     case META_CALLOUT_STRING:
+     if (lengthptr != NULL)
+       {
+-      *lengthptr += pptr[3] + (1 + 4*LINK_SIZE);
++      /* The string length can be up to UINT32_MAX, so avoid wrapping either
++      the 32-bit sum or *lengthptr. */
++      if (*lengthptr > OFLOW_MAX - (1 + 4*LINK_SIZE) ||
++          (PCRE2_SIZE)pptr[3] > OFLOW_MAX - (1 + 4*LINK_SIZE) - *lengthptr)
++        {
++        *errorcodeptr = ERR20;
++        cb->erroroffset = 0;
++        return 0;
++        }
++
++      *lengthptr += (PCRE2_SIZE)pptr[3] + (1 + 4*LINK_SIZE);
+       pptr += 3;
+       SKIPOFFSET(pptr);
+       }
+diff --git a/src/pcre2_compile_class.c b/src/pcre2_compile_class.c
+index 761de67b..535560ec 100644
+--- a/src/pcre2_compile_class.c
++++ b/src/pcre2_compile_class.c
+@@ -2256,10 +2256,25 @@ switch (meta)
+     *code_start = pop_info->op_single_type =
+         (*code_start == OP_CLASS)? ECL_NONE : ECL_ANY;
+     memcpy(pop_info->bits.classbits, code_start + 1, 32);
++
+     /* Rewind the code pointer, but make sure we adjust *lengthptr, because we
+     do need to reserve that space (even though we only use it temporarily). */
+     if (lengthptr != NULL)
+-      *lengthptr += code - (code_start + 1);
++      {
++      /* The main pattern size check comes after the extended class. Bound
++      the bitmap reservation before adding it; the retained opcode is
++      counted separately below. */
++      PCRE2_SIZE rewind_length = (PCRE2_SIZE)(code - (code_start + 1));
++      if (*lengthptr > MAX_PATTERN_SIZE - rewind_length)
++        {
++        *context->errorcodeptr = ERR20;
++        context->cb->erroroffset = 0;
++        return FALSE;
++        }
++
++      *lengthptr += rewind_length;
++      }
++
+     code = code_start + 1;
+ 
+     if (!context->needs_bitmap && *code_start == ECL_NONE)
