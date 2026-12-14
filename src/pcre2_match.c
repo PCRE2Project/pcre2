@@ -256,12 +256,18 @@ start of a conditional group. Feptr will be pointing to either OP_CALLOUT or
 OP_CALLOUT_STR. A callout block is allocated in pcre2_match() and initialized
 with fixed values.
 
+A negative return from the callout is saved in the match block, and
+PCRE2_ERROR_CALLOUT is returned instead, so that it cannot be confused with
+any of the internal codes. The top level of pcre2_match() returns the saved
+value to the caller.
+
 Arguments:
   F          points to the current backtracking frame
   mb         points to the match block
   lengthptr  where to return the length of the callout item
 
-Returns:     the return from the callout
+Returns:     the return from the callout if it is not negative,
+             PCRE2_ERROR_CALLOUT if it is negative,
              or 0 if no callout function exists
 */
 
@@ -326,6 +332,11 @@ rc = mb->callout(cb, mb->callout_data);
 callout_ovector[0] = save0;
 callout_ovector[1] = save1;
 cb->callout_flags = 0;
+if (rc < 0)
+  {
+  mb->callout_rc = rc;
+  return PCRE2_ERROR_CALLOUT;
+  }
 return rc;
 }
 
@@ -7378,9 +7389,10 @@ bumpalong_limit = (mcontext->offset_limit == PCRE2_UNSET)?
   true_end_subject : subject + mcontext->offset_limit;
 
 /* Initialize and set up the fixed fields in the callout block, with a pointer
-in the match block. */
+in the match block, which also saves a negative callout return. */
 
 mb->cb = &cb;
+mb->callout_rc = 0;
 cb.version = 2;
 cb.subject = subject;
 cb.subject_length = (PCRE2_SIZE)(end_subject - subject);
@@ -8187,9 +8199,12 @@ data is in the nomatch_mark field. */
 
 match_data->mark = mb->nomatch_mark;
 
-/* For anything other than nomatch or partial match, just return the code. */
+/* For anything other than nomatch or partial match, just return the code.
+PCRE2_ERROR_CALLOUT is returned internally when a callout returns a negative
+value, which is saved in the match block and is returned instead. */
 
-if (rc != MATCH_NOMATCH && rc != PCRE2_ERROR_PARTIAL) match_data->rc = rc;
+if (rc != MATCH_NOMATCH && rc != PCRE2_ERROR_PARTIAL)
+  match_data->rc = (rc == PCRE2_ERROR_CALLOUT)? mb->callout_rc : rc;
 
 /* Handle a partial match. If a "soft" partial match was requested, searching
 for a complete match will have continued, and the value of rc at this point

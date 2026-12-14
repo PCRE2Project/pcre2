@@ -5727,6 +5727,71 @@ a)"xI
 /^(?(?!A(?C1)B)C)/
     ABC\=callout_error=1
 
+# Callout return values. A positive value causes backtracking and zero lets
+# matching continue. A negative value ends the match, and the matching function
+# returns it unchanged, even if PCRE2 uses the same value internally or gives it
+# a special meaning, such as PCRE2_ERROR_PARTIAL. pcre2test shows values that
+# are not PCRE2 error codes as "callout-defined error".
+
+/(?C1)a/
+    a\=callout_data=-1
+    a\=callout_data=-2
+    a\=callout_data=-37
+    a\=callout_data=-47
+    a\=callout_data=-79
+    a\=callout_data=-993
+    a\=callout_data=-994
+    a\=callout_data=-998
+    a\=callout_data=-999
+    a\=callout_data=-1000
+
+# Values that the interpreter uses internally must not be acted on when a
+# callout returns them from inside groups and assertions.
+
+/(?=(?C1)a)a/
+    a\=callout_data=-999
+
+/(?=(a)(*ACCEPT))(?=(?C1)b)/
+    ab\=callout_data=-999
+
+/(?:(?C1)a)++b/no_start_optimize
+    b\=callout_data=-998
+
+/(?!(?C1)x)a/
+    a\=callout_data=-1
+    a\=callout_data=-997
+
+/(a|ab)(?C1)c/
+    abc\=callout_data=-996
+
+/(?!aa(*SKIP)x)(?C1)./
+    aabcd\=callout_data=-995
+
+/^(*MARK:A)(?C1)a/
+    a\=callout_data=-994
+
+/(?:(?C1)ab|ac)|(*THEN)z/
+    ac\=callout_data=-993
+
+# A callout's negative value must not be turned into a partial match found at
+# an earlier starting position. When a callout returns PCRE2_ERROR_PARTIAL,
+# pcre2test shows a partial match, but no offsets are set.
+
+/xab|a(?C1)/no_start_optimize
+    xa\=ps,callout_data=-1
+    xa\=ps,callout_data=-2
+
+# A callout's negative value at the end of the subject must not be turned into
+# a hard or soft partial match.
+
+/a(?C1)b/
+    a\=ph
+    a\=ph,callout_data=-1
+    a\=ph,callout_data=-2
+    a\=ps
+    a\=ps,callout_data=-1
+    a\=ps,callout_data=-2
+
 # ----------------------------------------------------------------------
 
 /[a b c]/BxxI

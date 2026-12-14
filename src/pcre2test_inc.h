@@ -1209,6 +1209,15 @@ if (len == PCRE2_ERROR_BADDATA && badcode_ok)
   cfprintf(clr_api_error, file, "%sPCRE2_ERROR_BADDATA (unknown error number)%s", before,
     after);
   }
+
+/* A callout may return any negative value, which the matching function then
+returns. Values that are not PCRE2 error codes have no message. */
+
+else if (len == PCRE2_ERROR_BADDATA && errorcode < 0)
+  {
+  cfprintf(clr_api_error, file, "%scallout-defined error%s", before, after);
+  return TRUE;
+  }
 else if (len < 0)
   {
   cfprintf(clr_test_error, file, "\n** pcre2test internal error: cannot interpret error "
