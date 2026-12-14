@@ -273,7 +273,7 @@ the \Q itself.
 65. (#1064) pcre2grep now rejects numeric option values that do not fit the
 option's variable, instead of silently wrapping them.
 
-66. (#1071) Removed the remaining internal support for obsolete five- and
+66. (#1071, #1142) Removed the remaining internal support for obsolete five- and
 six-byte UTF-8 sequences. The set of accepted UTF-8 strings is unchanged, but
 the error code reported for some malformed sequences has changed. In addition,
 pcre2grep now recognizes newlines consistently in invalid UTF input, and rejects
@@ -438,6 +438,10 @@ match limit was reached.
 106. (#1093, #1147) With PCRE2_MATCH_INVALID_UTF, the 8-bit JIT could read
 beyond the end of the subject, or fail to terminate, when scanning for newlines
 in some newline modes.
+
+107. (#1116, #1119) The JIT could miss matches, or return matches that were too
+short, for a capturing group with a possessive repeat whose minimum is 2 or
+more, such as (aa|a){2,}+, when an earlier iteration had to backtrack.
 
 
 Version 10.49 28-September-2026

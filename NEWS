@@ -49,7 +49,8 @@ and new APIs. See the ChangeLog and the Git log for the full record.
     different negated Unicode properties (\P) (#1112).
   - The JIT could miss matches for some patterns with alternation and
     repeats (#1107, #1111, #1114), or with leading negated character classes
-    in the 16-bit and 32-bit libraries (#980).
+    in the 16-bit and 32-bit libraries (#980). It could also miss or shorten
+    matches for possessively repeated groups such as (aa|a){2,}+ (#1116).
   - The JIT could give wrong results with backtracking control verbs such
     as (*THEN), (*PRUNE) and (*SKIP) (#1039, #1050), or match past the offset
     limit when PCRE2_FIRSTLINE was set (#1030).
