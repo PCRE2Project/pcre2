@@ -121,7 +121,7 @@ an extended-support programme.
 ### PCRE2 10.31 12-February-2018
 
 * Shipped in Ubuntu 18.04 "Bionic Beaver" (Expanded Security Maintenance ends
-  April 2028).
+  May 2028).
 * Shipped in SUSE Linux Enterprise Server 15 SP1, SP2 and SP3 (paid LTSS
   Reactive support ends 31 January 2027, 31 December 2027 and 31 December
   2028, respectively).
@@ -133,7 +133,7 @@ through extended-support programmes.
 ### PCRE2 10.32 10-September-2018
 
 * Shipped in RHEL 8 (Maintenance Support ends 31 May 2029; paid Extended Life
-  Cycle support ends 31 May 2033).
+  Cycle Premium for 8.10 extends coverage through to 31 May 2033).
 
 This version is older than 5 years, but remains listed in SUPPORT-LIFECYCLE.md
 potentially until May 2029 (end of "Maintenance Support" for RHEL 8), in
@@ -152,7 +152,7 @@ the fix in 10.34.
 ### PCRE2 10.34 21-November-2019
 
 * Shipped in Ubuntu 20.04 "Focal Fossa" (Expanded Security Maintenance ends
-  April 2030).
+  May 2030).
 * Shipped in SUSE Linux Enterprise Server 12 SP5 (paid LTSS ends 31 October
   2027).
 
@@ -162,7 +162,7 @@ through extended-support programmes.
 
 ### PCRE2 10.36 04-December-2020
 
-* Shipped in Debian 11 "Bullseye" (EOL 31 Aug 2026).
+* Shipped in Debian 11 "Bullseye" (Debian LTS ended 31 August 2026).
 
 I am not providing a recommendation of what patches to apply. Distributors still
 shipping this release have likely frozen their codebase at this point, since the
@@ -188,7 +188,8 @@ Do not use (update to 10.39).
 
 ### PCRE2 10.39 29-October-2021
 
-* Shipped in Ubuntu 22.04 "Jammy Jellyfish" (EOL 01 Apr 2027).
+* Shipped in Ubuntu 22.04 "Jammy Jellyfish" (standard security maintenance
+  ends May 2027).
 * Shipped in SUSE Linux Enterprise Server 15 SP4 and SP5 (paid LTSS ends 31
   December 2026 and 31 December 2027, respectively).
 
@@ -202,6 +203,18 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-compiler-integer-overflows.patch`
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 Patches introduced:
 * `patches/pcre2-10.39-Fix-incorrect-detection.patch`: Significant bugfix for
@@ -210,8 +223,10 @@ Patches introduced:
 ### PCRE2 10.40 15-April-2022
 
 * Shipped in RHEL 9 (Full Support ends 31 May 2027; Maintenance Support ends 31
-  May 2032; paid Extended Life Cycle support ends 31 May 2036).
+  May 2032; paid Extended Life Cycle Premium for 9.10 extends coverage through
+  to 31 May 2036).
 * Shipped in CentOS Stream 9 (EOL 31 May 2027).
+* Shipped in Amazon Linux 2023 (package support ends 30 June 2029).
 
 Backports to apply:
 * `patches/pcre2-10.48-Fix-JIT-match-context-reuse.patch`
@@ -221,6 +236,18 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-compiler-integer-overflows.patch`
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 For the record, RHEL/CentOS 9 ships rather more backported patches than other
 distributions:
@@ -246,8 +273,9 @@ for the test suite, so this fix is not backported.
 
 ### PCRE2 10.42 11-December-2022
 
-* Shipped in Debian 12 "Bookworm" (EOL 30 Jun 2028).
-* Shipped in Ubuntu 24.04 "Noble Numbat" (EOL 31 May 2029).
+* Shipped in Debian 12 "Bookworm" (Debian LTS ends 30 June 2028).
+* Shipped in Ubuntu 24.04 "Noble Numbat" (standard security maintenance ends
+  May 2029).
 * Shipped in SUSE Linux Enterprise Server 15 SP6 and SP7 (paid LTSS ends 31
   December 2028 and general support ends 31 July 2031, respectively).
 
@@ -266,10 +294,22 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-compiler-integer-overflows.patch`
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 ### PCRE2 10.43 16-February-2024
 
-* Shipped in Alpine 3.21 (EOL 01 Nov 2026).
+* Shipped in Alpine 3.21 (regular support ended 01 November 2026).
 
 Backports to apply:
 * `patches/pcre2-10.44-Fix-locking-region.patch`
@@ -282,6 +322,18 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-compiler-integer-overflows.patch`
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 Patches introduced:
 * `patches/pcre2-10.43-Avoid-LIMIT_HEAP-integer.patch`: Fix integer overflow in
@@ -296,7 +348,8 @@ Patches introduced:
 ### PCRE2 10.44 07-June-2024
 
 * Shipped in RHEL 10 (Full Support ends 31 May 2030; Maintenance Support ends
-  31 May 2035; paid Extended Life Cycle support ends 31 May 2039).
+  31 May 2035; paid Extended Life Cycle Premium for 10.10 extends coverage
+  through to 31 May 2039).
 * Shipped in CentOS Stream 10 (EOL 31 May 2030).
 
 Backports to apply:
@@ -309,6 +362,19 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-compiler-integer-overflows.patch`
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Fix-JIT-wrong-type-cast.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 Patches introduced:
 * `patches/pcre2-10.44-Fix-locking-region.patch`: To be backported to 10.43 only
@@ -321,9 +387,10 @@ Patches introduced:
 
 ### PCRE2 10.45 05-February-2025
 
-* Shipped in openSUSE Leap 16.0 (EOL 31 October 2027).
-* Shipped in SUSE Linux Enterprise Server 16.0 (general support ends 30
-  November 2027).
+* Shipped in openSUSE Leap 16.0 and 16.1 (maintained until at least October
+  2027 and October 2028, respectively).
+* Shipped in SUSE Linux Enterprise Server 16.0 and 16.1 (general support ends
+  30 November 2027 and 30 November 2028, respectively).
 
 Do not use (update to 10.46, which is is a drop-in compatible release with a
 security fix).
@@ -335,10 +402,11 @@ Patches introduced:
 
 ### PCRE2 10.46 27-August-2025
 
-* Shipped in Debian 13 "Trixie" (EOL 30 Jun 2030).
-* Shipped in Ubuntu 26.04 "Resolute Raccoon" (EOL 30 April 2031).
+* Shipped in Debian 13 "Trixie" (Debian LTS ends 30 June 2030).
+* Shipped in Ubuntu 26.04 "Resolute Raccoon" and Ubuntu 26.10 "Stonking
+  Stingray" (standard security maintenance ends May 2031 and July 2027,
+  respectively).
 * Shipped in Alpine 3.22 (EOL 01 May 2027).
-* Shipped in NixOS 26.05 (EOL 31 December 2026).
 
 Introduced the fix for CVE-2025-58050. This only affects 10.45. Do not backport
 the patch (just update to 10.46).
@@ -356,13 +424,26 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-compiler-integer-overflows.patch`
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Fix-substitute-matched-free.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Fix-JIT-wrong-type-cast.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-repeat-reset-after-alternatives.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-class-range-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 ### PCRE2 10.47 21-October-2025
 
-* Shipped in Fedora 43 (EOL 09 December 2026) and Fedora 44 (EOL 02 June
-  2027).
-* Shipped in Alpine 3.23 (EOL 01 November 2027) and Alpine 3.24 (EOL 01 June
-  2028).
+* No longer shipped in Fedora 43, Fedora 44, Alpine 3.23 and Alpine 3.24.
 
 Backports to apply:
 * `patches/pcre2-10.48-Write-serialization-padding.patch`
@@ -379,8 +460,7 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
 
-Do not use (update to 10.49, which is is a drop-in compatible release with a
-security fix).
+Do not use (update to 10.49, which is a nearly drop-in compatible release).
 
 Patches introduced:
 * `patches/pcre2-10.47-Fix-for-callback.patch`: A fix for a significant memory
@@ -446,8 +526,114 @@ Patches introduced:
 
 ### PCRE2 10.49 28-September-2026
 
+* Shipped in Fedora 44 and 45 (scheduled EOL 02 June 2027 and 08 December
+  2027, respectively).
+* Shipped in Alpine 3.23, 3.24 and 3.25 (main repository support ends
+  01 November 2027, 01 June 2028 and 01 November 2028, respectively).
+
+Backports to apply:
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
+* `patches/pcre2-10.50-Fix-substitute-matched-free.patch`
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
+* `patches/pcre2-10.50-Fix-JIT-wrong-type-cast.patch`
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
+* `patches/pcre2-10.50-Fix-JIT-possessive-capture-frames.patch`
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
+* `patches/pcre2-10.50-Fix-repeat-reset-after-alternatives.patch`
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
+* `patches/pcre2-10.50-Fix-JIT-backreference-locals-size.patch`
+* `patches/pcre2-10.50-Fix-class-range-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-recurse-capture-list-sizing.patch`
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
+
 Patches introduced:
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`: Prevents JIT stack
   allocations larger than the stack growth increment from writing out of bounds
   (GHSA-r9hj-j2rw-4q3m). The issue is not a regression and affects releases
   10.48 and earlier.
+
+### PCRE2 10.50 14-December-2026
+
+Patches introduced:
+* `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`: Fixes JIT false
+  negatives in the 16-bit and 32-bit libraries for patterns starting with a
+  negated character class. Affected releases are 10.30 and later.
+* `patches/pcre2-10.50-Fix-substitute-matched-free.patch`: Frees the internal
+  copy of the match data made for `PCRE2_SUBSTITUTE_MATCHED` with the correct
+  memory context, when separate memory management functions are in use. Affected
+  releases are 10.35 and later, but this patch is recommended for backporting to
+  10.46 and later only.
+* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`:
+  Fixes missed matches caused by auto-possessifying a terminal iterator in a
+  pattern that recurses into itself. Affected releases are 10.31 and later.
+* `patches/pcre2-10.50-Fix-JIT-wrong-type-cast.patch`: Removes a truncating
+  conversion of the JIT frame size saved for atomic groups
+  (GHSA-rfj8-xwmg-p66r). The truncation was introduced in 10.44 and is reachable
+  in 10.44-10.46 only; an unrelated change in 10.47 made it unreachable.
+  Recommended for 10.44 and later, as hardening from 10.47.
+* `patches/pcre2-10.50-Handle-negative-callout-returns.patch`: Prevents a
+  negative value returned by a callout from being confused with internal codes
+  in the interpreter and DFA matchers, which could cause crashes, loops, or
+  wrong matches. Affected releases are all previous releases. This is a
+  reimplementation of the 10.50 fix for older releases: it keeps their
+  documented callout contract, and does not change the JIT.
+* `patches/pcre2-10.50-Fix-JIT-possessive-capture-frames.patch`: Fixes the JIT
+  frame size computation for possessive capturing groups, which could cause
+  out-of-bounds writes (GHSA-xp6h-2mfg-88g9). Affected releases are 10.47-10.49.
+* `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`: Stops
+  `pcre2_substitute()` from modifying caller-supplied match data, which could
+  lead later substring calls to read out of bounds (GHSA-vr8p-cpfq-gccg).
+  Affected releases are 10.49 and earlier.
+* `patches/pcre2-10.50-Fix-repeat-reset-after-alternatives.patch`: Fixes JIT
+  false negatives caused by a repeat count that was not reset after alternatives
+  during prefix scanning. The affected scan-prefix implementation was introduced
+  in 10.45; affected releases are 10.45 and later.
+* `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`: Prevents DFA matching
+  of `\X` from reading UTF before the checked part of the subject
+  (GHSA-pf7j-2p4h-chjw). Affected releases are 10.30-10.49. The two following
+  patches depend on this one.
+* `patches/pcre2-10.50-Fix-DFA-multiline-anchor-unchecked-UTF.patch`: Prevents
+  DFA matching of multiline `^` from decoding UTF before the checked part of the
+  subject (GHSA-9j6p-q2hq-x8g6, first of two patches). Affected releases are
+  10.21-10.49.
+* `patches/pcre2-10.50-Fix-DFA-word-boundary-unchecked-UTF.patch`: Prevents DFA
+  matching of `\b` and lookbehinds from reading UTF before the checked part of
+  the subject (GHSA-9j6p-q2hq-x8g6, second of two patches). Affected releases
+  are 10.21-10.49.
+* `patches/pcre2-10.50-Fix-substring-list-sizing.patch`: Fixes an integer
+  overflow when sizing the list returned by `pcre2_substring_list_get()` on
+  platforms with a 32-bit `size_t` (GHSA-mpcf-fc95-ww6h). Affected releases are
+  10.49 and earlier.
+* `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`: Fixes an integer
+  overflow in `pcre2_compile()` when sizing the parsed pattern on platforms with
+  a 32-bit `size_t` (GHSA-33wj-pvmj-x8j8). Affected releases are 10.23-10.49.
+* `patches/pcre2-10.50-Fix-JIT-backreference-locals-size.patch`: Fixes JIT local
+  storage sizing for possessive range repeats of back references
+  (GHSA-q9x7-hgmq-fm6m). The feature was introduced in 10.48; affected releases
+  are 10.48-10.49.
+* `patches/pcre2-10.50-Fix-class-range-list-sizing.patch`: Fixes an integer
+  overflow in `pcre2_compile()` when sizing character class range lists on
+  platforms with a 32-bit `size_t` (GHSA-v3wh-xwxv-7vgr). The affected
+  implementation was introduced in 10.45; affected releases are 10.45-10.49.
+* `patches/pcre2-10.50-Fix-recurse-capture-list-sizing.patch`: Fixes an integer
+  overflow in `pcre2_compile()` when sizing capture lists that refer to
+  duplicate group names, on platforms with a 32-bit `size_t`
+  (GHSA-q7wc-m69v-h7mm). The affected implementation was introduced in 10.47;
+  affected releases are 10.47-10.49.
+* `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`: Fixes length
+  overflows in `pcre2_compile()` for string callouts and extended character
+  classes (GHSA-x6g7-56qr-5xwv). Affected releases are 10.23-10.49 for string
+  callouts, and 10.45-10.49 for extended classes.
+* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`: Fixes out-of-bounds
+  JIT stack accesses after a group quantified with `{0}` (GHSA-46fg-xrp3-pq67).
+  Affected releases are 10.49 and earlier.
+* `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`: Fixes heap
+  corruption and incorrect results for assertions repeated with `{65535,}`
+  (GHSA-x6q9-rrjj-fq64). Real repetition of assertions was introduced in 10.35;
+  affected releases are 10.35-10.49.
