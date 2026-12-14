@@ -9212,4 +9212,6 @@ a)"xI
     a\=getall,allcaptures
     a\=getall,allvector,ovector=4
 
+/(?r)(?<=(?1)())/B,anchored
+
 # End of testinput2
