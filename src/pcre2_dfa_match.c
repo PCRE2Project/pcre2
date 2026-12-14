@@ -346,7 +346,10 @@ Arguments:
   extracode         extra code offset when called from condition
   lengthptr         where to return the callout length
 
-Returns:            the return from the callout
+Returns:            the return from the callout if it is not negative,
+                    PCRE2_ERROR_CALLOUT if it is negative (the value is saved
+                      in the match block, and is returned to the caller
+                      by pcre2_dfa_match()), or 0 if there is no callout
 */
 
 static int
@@ -354,6 +357,7 @@ do_callout_dfa(PCRE2_SPTR code, PCRE2_SIZE *offsets, PCRE2_SPTR current_subject,
   PCRE2_SPTR ptr, dfa_match_block *mb, PCRE2_SIZE extracode,
   PCRE2_SIZE *lengthptr)
 {
+int rc;
 pcre2_callout_block *cb = mb->cb;
 
 *lengthptr = (code[extracode] == OP_CALLOUT)?
@@ -386,7 +390,13 @@ else
   cb->callout_string_length = *lengthptr - (1 + 4*LINK_SIZE) - 2;
   }
 
-return (mb->callout)(cb, mb->callout_data);
+rc = (mb->callout)(cb, mb->callout_data);
+if (rc < 0)
+  {
+  mb->callout_rc = rc;
+  return PCRE2_ERROR_CALLOUT;
+  }
+return rc;
 }
 
 
@@ -3452,9 +3462,10 @@ firstline = (re->overall_options & PCRE2_FIRSTLINE) != 0;
 bumpalong_limit = end_subject;
 
 /* Initialize and set up the fixed fields in the callout block, with a pointer
-in the match block. */
+in the match block, which also saves a negative callout return. */
 
 mb->cb = &cb;
+mb->callout_rc = 0;
 cb.version = 2;
 cb.subject = subject;
 cb.subject_length = (PCRE2_SIZE)(end_subject - subject);
@@ -4078,6 +4089,14 @@ while (rws->next != NULL)
   mb->memctl.free(next, mb->memctl.memory_data);
   }
 
+/* PCRE2_ERROR_CALLOUT is returned internally when a callout returns a negative
+value, which is saved in the match block and is returned instead. */
+
+if (rc == PCRE2_ERROR_CALLOUT)
+  {
+  rc = mb->callout_rc;
+  match_data->rc = rc;
+  }
 return rc;
 }
 
