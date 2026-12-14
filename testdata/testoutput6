@@ -7937,4 +7937,161 @@ Failed: error -63: heap limit exceeded
  0: baaa
  1: baa
 
+# Callout return values. A negative value ends the match, and the matching
+# function returns it unchanged. When a callout returns PCRE2_ERROR_PARTIAL,
+# pcre2test shows a partial match, but no offsets are set.
+
+/(?C1)a/
+    a\=callout_data=-1
+--->a
+  1 ^     a
+Callout data = -1
+No match
+    a\=callout_data=-2
+--->a
+  1 ^     a
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 1
+    a\=callout_data=-999
+--->a
+  1 ^     a
+Callout data = -999
+Failed: error -999: callout-defined error
+    a\=callout_data=-1000
+--->a
+  1 ^     a
+Callout data = -1000
+Failed: error -1000: callout-defined error
+
+/(?=(?C1)a)a/
+    a\=callout_data=-999
+--->a
+  1 ^     a
+Callout data = -999
+Failed: error -999: callout-defined error
+
+/(?:(?C1)a)++b/no_start_optimize
+    b\=callout_data=-998
+--->b
+  1 ^     a
+Callout data = -998
+Failed: error -998: callout-defined error
+
+# A callout's "no match" ends the whole match, not just the assertion.
+
+/(?!(?C1)x)a/
+    a\=callout_data=-1
+--->a
+  1 ^     x
+Callout data = -1
+No match
+    a\=callout_data=-997
+--->a
+  1 ^     x
+Callout data = -997
+Failed: error -997: callout-defined error
+
+# The same applies inside conditions, recursions, and atomic groups. Other
+# negative values also end the whole match.
+
+/(?(?=(?C1)x)x|a)/
+    a
+--->a
+  1 ^     x
+ 0: a
+    a\=callout_data=-1
+--->a
+  1 ^     x
+Callout data = -1
+No match
+    a\=callout_data=-999
+--->a
+  1 ^     x
+Callout data = -999
+Failed: error -999: callout-defined error
+
+/(?(?C1)(?=x)x|a)/
+    a
+--->a
+  1 ^     (?=
+ 0: a
+    a\=callout_data=-1
+--->a
+  1 ^     (?=
+Callout data = -1
+No match
+    a\=callout_data=-999
+--->a
+  1 ^     (?=
+Callout data = -999
+Failed: error -999: callout-defined error
+
+/(?(DEFINE)(?<A>(?C1)x))(?&A)|a/
+    a
+--->a
+  1 ^     x
+ 0: a
+    a\=callout_data=-1
+--->a
+  1 ^     x
+Callout data = -1
+No match
+    a\=callout_data=-999
+--->a
+  1 ^     x
+Callout data = -999
+Failed: error -999: callout-defined error
+
+/(?>(?C1)x)|a/
+    a
+--->a
+  1 ^     x
+ 0: a
+    a\=callout_data=-1
+--->a
+  1 ^     x
+Callout data = -1
+No match
+    a\=callout_data=-999
+--->a
+  1 ^     x
+Callout data = -999
+Failed: error -999: callout-defined error
+
+# A callout's negative value at the end of the subject must not be turned into
+# a hard or soft partial match.
+
+/a(?C1)b/
+    a\=ph
+--->a
+  1 ^^    b
+Partial match: a
+    a\=ph,callout_data=-1
+--->a
+  1 ^^    b
+Callout data = -1
+No match
+    a\=ph,callout_data=-2
+--->a
+  1 ^^    b
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 1
+    a\=ps
+--->a
+  1 ^^    b
+Partial match: a
+    a\=ps,callout_data=-1
+--->a
+  1 ^^    b
+Callout data = -1
+No match
+    a\=ps,callout_data=-2
+--->a
+  1 ^^    b
+Callout data = -2
+Partial match: 
+** ovector[1] is not equal to the subject length: 3735928559 != 1
+
 # End of testinput6

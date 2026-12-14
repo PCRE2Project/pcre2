@@ -4453,8 +4453,34 @@ fprintf(outfile, "Heapframes size in match_data: %" SIZ_FORM "\n",
 static BOOL
 print_error_message(int errorcode, const char *before, const char *after)
 {
-int len;
-PCRE2_GET_ERROR_MESSAGE(len, errorcode, pbuffer);
+int len = PCRE2_ERROR_BADDATA;
+
+/* Use a local buffer, not pbuffer, which may still hold the pattern that is
+shown by callouts. 128 code units are enough for any message. */
+
+uint32_t buf[128];
+
+#ifdef SUPPORT_PCRE2_8
+if (test_mode == PCRE8_MODE)
+  len = pcre2_get_error_message_8(errorcode, (PCRE2_UCHAR8 *)buf, 128);
+#endif
+#ifdef SUPPORT_PCRE2_16
+if (test_mode == PCRE16_MODE)
+  len = pcre2_get_error_message_16(errorcode, (PCRE2_UCHAR16 *)buf, 128);
+#endif
+#ifdef SUPPORT_PCRE2_32
+if (test_mode == PCRE32_MODE)
+  len = pcre2_get_error_message_32(errorcode, (PCRE2_UCHAR32 *)buf, 128);
+#endif
+
+/* A callout may return any negative value, which the matching function then
+returns. Values that are not PCRE2 error codes have no message. */
+
+if (len == PCRE2_ERROR_BADDATA && errorcode < 0)
+  {
+  fprintf(outfile, "%scallout-defined error%s", before, after);
+  return TRUE;
+  }
 if (len < 0)
   {
   fprintf(outfile, "\n** pcre2test internal error: cannot interpret error "
@@ -4463,7 +4489,7 @@ if (len < 0)
 else
   {
   fprintf(outfile, "%s", before);
-  PCHARSV(CASTVAR(void *, pbuffer), 0, len, FALSE, outfile);
+  PCHARSV(buf, 0, len, FALSE, outfile);
   fprintf(outfile, "%s", after);
   }
 return len >= 0;
