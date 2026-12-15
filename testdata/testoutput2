@@ -25427,6 +25427,18 @@ Callout 1: last capture = 2
  0L a
  1L a
 
+/(?r)(?<=(?1)())/B,anchored
+------------------------------------------------------------------
+        Bra
+        Assert back
+        Recurse
+        CBra 1
+        Ket
+        Ket
+        Ket
+        End
+------------------------------------------------------------------
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data
