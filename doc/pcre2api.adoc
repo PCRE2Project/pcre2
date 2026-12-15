@@ -470,6 +470,11 @@ In a Windows environment, if you want to statically link an application program
 against a non-dll PCRE2 library, you must define const:PCRE2_STATIC before including
 `pcre2.h`.
 
+Applications that compile with Clang's `-fbounds-safety` may define
+const:PCRE2_ENABLE_BOUNDS_SAFETY_ANNOTATIONS before including `pcre2.h` to enable
+optional length annotations on certain buffer arguments, currently that of
+func:pcre2_get_error_message(); the annotations expand to nothing otherwise.
+
 The functions func:pcre2_compile() and func:pcre2_match() are used for
 compiling and matching regular expressions in a Perl-compatible manner. A
 sample program that demonstrates the simplest way of using them is provided in
