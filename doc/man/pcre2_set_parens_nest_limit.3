@@ -44,7 +44,9 @@ int\fP \f(CBpcre2_set_parens_nest_limit\fP\f(CR(pcre2_compile_context *\fP\f(CIc
 .SH "DESCRIPTION"
 .sp
 This function sets, in a compile context, the maximum depth of nested
-parentheses in a pattern. The result is always zero.
+parentheses in a pattern. The result is zero on success. A limit greater
+than 32,000 returns \f(CBPCRE2_ERROR_BADDATA\fP and leaves the existing limit
+unchanged.
 .sp
 There is a complete description of the PCRE2 native API in the
 \f(CRpcre2api\fP

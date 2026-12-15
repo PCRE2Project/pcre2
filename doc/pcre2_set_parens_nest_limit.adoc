@@ -21,7 +21,9 @@ int pcre2_set_parens_nest_limit(pcre2_compile_context *ccontext,
 == Description
 
 This function sets, in a compile context, the maximum depth of nested
-parentheses in a pattern. The result is always zero.
+parentheses in a pattern. The result is zero on success. A limit greater
+than macroval:MAX_PARENS_NEST_LIMIT returns const:PCRE2_ERROR_BADDATA and leaves the existing limit
+unchanged.
 
 There is a complete description of the PCRE2 native API in the
 xref:pcre2api.adoc[`pcre2api`]

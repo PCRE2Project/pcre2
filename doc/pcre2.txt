@@ -1013,7 +1013,8 @@ PCRE2 CONTEXTS
        250), on the depth of parenthesis nesting in a pattern. This limit
        stops rogue patterns using up too much system stack when being
        compiled. The limit applies to parentheses of all kinds, not just
-       capturing parentheses.
+       capturing parentheses. A limit greater than 32,000 is rejected with
+       PCRE2_ERROR_BADDATA, leaving the existing limit unchanged.
 
        int pcre2_set_compile_recursion_guard(pcre2_compile_context *ccontext,
                                              int (*guard)(uint32_t depth,

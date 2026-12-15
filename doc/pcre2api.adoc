@@ -944,7 +944,9 @@ int pcre2_set_parens_nest_limit(pcre2_compile_context *ccontext,
 This parameter adjusts the limit, set when PCRE2 is built (default macroval:PARENS_NEST_LIMIT), on the
 depth of parenthesis nesting in a pattern. This limit stops rogue patterns
 using up too much system stack when being compiled. The limit applies to
-parentheses of all kinds, not just capturing parentheses.
+parentheses of all kinds, not just capturing parentheses. A limit greater
+than macroval:MAX_PARENS_NEST_LIMIT is rejected with const:PCRE2_ERROR_BADDATA, leaving the existing
+limit unchanged.
 
 [source,c,role=prototype]
 ----
