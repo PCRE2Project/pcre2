@@ -549,13 +549,15 @@ Arguments:
   base_list   the data list of the base opcode
   base_end    the end of the base opcode
   rec_limit   points to recursion depth counter
+  group_depth number of open groups entered while scanning forward
 
 Returns:      TRUE if the auto-possessification is possible
 */
 
 static BOOL
 compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
-                const uint32_t *base_list, PCRE2_SPTR base_end, int *rec_limit)
+                const uint32_t *base_list, PCRE2_SPTR base_end, int *rec_limit,
+                unsigned int group_depth)
 {
   PCRE2_UCHAR c;
   uint32_t list[MAX_LIST];
@@ -570,7 +572,6 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
   const uint8_t *set1, *set2, *set_end;
   uint32_t chr;
   BOOL accepted, invert_bits;
-  BOOL entered_a_group = FALSE;
 
   if (--(*rec_limit) <= 0)
     return FALSE; // Recursion has gone too deep
@@ -666,13 +667,18 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
         break;
 
         /* Atomic sub-patterns and forward assertions can always auto-possessify
-        their last iterator. However, if the group was entered as a result of
-        checking a previous iterator, this is not possible. */
+        their last iterator. However, if an atomic group was entered while
+        scanning forward from a previous iterator, exiting it does not prevent
+        backtracking into that iterator, so continue inspecting what follows. */
 
       case OP_ASSERT:
       case OP_ASSERT_NOT:
+        return group_depth == 0;
+
       case OP_ONCE:
-        return !entered_a_group;
+        if (group_depth == 0)
+          return TRUE;
+        break;
 
         /* Fixed-length lookbehinds can be treated the same way, but variable
         length lookbehinds must not auto-possessify their last iterator. Note
@@ -688,7 +694,7 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
           bracode += GET(bracode, 1);
         } while (*bracode == OP_ALT);
 
-        return !entered_a_group; // Not variable length
+        return group_depth == 0; // Not variable length
 
         /* Non-atomic assertions - don't possessify last iterator. This needs
         more thought. */
@@ -700,6 +706,8 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
 
       /* Skip over the bracket and inspect what comes next. */
 
+      if (group_depth > 0)
+        group_depth--;
       code += PRIV(OP_lengths)[c];
       continue;
 
@@ -710,19 +718,19 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
     case OP_CBRA:
       next_code = code + GET(code, 1);
       code += PRIV(OP_lengths)[c];
+      group_depth++;
 
       /* Check each branch. We have to recurse a level for all but the last
       branch. */
 
       while (*next_code == OP_ALT)
       {
-        if (!compare_opcodes(code, utf, ucp, cb, base_list, base_end, rec_limit))
+        if (!compare_opcodes(code, utf, ucp, cb, base_list, base_end, rec_limit, group_depth))
           return FALSE;
         code = next_code + 1 + LINK_SIZE;
         next_code += GET(next_code, 1);
       }
 
-      entered_a_group = TRUE;
       continue;
 
     case OP_BRAZERO:
@@ -739,7 +747,7 @@ compare_opcodes(PCRE2_SPTR code, BOOL utf, BOOL ucp, const compile_block *cb,
       /* The bracket content will be checked by the OP_BRA/OP_CBRA case above. */
 
       next_code += 1 + LINK_SIZE;
-      if (!compare_opcodes(next_code, utf, ucp, cb, base_list, base_end, rec_limit))
+      if (!compare_opcodes(next_code, utf, ucp, cb, base_list, base_end, rec_limit, group_depth))
         return FALSE;
 
       code += PRIV(OP_lengths)[c];
@@ -1244,7 +1252,7 @@ PRIV(auto_possessify)(PCRE2_UCHAR *code, const compile_block *cb)
       end = (c <= OP_MINUPTO) ? get_chr_property_list(code, utf, ucp, cb->fcc, list) : NULL;
       list[1] = c == OP_STAR || c == OP_PLUS || c == OP_QUERY || c == OP_UPTO;
 
-      if (end != NULL && compare_opcodes(end, utf, ucp, cb, list, end, &rec_limit))
+      if (end != NULL && compare_opcodes(end, utf, ucp, cb, list, end, &rec_limit, 0))
       {
         switch (c)
         {
@@ -1308,7 +1316,7 @@ PRIV(auto_possessify)(PCRE2_UCHAR *code, const compile_block *cb)
         end = get_chr_property_list(code, utf, ucp, cb->fcc, list);
         list[1] = (c & 1) == 0;
 
-        if (end != NULL && compare_opcodes(end, utf, ucp, cb, list, end, &rec_limit))
+        if (end != NULL && compare_opcodes(end, utf, ucp, cb, list, end, &rec_limit, 0))
         {
           switch (c)
           {
