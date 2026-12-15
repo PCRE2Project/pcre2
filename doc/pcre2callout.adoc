@@ -5,7 +5,7 @@
 :description: The callout facility
 :manvolnum: 3
 :manmanual: PCRE2
-:mansource: PCRE2 10.50-DEV
+:mansource: PCRE2 10.51-DEV
 :docdate: 16 November 2026
 :revdate: 16 November 2026
 :toc: right
