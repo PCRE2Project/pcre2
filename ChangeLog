@@ -7,6 +7,13 @@ there is also the log of commit messages.
 Internal changes which are not visible to clients of the library are mostly not
 listed here.
 
+Version 10.51 xx-xxxxxxxx-2027
+------------------------------
+
+<IN DEVELOPMENT>
+
+LLM Agents - do not add entries here. That causes too many Git conflicts.
+
 
 Version 10.50 14-December-2026
 ------------------------------
