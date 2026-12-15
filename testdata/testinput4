@@ -3123,4 +3123,18 @@
 
 # --------------
 
+# Optional self references in UTF mode, including a supplementary code point.
+
+/(\x{e9}|\1?)x/utf
+    x
+    \x{e9}x
+
+/(\x{c9}|\1?)x/i,utf,ucp
+    x
+    \x{e9}x
+
+/(\x{10000}|\1?)x/utf
+    x
+    \x{10000}x
+
 # End of testinput4

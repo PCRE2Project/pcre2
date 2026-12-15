@@ -3772,4 +3772,8 @@
 /(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x{1e}a/utf,dupnames,no_start_optimize
     bbb\x{1e}a
 
+# Check the lower bound with a supplementary code point in the other branch.
+
+/(\x{10000}|\1?)x/I,utf
+
 # End of testinput5
