@@ -242,6 +242,10 @@ No match: POSIX code 17: match failed
 /a\b(c/literal,posix,dotall
 Failed: POSIX code 16: bad argument at offset 0
 
+/a\b(c/literal,posix,multiline
+    a\\b(c
+ 0: a\b(c
+
 /((a)(b)?(c))/posix
     123ace
  0: ac

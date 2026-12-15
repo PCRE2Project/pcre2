@@ -140,8 +140,9 @@ const:REG_NOSPEC::
      The const:PCRE2_LITERAL option is set when the regular expression is passed for
      compilation to the native function. This disables all meta characters in the
      pattern, causing it to be treated as a literal string. The only other options
-     that are allowed with const:REG_NOSPEC are const:REG_ICASE, const:REG_NOSUB, const:REG_PEND, and
-     const:REG_UTF. Note that const:REG_NOSPEC is not part of the POSIX standard.
+     that are allowed with const:REG_NOSPEC are const:REG_ICASE, const:REG_NEWLINE, const:REG_NOSUB,
+     const:REG_PEND, const:REG_UCP, and const:REG_UTF. Note that const:REG_NOSPEC is not part of
+     the POSIX standard.
 
 const:REG_NOSUB::
      When a pattern that is compiled with this flag is passed to

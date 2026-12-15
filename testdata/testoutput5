@@ -8699,4 +8699,30 @@ Failed: error 167 at offset 12: non-hex character in \x{} (closing brace missing
  1: <unset>
  2: b
 
+# PCRE2_UCP is allowed with PCRE2_LITERAL. It affects the \b that
+# PCRE2_EXTRA_MATCH_WORD adds and, in non-UTF mode, caseless matching.
+
+/café/literal,match_word,utf,ucp
+    le café noir
+ 0: caf\x{e9}
+\= Expect no match
+    cafés
+No match
+
+/café/literal,match_word,utf
+    cafés
+ 0: caf\x{e9}
+\= Expect no match
+    le café noir
+No match
+
+/e9/hex,literal,caseless,ucp
+    \x{c9}
+ 0: \xc9
+
+/e9/hex,literal,caseless
+\= Expect no match
+    \x{c9}
+No match
+
 # End of testinput5

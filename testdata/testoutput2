@@ -18263,6 +18263,24 @@ Failed: error 192 at offset 0: invalid option bits with PCRE2_LITERAL
     Not a whole line
 No match
 
+# PCRE2_MULTILINE is allowed with PCRE2_LITERAL. It affects the ^ and $ that
+# PCRE2_EXTRA_MATCH_LINE adds.
+/a.b(c/literal,match_line,multiline
+    Rhubarb \na.b(c\n custard
+ 0: a.b(c
+\= Expect no match
+    Rhubarb \naxb(c\n custard
+No match
+    Rhubarb a.b(c\n custard
+No match
+
+/a.b(c/literal,match_line
+    a.b(c
+ 0: a.b(c
+\= Expect no match
+    Rhubarb \na.b(c\n custard
+No match
+
 # Perl gets this wrong, failing to capture 'b' in group 1.
 
 /^(b+|a){1,2}?bc/

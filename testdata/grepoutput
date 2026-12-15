@@ -1416,3 +1416,14 @@ pcre2grep: line 2 of file (standard input) is too long for the internal buffer
 pcre2grep: the maximum buffer size is 4
 pcre2grep: use the --max-buffer-size option to change it
 RC=2
+---------------------------- Test 164 -----------------------------
+a.c
+RC=0
+abc
+RC=0
+a.c
+RC=0
+a.c
+RC=0
+a.c
+RC=0
