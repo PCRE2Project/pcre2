@@ -42,9 +42,9 @@ POSSIBILITY OF SUCH DAMAGE.
 /* The current PCRE version information. */
 
 #define PCRE2_MAJOR           10
-#define PCRE2_MINOR           50
+#define PCRE2_MINOR           51
 #define PCRE2_PRERELEASE      -DEV
-#define PCRE2_DATE            2026-12-14
+#define PCRE2_DATE            2027-02-28
 
 /* When an application links to a PCRE2 DLL in Windows, the symbols that are
 imported have to be identified as such. When building PCRE2, the appropriate
