@@ -1,5 +1,7 @@
 drwxr-xr-x tarball-dir
 drwxr-xr-x tarball-dir/pcre2-SNAPSHOT
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/.editorconfig
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/AGENTS.md
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/AUTHORS.md
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/BUILD.bazel
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/CMakeLists.txt
@@ -503,6 +505,7 @@ drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/patches
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/pcre2-config.in
 -rwxr-xr-x tarball-dir/pcre2-SNAPSHOT/perltest.sh
 drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/src
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/.clang-format-ignore
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/config-cmake.h.in
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/config-meson.h.in
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/config.h.generic
@@ -569,6 +572,13 @@ drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/src
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2test_inc.h
 -rwxr-xr-x tarball-dir/pcre2-SNAPSHOT/test-driver
 drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/testdata
+drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing/pcre2_fuzzer.dict
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing/pcre2_fuzzer.options
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing/pcre2_fuzzer_16.dict
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing/pcre2_fuzzer_16.options
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing/pcre2_fuzzer_32.dict
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/fuzzing/pcre2_fuzzer_32.options
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepbinary
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepfilelist
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepinput
@@ -583,6 +593,7 @@ drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/testdata
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepinputv
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepinputx
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/greplist
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/greplistBad
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepnot.bz2
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepoutput
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/testdata/grepoutput8

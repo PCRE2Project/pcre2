@@ -315,8 +315,11 @@ EXTRA_DIST += \
 # These files contain maintenance information
 
 EXTRA_DIST += \
+  .editorconfig \
+  AGENTS.md \
   NON-AUTOTOOLS-BUILD.md \
-  HACKING
+  HACKING \
+  src/.clang-format-ignore
 
 # These are the documentation files that are included in the tarball but not
 # installed in the system.
@@ -930,6 +933,12 @@ endif # WITH_PCRE2_8
 ## Distribute all the test data files
 
 EXTRA_DIST += \
+  testdata/fuzzing/pcre2_fuzzer.dict \
+  testdata/fuzzing/pcre2_fuzzer.options \
+  testdata/fuzzing/pcre2_fuzzer_16.dict \
+  testdata/fuzzing/pcre2_fuzzer_16.options \
+  testdata/fuzzing/pcre2_fuzzer_32.dict \
+  testdata/fuzzing/pcre2_fuzzer_32.options \
   testdata/grepbinary \
   testdata/grepfilelist \
   testdata/grepinput \
@@ -944,6 +953,7 @@ EXTRA_DIST += \
   testdata/grepinputv \
   testdata/grepinputx \
   testdata/greplist \
+  testdata/greplistBad \
   testdata/grepnot.bz2 \
   testdata/grepoutput \
   testdata/grepoutput8 \
