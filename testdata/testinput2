@@ -4930,6 +4930,30 @@ B)x/alt_verbnames,mark
     \n..\naa\=offset_limit=3
     \n..\naa\=offset_limit=4
 
+# An anchored pattern has no bumpalong loop, but its start offset must still
+# not be greater than the offset limit. This applies to PCRE2_ANCHORED, to \G,
+# and to patterns that are anchored automatically. (\A and ^ cannot match at a
+# non-zero offset, so they are not interesting here.)
+
+/d/anchored,use_offset_limit
+    abcdefghij\=offset=3,offset_limit=3
+    abcdefghij\=offset=3
+\= Expect no match
+    abcdefghij\=offset=3,offset_limit=2
+
+/\Gd/use_offset_limit
+    abcdefghij\=offset=3,offset_limit=3
+    abcdefghij\=offset=3
+\= Expect no match
+    abcdefghij\=offset=3,offset_limit=2
+    abcdefghij\=offset=3,offset_limit=0
+
+/\Gx/g,replace=Y,use_offset_limit
+    xxxxx\=offset_limit=1
+
+/(?s).*/g,replace=Y,use_offset_limit
+    xxxxx\=offset_limit=1
+
 # FIRSTLINE and offset limits must both constrain the starting position.
 
 /b/firstline,use_offset_limit,newline=lf
