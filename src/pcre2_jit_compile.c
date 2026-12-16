@@ -5958,6 +5958,49 @@ do_getucdtype(compiler_common *common)
 
 #endif /* SUPPORT_UNICODE */
 
+/* Anchored patterns do not have a start-of-match loop, so the offset limit
+check done by mainloop_entry() is never reached for them. */
+
+static SLJIT_INLINE void
+anchored_offset_limit_check(compiler_common *common)
+{
+  DEFINE_COMPILER;
+  struct sljit_jump *unset;
+
+  SLJIT_ASSERT((common->re->overall_options & (PCRE2_ANCHORED | PCRE2_USE_OFFSET_LIMIT)) ==
+               (PCRE2_ANCHORED | PCRE2_USE_OFFSET_LIMIT));
+
+  if (HAS_VIRTUAL_REGISTERS)
+  {
+    OP1(SLJIT_MOV, TMP1, 0, ARGUMENTS, 0);
+    OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, offset_limit));
+  }
+  else
+    OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(ARGUMENTS), SLJIT_OFFSETOF(jit_arguments, offset_limit));
+
+  unset = CMP(SLJIT_EQUAL, TMP1, 0, SLJIT_IMM, (sljit_sw)PCRE2_UNSET);
+
+  /* The limit is at most the subject length (checked by pcre2_match()), so
+  adding it to the start of the subject cannot overflow. */
+
+  if (HAS_VIRTUAL_REGISTERS)
+  {
+    OP1(SLJIT_MOV, TMP2, 0, ARGUMENTS, 0);
+    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP2), SLJIT_OFFSETOF(jit_arguments, begin));
+  }
+  else
+    OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(ARGUMENTS), SLJIT_OFFSETOF(jit_arguments, begin));
+
+#if PCRE2_CODE_UNIT_WIDTH != 8
+  OP2(SLJIT_SHL, TMP1, 0, TMP1, 0, SLJIT_IMM, UCHAR_SHIFT);
+#endif /* PCRE2_CODE_UNIT_WIDTH == [16|32] */
+  OP2(SLJIT_ADD, TMP2, 0, TMP2, 0, TMP1, 0);
+
+  OP1(SLJIT_MOV, SLJIT_RETURN_REG, 0, SLJIT_IMM, PCRE2_ERROR_NOMATCH);
+  add_jump(compiler, &common->abort, CMP(SLJIT_LESS, TMP2, 0, STR_PTR, 0));
+  JUMPHERE(unset);
+}
+
 static SLJIT_INLINE struct sljit_label *
 mainloop_entry(compiler_common *common)
 {
@@ -14929,7 +14972,11 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
     }
   }
   else
+  {
+    if ((re->overall_options & PCRE2_USE_OFFSET_LIMIT) != 0)
+      anchored_offset_limit_check(common);
     continue_match_label = LABEL();
+  }
 
   if (mode == PCRE2_JIT_COMPLETE && re->minlength > 0 &&
       (re->optimization_flags & PCRE2_OPTIM_START_OPTIMIZE) != 0)
