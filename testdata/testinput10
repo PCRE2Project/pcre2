@@ -886,6 +886,52 @@
     b\x{85}a
     b\x{2028}\xc2
 
+# In invalid-UTF mode the boundaries around an invalid sequence are not line
+# starts, so a multiline ^ must not match just after a newline if the next
+# character is invalid (that position is the end of a valid fragment). It still
+# matches after a newline that is followed by valid text; with ALT_CIRCUMFLEX it
+# is also allowed at the end of the subject, and therefore at a fragment end.
+
+/\n^/m,utf,match_invalid_utf
+    a\x0a\xffb\x0a\xc3\xa9c
+    a\x0a\xc3\xa9b
+    a\x0ab
+\= Expect no match
+    a\x0a
+    a\x0a\xffb
+    a\x0a\xc3\x28b
+    a\x0a\xf4\x90\x80\x80b
+    a\x0a\xe2\x82
+
+/(?<=\n)^/m,utf,match_invalid_utf
+    a\x0a\xc3\xa9b
+\= Expect no match
+    a\x0a\xffb
+
+/\n(?=^)/m,utf,match_invalid_utf
+    a\x0a\xc3\xa9b
+\= Expect no match
+    a\x0a\xffb
+
+/\n^/m,utf,match_invalid_utf,alt_circumflex
+    a\x0a\xffb
+    a\x0a
+
+/\n^/m,utf,match_invalid_utf,newline=crlf
+    a\x0d\x0ab
+\= Expect no match
+    a\x0d\x0a\xffb
+
+/\n^/m,utf,match_invalid_utf,newline=anycrlf
+    a\x0a\xc3\xa9b
+\= Expect no match
+    a\x0a\xffb
+
+/\n^/m,utf,match_invalid_utf,newline=any
+    a\x0a\xc3\xa9b
+\= Expect no match
+    a\x0a\xffb
+
 # Case forcing in pcre2_substitute() copies invalid UTF-8 sequences unchanged,
 # or passes them to the case callout. Such text can come from the subject outside
 # the match, or from a capture that starts or ends part-way through a character.

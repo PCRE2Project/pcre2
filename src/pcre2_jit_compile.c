@@ -8793,6 +8793,13 @@ compile_simple_assertion_matchingpath(compiler_common *common, PCRE2_UCHAR type,
       check_newlinechar(common, common->nltype, backtracks, FALSE);
     }
 
+    if (
+#ifdef SUPPORT_UNICODE
+       common->invalid_utf &&
+#endif
+       !common->alt_circumflex)
+      peek_char(common, READ_CHAR_MAX, TMP3, 0, backtracks);
+
     JUMPHERE(jump[0]);
     return cc;
   }
