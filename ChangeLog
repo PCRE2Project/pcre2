@@ -450,6 +450,9 @@ in some newline modes.
 short, for a capturing group with a possessive repeat whose minimum is 2 or
 more, such as (aa|a){2,}+, when an earlier iteration had to backtrack.
 
+5. Restore Unicode-property character class compilation performance using
+shared precomputed bitmaps for code points below 256.
+
 
 Version 10.49 28-September-2026
 -------------------------------
