@@ -6149,9 +6149,10 @@ a)"xI
 \= Expect no match
     \na
     
-# With no CRLF in the subject, a match can start at the end.
+# With no CRLF in the subject, a match can start at the end. A lookbehind
+# captures the character before the match without moving its start.
 
-/$/firstline,newline=crlf
+/(?<=(.))$/firstline,newline=crlf
     r
     \r
     a\r\n
@@ -6159,10 +6160,10 @@ a)"xI
     r\=ps
     r\=ph
 
-/\Z/firstline,newline=crlf
+/(?<=(.))\Z/firstline,newline=crlf
     r
 
-/$/firstline,use_offset_limit,newline=crlf
+/(?<=(.))$/firstline,use_offset_limit,newline=crlf
     r\=offset_limit=0
     r\=offset_limit=1
 
