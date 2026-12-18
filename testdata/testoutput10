@@ -2365,4 +2365,25 @@ No match
     x\x{10428}ab
  1: <\x{10428}Bb|\x{10428}Bb|\x{10428}ab>\x{10428}ab
 
+# PCRE2_ENDANCHORED requires the match to end at the end of the whole subject,
+# not at the end of a valid UTF fragment.
+
+/ab/endanchored,match_invalid_utf,aftertext
+    ab\x80ab
+ 0: ab
+ 0+ 
+\= Expect no match
+    ab\x80cde
+No match
+
+/a(*ACCEPT)b/endanchored,match_invalid_utf
+\= Expect no match
+    a\x80
+No match
+
+/ab/match_invalid_utf
+\= Expect no match
+    ab\x80cde\=endanchored
+No match
+
 # End of testinput10
