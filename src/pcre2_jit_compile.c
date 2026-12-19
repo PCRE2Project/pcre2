@@ -5992,10 +5992,9 @@ mainloop_entry(compiler_common *common)
     /* Temporarily reduce STR_END for the newline lookup only. */
     if (has_offset_limit)
     {
-      /* Allow UTF decoding to finish a character at the offset limit.
-      The CRLF scan needs STR_PTR on LF, then records STR_PTR - 1 (the CR).
-      At exhaustion it records STR_END - 1, so it also needs one extra
-      code unit to preserve the inclusive offset limit. */
+      /* Scan up to one maximum-length character past the offset limit, so
+      that a newline starting before the limit but ending after it is found
+      (a CRLF, or a multi-byte newline in invalid-UTF mode). */
       sljit_sw extra = 32 / PCRE2_CODE_UNIT_WIDTH;
 
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), LOCAL0, STR_END, 0);
@@ -6031,6 +6030,7 @@ mainloop_entry(compiler_common *common)
 
     if (common->nltype == NLTYPE_FIXED && common->newline > 255)
     {
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr, STR_END, 0);
       mainloop = LABEL();
       OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(1));
       end = CMP(SLJIT_GREATER_EQUAL, STR_PTR, 0, STR_END, 0);
@@ -6038,9 +6038,9 @@ mainloop_entry(compiler_common *common)
       OP1(MOV_UCHAR, TMP2, 0, SLJIT_MEM1(STR_PTR), IN_UCHARS(0));
       CMPTO(SLJIT_NOT_EQUAL, TMP1, 0, SLJIT_IMM, (common->newline >> 8) & 0xff, mainloop);
       CMPTO(SLJIT_NOT_EQUAL, TMP2, 0, SLJIT_IMM, common->newline & 0xff, mainloop);
-      JUMPHERE(end);
       OP2(SLJIT_SUB, SLJIT_MEM1(SLJIT_SP), common->match_end_ptr, STR_PTR, 0, SLJIT_IMM,
           IN_UCHARS(1));
+      JUMPHERE(end);
     }
     else
     {

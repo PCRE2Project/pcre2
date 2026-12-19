@@ -18410,6 +18410,39 @@ No match
     \na
 No match
     
+# With no CRLF in the subject, a match can start at the end. A lookbehind
+# captures the character before the match without moving its start.
+
+/(?<=(.))$/firstline,newline=crlf
+    r
+ 0: 
+ 1: r
+    \r
+ 0: 
+ 1: \x0d
+    a\r\n
+ 0: 
+ 1: a
+    a\r\nb
+No match
+    r\=ps
+ 0: 
+ 1: r
+    r\=ph
+Partial match: 
+
+/(?<=(.))\Z/firstline,newline=crlf
+    r
+ 0: 
+ 1: r
+
+/(?<=(.))$/firstline,use_offset_limit,newline=crlf
+    r\=offset_limit=0
+No match
+    r\=offset_limit=1
+ 0: 
+ 1: r
+
 # These tests are matched in test 1 as they are Perl compatible. Here we are
 # looking at what does and does not get auto-possessified. 
 
