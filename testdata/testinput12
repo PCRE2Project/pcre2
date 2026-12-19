@@ -845,4 +845,28 @@
     x\x{d800}ab
     x\x{10428}ab
 
+# PCRE2_ENDANCHORED requires the match to end at the end of the whole subject,
+# not at the end of a valid UTF fragment.
+
+/ab/endanchored,match_invalid_utf,aftertext
+    ab\x{df00}ab
+\= Expect no match
+    ab\x{df00}cde
+
+/a(*ACCEPT)/endanchored,match_invalid_utf
+\= Expect no match
+    a\x{df00}
+
+# Backtracking into (*ACCEPT): it must not match at the end of a valid
+# fragment, only at the end of the subject.
+
+/ab|a(*ACCEPT)/endanchored,match_invalid_utf,aftertext
+    ab\x{df00}a
+\= Expect no match
+    a\x{df00}
+
+/ab/match_invalid_utf
+\= Expect no match
+    ab\x{df00}cde\=endanchored
+
 # End of testinput12
