@@ -2269,7 +2269,7 @@ No match
     ab\x{df00}cde
 No match
 
-/a(*ACCEPT)b/endanchored,match_invalid_utf
+/a(*ACCEPT)/endanchored,match_invalid_utf
 \= Expect no match
     a\x{df00}
 No match

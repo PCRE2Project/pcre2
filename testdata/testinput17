@@ -197,6 +197,17 @@
     abcd\=anchored
 \= Expect no match
     fail abcd\=anchored 
+
+#if unicode
+
+# PCRE2_ENDANCHORED requires the match to end at the end of the whole subject,
+# not at the end of a valid UTF fragment.
+
+/ab/match_invalid_utf
+\= Expect no match
+    ab\x{df00}cde\=endanchored
+
+#endif
     
 /abcd/jitfast
 \= Expect error

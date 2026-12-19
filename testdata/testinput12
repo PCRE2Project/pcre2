@@ -853,7 +853,7 @@
 \= Expect no match
     ab\x{df00}cde
 
-/a(*ACCEPT)b/endanchored,match_invalid_utf
+/a(*ACCEPT)/endanchored,match_invalid_utf
 \= Expect no match
     a\x{df00}
 
