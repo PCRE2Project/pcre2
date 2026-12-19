@@ -939,6 +939,14 @@
 \= Expect no match
     a\x80
 
+# Backtracking into (*ACCEPT): it must not match at the end of a valid
+# fragment, only at the end of the subject.
+
+/ab|a(*ACCEPT)/endanchored,match_invalid_utf,aftertext
+    ab\x80a
+\= Expect no match
+    a\x80
+
 /ab/match_invalid_utf
 \= Expect no match
     ab\x80cde\=endanchored

@@ -2259,6 +2259,17 @@ No match
     a\x{df00}
 No match
 
+# Backtracking into (*ACCEPT): it must not match at the end of a valid
+# fragment, only at the end of the subject.
+
+/ab|a(*ACCEPT)/endanchored,match_invalid_utf,aftertext
+    ab\x{df00}a
+ 0: a
+ 0+ 
+\= Expect no match
+    a\x{df00}
+No match
+
 /ab/match_invalid_utf
 \= Expect no match
     ab\x{df00}cde\=endanchored
