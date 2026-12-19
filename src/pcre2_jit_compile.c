@@ -5992,9 +5992,9 @@ mainloop_entry(compiler_common *common)
     /* Temporarily reduce STR_END for the newline lookup only. */
     if (has_offset_limit)
     {
-      /* Allow UTF decoding to finish a character at the offset limit.
-      The CRLF scan needs STR_PTR on LF, then records STR_PTR - 1 (the CR),
-      so it also needs one extra code unit to find an LF at the limit. */
+      /* Scan up to one maximum-length character past the offset limit, so
+      that a newline starting before the limit but ending after it is found
+      (a CRLF, or a multi-byte newline in invalid-UTF mode). */
       sljit_sw extra = 32 / PCRE2_CODE_UNIT_WIDTH;
 
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), LOCAL0, STR_END, 0);
