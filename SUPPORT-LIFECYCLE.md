@@ -204,7 +204,6 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
 * `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
-* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
 * `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
 * `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
 * `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
@@ -213,7 +212,6 @@ Backports to apply:
 * `patches/pcre2-10.50-Fix-substring-list-sizing.patch`
 * `patches/pcre2-10.50-Fix-parsed-pattern-sizing.patch`
 * `patches/pcre2-10.50-Fix-callout-and-class-size-overflows.patch`
-* `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`
 * `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`
 
 Patches introduced:
@@ -237,7 +235,6 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
 * `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
-* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
 * `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
 * `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
 * `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
@@ -295,7 +292,6 @@ Backports to apply:
 * `patches/pcre2-10.48-Fix-DFA-workspace-overflows.patch`
 * `patches/pcre2-10.49-Fix-large-stack-allocation.patch`
 * `patches/pcre2-10.50-Fix-JIT-negated-class-prefix-scan.patch`
-* `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`
 * `patches/pcre2-10.50-Handle-negative-callout-returns.patch`
 * `patches/pcre2-10.50-Preserve-match-data-in-substitute.patch`
 * `patches/pcre2-10.50-Fix-DFA-grapheme-back-scan.patch`
@@ -574,7 +570,8 @@ Patches introduced:
   10.46 and later only.
 * `patches/pcre2-10.50-Keep-iterators-backtrackable-under-recursion.patch`:
   Fixes missed matches caused by auto-possessifying a terminal iterator in a
-  pattern that recurses into itself. Affected releases are 10.31 and later.
+  pattern that recurses into itself. Affected releases are 10.43 and later;
+  before that, the interpreter did not backtrack into a whole-pattern recursion.
 * `patches/pcre2-10.50-Fix-JIT-wrong-type-cast.patch`: Removes a truncating
   conversion of the JIT frame size saved for atomic groups
   (GHSA-rfj8-xwmg-p66r). The truncation was introduced in 10.44 and is reachable
@@ -635,7 +632,9 @@ Patches introduced:
   callouts, and 10.45-10.49 for extended classes.
 * `patches/pcre2-10.50-Fix-JIT-stack-after-SKIPZERO.patch`: Fixes out-of-bounds
   JIT stack accesses after a group quantified with `{0}` (GHSA-46fg-xrp3-pq67).
-  Affected releases are 10.49 and earlier.
+  Affected releases are 10.40 through to 10.49. 10.39 is believed to be not
+  affected, because its JIT repeat detection returned early (see d144199d, in
+  10.40).
 * `patches/pcre2-10.50-Fix-assertion-repeat-heap-corruption.patch`: Fixes heap
   corruption and incorrect results for assertions repeated with `{65535,}`
   (GHSA-x6q9-rrjj-fq64). Real repetition of assertions was introduced in 10.35;
