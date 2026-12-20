@@ -646,6 +646,13 @@ compile_xclass_matchingpath(compiler_common *common, PCRE2_SPTR cc, jump_list **
 
   if (category_list == UCPCAT_ALL)
   {
+    if ((flags & XCL_MAP) != 0)
+    {
+      SLJIT_ASSERT(!(status & XCLASS_IS_ECLASS));
+      compile_char1_matchingpath(common, list == backtracks ? OP_CLASS : OP_NCLASS, ccbegin, backtracks, FALSE);
+      return;
+    }
+
     /* All or no characters are accepted, same as dotall. */
     if (status & XCLASS_IS_ECLASS)
     {
