@@ -17418,6 +17418,21 @@ No match
     aaa
  0: a
 
+/(?(DEFINE)(a(*ACCEPT)))(?1)?b*/endanchored
+    a
+ 0: a
+    b
+ 0: b
+    c
+ 0: 
+
+/(?(DEFINE)(a(*ACCEPT)))(?1)b*/endanchored
+    ab
+ 0: ab
+\= Expect no match
+    ac
+No match
+
 /a+?(*THEN)/endanchored
     aa
  0: a
