@@ -1090,11 +1090,10 @@ NEW_FRAME:
       }
 
       /* Fail if PCRE2_ENDANCHORED is set and the end of the match is not
-      the end of the subject. After (*ACCEPT) we fail the entire match (at this
-      position) but backtrack if we've reached the end of the pattern. This
-      applies whether or not we are in a recursion. */
+      the true end of the subject. After (*ACCEPT) we fail the entire match (at
+      this position) but backtrack if we've reached the end of the pattern. */
 
-      if (Feptr < mb->end_subject && ((mb->moptions | mb->poptions) & PCRE2_ENDANCHORED) != 0)
+      if (Feptr < mb->true_end_subject && ((mb->moptions | mb->poptions) & PCRE2_ENDANCHORED) != 0)
       {
         if (Fop == OP_END)
         {
