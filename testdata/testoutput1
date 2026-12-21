@@ -7740,6 +7740,26 @@ No match, mark = A
  0: AC
 MK: B
 
+/(?(DEFINE)(a..(*:A)))(?1)(*SKIP:A)c/
+  aaaac
+No match
+
+/(?=a..(*:A))a..(*SKIP:A)c/
+  aaaac
+ 0: aaac
+
+/(?>a..(*:A))(*SKIP:A)c/
+  aaaac
+ 0: aaac
+
+/(?(DEFINE)(?<r>(?=(*COMMIT)c(*THEN))))(c|(*THEN)(?&r))/
+  a
+No match
+
+/(?(DEFINE)((*:A)(*ACCEPT)))(?1)(*SKIP:A)(N)/
+  a
+No match
+
 # COMMIT at the start of a pattern should act like an anchor. Again, however,
 # we need the complication for Perl.
 

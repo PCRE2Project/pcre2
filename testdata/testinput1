@@ -4815,6 +4815,21 @@
 /A(*MARK:A)A+(*SKIP:B)(B|Z) | AC(*:B)/x,mark
     AAAC
 
+/(?(DEFINE)(a..(*:A)))(?1)(*SKIP:A)c/
+  aaaac
+
+/(?=a..(*:A))a..(*SKIP:A)c/
+  aaaac
+
+/(?>a..(*:A))(*SKIP:A)c/
+  aaaac
+
+/(?(DEFINE)(?<r>(?=(*COMMIT)c(*THEN))))(c|(*THEN)(?&r))/
+  a
+
+/(?(DEFINE)((*:A)(*ACCEPT)))(?1)(*SKIP:A)(N)/
+  a
+
 # COMMIT at the start of a pattern should act like an anchor. Again, however,
 # we need the complication for Perl.
 
