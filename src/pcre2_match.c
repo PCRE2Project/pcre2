@@ -1122,8 +1122,58 @@ NEW_FRAME:
         catch any unexpected invalid data in start_match. */
         PCRE2_ASSERT(mb->hasbsk);
 
-        if (!mb->allowlookaroundbsk)
+        if (!(mb->xoptions & PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK))
           return PCRE2_ERROR_BAD_BACKSLASH_K;
+      }
+
+      if (mb->xoptions & PCRE2_EXTRA_MARK_LIST)
+      {
+        size_t count = 0;
+        P = F;
+        while (P > match_data->heapframes)
+        {
+          if (P->return_id == RM12)
+            count++;
+          P = (heapframe *)((char *)P - P->back_frame);
+        }
+
+        if (count > ~(PCRE2_SIZE)0 || count > ~(size_t)0 / sizeof(pcre2_mark_offs))
+        {
+          /* Memory error. */
+          count = 0;
+        }
+        else if (count > match_data->mark_list_cap)
+        {
+          if (match_data->mark_list != NULL)
+            match_data->memctl.free(match_data->mark_list, match_data->memctl.memory_data);
+
+          match_data->mark_list = match_data->memctl.malloc(count * sizeof(pcre2_mark_offs),
+                                                            match_data->memctl.memory_data);
+          if (match_data->mark_list == NULL)
+            count = 0;
+          match_data->mark_list_cap = count;
+        }
+
+        match_data->mark_list_size = (PCRE2_SIZE)count;
+
+        if (count > 0)
+        {
+          PCRE2_SPTR start_subject = mb->start_subject;
+          pcre2_mark_offs *next_offset = match_data->mark_list + count;
+
+          P = F;
+          while (P > match_data->heapframes)
+          {
+            if (P->return_id == RM12)
+            {
+              next_offset--;
+              next_offset->mark = (PCRE2_SPTR)(P->ecode + 2);
+              next_offset->offset = (PCRE2_SIZE)(P->eptr - start_subject);
+            }
+            P = (heapframe *)((char *)P - P->back_frame);
+          }
+          PCRE2_ASSERT(next_offset == match_data->mark_list);
+        }
       }
 
       /* We have a successful match of the whole pattern. Record the result and
@@ -7949,6 +7999,7 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
 
   match_data->subject = NULL;
   match_data->subject_length = 0;
+  match_data->mark_list_size = 0;
 
   /* Zero the error offset in case the first code unit is invalid UTF. */
 
@@ -8244,7 +8295,7 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
   mb->hasthen = (re->flags & PCRE2_HASTHEN) != 0;
   mb->hasbsk = (re->flags & PCRE2_HASBSK) != 0;
   mb->allowemptypartial = (re->max_lookbehind > 0) || (re->flags & PCRE2_MATCH_EMPTY) != 0;
-  mb->allowlookaroundbsk = (re->extra_options & PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK) != 0;
+  mb->xoptions = re->extra_options;
   mb->poptions = re->overall_options; // Pattern options
   mb->ignore_skip_arg = 0;
   mb->mark = mb->nomatch_mark = NULL; // In case never set

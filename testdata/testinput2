@@ -9212,4 +9212,17 @@ a)"xI
     a\=getall,allcaptures
     a\=getall,allvector,ovector=4
 
+# List marks encountered during matching
+
+/(?:\s*(*:S)<(?:\s*(*:I)\w+|(?R))*(*:E)>)+/mark_list
+   <> <a bb ccc>
+   <<aa b> <cc d <ee fff>>>
+
+/(*:A)(?=a(*:B)b)(?!<.(*:C))(?>a(*:D)b)(*:E)/mark_list
+   xab
+
+/(?(DEFINE)((*:A)a|(*:B)b(*ACCEPT)))(?1)s/mark_list
+   aas
+   bbs
+
 # End of testinput2

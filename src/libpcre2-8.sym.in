@@ -104,3 +104,8 @@ PCRE2_10.50 {
     pcre2_get_subject_8;
 } PCRE2_10.49;
 
+PCRE2_10.51 {
+  global:
+    pcre2_get_mark_offsets_8,
+    pcre2_mark_offsets_set_capacity_8,
+} PCRE2_10.50;
