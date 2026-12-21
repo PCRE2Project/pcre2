@@ -3740,7 +3740,7 @@ grep_or_recurse(char *pathname, BOOL dir_recurse, BOOL only_one_at_top)
   if (zos_test_file == NULL)
   {
     if (!silent)
-      fprintf(stderr, "pcre2grep: failed to test next file %s\n", pathname, strerror(errno));
+      fprintf(stderr, "pcre2grep: failed to test next file %s: %s\n", pathname, strerror(errno));
     return -1;
   }
 
