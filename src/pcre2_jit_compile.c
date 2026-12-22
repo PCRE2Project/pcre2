@@ -9844,13 +9844,12 @@ compile_assert_matchingpath(compiler_common *common, PCRE2_SPTR cc, assert_backt
   if (framesize < 0)
   {
     extrasize = 1;
-    if (bra == OP_BRA && !assert_needs_str_ptr_saving(ccbegin + 1 + LINK_SIZE))
+    if (needs_control_head)
+      extrasize++;
+    else if (bra == OP_BRA && !assert_needs_str_ptr_saving(ccbegin + 1 + LINK_SIZE))
       extrasize = 0;
 
     extrasize += end_block_size;
-
-    if (needs_control_head)
-      extrasize++;
 
     if (framesize == no_frame)
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), private_data_ptr, STACK_TOP, 0);
