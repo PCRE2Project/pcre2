@@ -2322,6 +2322,9 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
         capture_last_found = TRUE;
       }
 
+      if (common->control_head_ptr != 0)
+        *needs_control_head = TRUE;
+
       cc += 1 + LINK_SIZE;
       while (*cc == OP_CREF)
       {
@@ -2330,7 +2333,6 @@ get_framesize(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, BOOL rec
           length += 3;
         cc += 1 + IMM2_SIZE;
       }
-
       break;
 
     case OP_CBRA:
@@ -2766,6 +2768,8 @@ get_recurse_data_length(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend
         recurse_flags |= recurse_flag_setsom_found;
       if (common->mark_ptr != 0)
         recurse_flags |= recurse_flag_setmark_found;
+      if (common->control_head_ptr != 0)
+        recurse_flags |= recurse_flag_control_head_found;
       if (common->capture_last_ptr != 0 && recurse_check_bit(common, common->capture_last_ptr))
         length++;
       cc += 1 + LINK_SIZE;
@@ -2975,6 +2979,8 @@ get_recurse_data_length(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend
     case OP_SKIP:
     case OP_COMMIT:
       recurse_flags |= recurse_flag_quit_found;
+      if (common->control_head_ptr != 0)
+        recurse_flags |= recurse_flag_control_head_found;
       cc++;
       break;
 
@@ -3004,8 +3010,17 @@ get_recurse_data_length(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend
 
   SLJIT_ASSERT(cc == ccend);
 
+#if !(defined DEBUG_FORCE_CONTROL_HEAD && DEBUG_FORCE_CONTROL_HEAD)
   if (recurse_flags & recurse_flag_control_head_found)
-    length++;
+  {
+    if (recurse_flags & (recurse_flag_quit_found | recurse_flag_accept_found))
+      length++;
+    else
+      recurse_flags ^= recurse_flag_control_head_found;
+  }
+#else
+  length++;
+#endif
 
   if (recurse_flags & recurse_flag_quit_found)
   {
@@ -3043,11 +3058,6 @@ copy_recurse_data(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int 
   int from_sp, base_reg, offset, i;
 
   memset(common->recurse_bitset, 0, common->recurse_bitset_size);
-
-#if defined DEBUG_FORCE_CONTROL_HEAD && DEBUG_FORCE_CONTROL_HEAD
-  SLJIT_ASSERT(common->control_head_ptr != 0);
-  recurse_check_bit(common, common->control_head_ptr);
-#endif
 
   switch (type)
   {
@@ -3098,6 +3108,25 @@ copy_recurse_data(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int 
 
   delayed_mem_copy_init(&status, common);
 
+  if (recurse_flags & recurse_flag_control_head_found)
+  {
+    SLJIT_ASSERT(common->control_head_ptr != 0);
+    recurse_check_bit(common, common->control_head_ptr);
+
+    if (type != recurse_copy_private_to_global && type != recurse_swap_global)
+    {
+      SLJIT_ASSERT(type == recurse_copy_from_global || type == recurse_copy_shared_to_global ||
+                   type == recurse_copy_kept_shared_to_global);
+
+      if (!from_sp)
+        delayed_mem_copy_move(&status, base_reg, stackptr, SLJIT_SP, common->control_head_ptr);
+      else
+        delayed_mem_copy_move(&status, SLJIT_SP, common->control_head_ptr, base_reg, stackptr);
+    }
+
+    stackptr += sizeof(sljit_sw);
+  }
+
   if (common->currententry->arg_size > 0)
   {
     cref = common->currententry->arg_start;
@@ -3139,18 +3168,6 @@ copy_recurse_data(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int 
 
   stackptr += sizeof(sljit_sw);
 
-#if defined DEBUG_FORCE_CONTROL_HEAD && DEBUG_FORCE_CONTROL_HEAD
-  if (type != recurse_copy_shared_to_global)
-  {
-    if (!from_sp)
-      delayed_mem_copy_move(&status, base_reg, stackptr, SLJIT_SP, common->control_head_ptr);
-
-    if (from_sp || type == recurse_swap_global)
-      delayed_mem_copy_move(&status, SLJIT_SP, common->control_head_ptr, base_reg, stackptr);
-  }
-
-  stackptr += sizeof(sljit_sw);
-#endif
 
   while (cc < ccend)
   {
@@ -3448,25 +3465,7 @@ copy_recurse_data(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend, int 
         kept_shared_srcw[0] = common->mark_ptr;
         kept_shared_count = 1;
       }
-
-      if (common->control_head_ptr != 0 && recurse_check_bit(common, common->control_head_ptr))
-      {
-        private_srcw[0] = common->control_head_ptr;
-        private_count = 1;
-      }
-
       cc += 1 + 2 + cc[1];
-      break;
-
-    case OP_THEN:
-      SLJIT_ASSERT(common->control_head_ptr != 0);
-      if (recurse_check_bit(common, common->control_head_ptr))
-      {
-        private_srcw[0] = common->control_head_ptr;
-        private_count = 1;
-      }
-
-      cc++;
       break;
 
     default:
@@ -14413,9 +14412,6 @@ compile_recurse(compiler_common *common)
   /* This variable is saved and restored all time when we enter or exit from a recursive context. */
   OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->recursive_head_ptr, STACK_TOP, 0);
 
-  if (recurse_flags & recurse_flag_control_head_found)
-    OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr, SLJIT_IMM, 0);
-
   if (alt_max > 1)
     OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(0), STR_PTR, 0);
 
@@ -14570,7 +14566,14 @@ compile_recurse(compiler_common *common)
     OP1(SLJIT_MOV, TMP2, 0, STACK_TOP, 0);
 
     allocate_stack(common, 2);
+    /* Changes the recurse to atomic. */
+    if (recurse_flags & recurse_flag_control_head_found)
+      OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(TMP2), STACK(local_size));
+
     OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(1), SLJIT_IMM, -1);
+
+    if (recurse_flags & recurse_flag_control_head_found)
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr, TMP1, 0);
   }
 
   set_jumps(match, LABEL());
