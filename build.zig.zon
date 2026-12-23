@@ -9,8 +9,8 @@
     .minimum_zig_version = "0.16.0",
     .dependencies = .{
         .sljit = .{
-            .url = "git+https://github.com/zherczeg/sljit.git#23d64b71b8f5fa51d774a01459770f7e1b68d371",
-            .hash = "N-V-__8AAH2RRgBpPe_6lGuKFMHlTB6LVVNKLu6f-XBAhjh2",
+            .url = "git+https://github.com/zherczeg/sljit.git#901c3dc5d3d8c3636d445b8e787d4a2115f981a0",
+            .hash = "N-V-__8AAGugRgBHCCKaSpl9on9V61p93SA6TDMs6McYYWzC",
             .lazy = true,
         },
     },
