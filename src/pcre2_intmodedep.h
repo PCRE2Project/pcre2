@@ -1112,12 +1112,10 @@ typedef struct match_block {
   PCRE2_SPTR mark;                               // Mark pointer to pass back on success
   PCRE2_SPTR nomatch_mark;                       // Mark pointer to pass back on failure
   PCRE2_SPTR verb_ecode_ptr;                     // For passing back info
-  PCRE2_SPTR verb_skip_ptr;                      // For passing back a (*SKIP) name
+  PCRE2_SPTR verb_skip_ptr;                      // For passing back a (*SKIP) position
   uint32_t verb_current_recurse;                 // Current recursion group when (*VERB) happens
   uint32_t moptions;                             // Match options
   uint32_t poptions;                             // Pattern options
-  uint32_t skip_arg_count;                       // For counting SKIP_ARGs
-  uint32_t ignore_skip_arg;                      // For re-run when SKIP arg name not found
   uint32_t nltype;                               // Newline type
   uint32_t nllen;                                // Newline string length
   PCRE2_UCHAR nl[4];                             // Newline string when fixed

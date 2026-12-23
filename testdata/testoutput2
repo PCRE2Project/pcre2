@@ -17905,10 +17905,10 @@ Callout data = -994
 Failed: error -37: callout error code
 
 /(?:(?C1)ab|ac)|(*THEN)z/
-    ac\=callout_data=-993
+    ac\=callout_data=-994
 --->ac
   1 ^      a
-Callout data = -993
+Callout data = -994
 Failed: error -37: callout error code
 
 # A callout's "no match" or reserved value must not be reported as a partial
@@ -19267,6 +19267,17 @@ No match
  0: def
  0: xyz
  0: R12
+
+/(?:ab(*:A)|(*napla:.(*SKIP)).)(*SKIP:A)b/mark
+    aabxb
+ 0: xb
+\= Expect no match
+    aab
+No match, mark = A
+
+/aa(*:A)(*SKIP:A)(*SKIP:B)b/
+  aaab
+No match
 
 # ----
 

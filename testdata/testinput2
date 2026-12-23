@@ -5950,7 +5950,7 @@ a)"xI
     a\=callout_data=-994
 
 /(?:(?C1)ab|ac)|(*THEN)z/
-    ac\=callout_data=-993
+    ac\=callout_data=-994
 
 # A callout's "no match" or reserved value must not be reported as a partial
 # match found at an earlier starting position.
@@ -6475,6 +6475,14 @@ a)"xI
 
 /(*naplb:ab?c|PQ).../g
     abcdefgacxyzPQR123
+
+/(?:ab(*:A)|(*napla:.(*SKIP)).)(*SKIP:A)b/mark
+    aabxb
+\= Expect no match
+    aab
+
+/aa(*:A)(*SKIP:A)(*SKIP:B)b/
+  aaab
 
 # ----
 

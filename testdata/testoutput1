@@ -8595,6 +8595,10 @@ MK: n
  0: ac
 MK: n
 
+/(?:ab(*:A)|.(*SKIP))(*SKIP:A)b/mark
+    aab
+No match, mark = A
+
 # Tests that try to figure out how Perl works. My hypothesis is that the first
 # verb that is backtracked onto is the one that acts. This seems to be the case
 # almost all the time, but there is one exception that is perhaps a bug.
