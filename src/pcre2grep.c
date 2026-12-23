@@ -2191,8 +2191,8 @@ decode_dollar_escape(PCRE2_SPTR begin, PCRE2_SPTR string, BOOL callout, uint32_t
       if (!callout)
         fprintf(stderr, "pcre2grep: Error in output text at offset %d: %s\n", (int)(string - begin),
                 "decimal number expected");
-      rc = DDE_ERROR;
-      break;
+      *last = string;
+      return DDE_ERROR;
     }
 
     PCRE2_FALLTHROUGH /* Fall through */
