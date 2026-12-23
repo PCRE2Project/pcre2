@@ -1116,8 +1116,6 @@ typedef struct match_block {
   uint32_t verb_current_recurse;                 // Current recursion group when (*VERB) happens
   uint32_t moptions;                             // Match options
   uint32_t poptions;                             // Pattern options
-  uint32_t skip_arg_count;                       // For counting SKIP_ARGs
-  uint32_t ignore_skip_arg;                      // For re-run when SKIP arg name not found
   uint32_t nltype;                               // Newline type
   uint32_t nllen;                                // Newline string length
   PCRE2_UCHAR nl[4];                             // Newline string when fixed
