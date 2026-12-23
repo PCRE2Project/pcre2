@@ -8703,4 +8703,13 @@ Partial match: x
     x\=ph
 Partial match: x
 
+/a*/verbose,no_auto_possess
+    baaa\=offset=1
+ 0: aaa (1,4)
+ 1: aa (1,3)
+ 2: a (1,2)
+ 3:  (1,1)
+    baaa
+ 0:  (0,0)
+
 # End of testinput6
