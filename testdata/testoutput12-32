@@ -2243,4 +2243,36 @@ No match
     x\x{10428}ab
  1: <\x{10428}Bb|\x{10428}ab>\x{10428}ab
 
+# PCRE2_ENDANCHORED requires the match to end at the end of the whole subject,
+# not at the end of a valid UTF fragment.
+
+/ab/endanchored,match_invalid_utf,aftertext
+    ab\x{df00}ab
+ 0: ab
+ 0+ 
+\= Expect no match
+    ab\x{df00}cde
+No match
+
+/ab/match_invalid_utf
+    \x{df00}ab\=endanchored
+ 0: ab
+\= Expect no match
+    ab\x{df00}cde\=endanchored
+No match
+
+/ab|a(*ACCEPT)/endanchored,match_invalid_utf,aftertext
+    ab\x{df00}a
+ 0: a
+ 0+ 
+\= Expect no match
+    a\x{df00}
+No match
+
+/|(?0)./match_invalid_utf
+    ab\x{df00}c\=endanchored
+Failed: error -52: nested recursion at the same subject position
+    ab\ncd\=endanchored
+Failed: error -52: nested recursion at the same subject position
+
 # End of testinput12
