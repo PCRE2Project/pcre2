@@ -171,10 +171,18 @@ property values. This must follow the setting of PCRE2_EXP_DECL above. */
 #include "pcre2.h"
 #include "pcre2_ucp.h"
 
+/* PCRE2 requires at least 32-bit int and PCRE2_SIZE types. We use integer
+constants > 2^16 freely throughout the code. */
+
+STATIC_ASSERT(PCRE2_SIZE_MAX >= UINT32_MAX, pcre2_size_t_requirement);
+STATIC_ASSERT(INT_MAX >= 0x7fffffff, pcre2_int_requirement);
+
 /* When checking for integer overflow, we need to handle large integers.
 If a 64-bit integer type is available, we can use that.
 Otherwise we have to cast to double, which of course requires floating point
 arithmetic. Handle this by defining a macro for the appropriate type. */
+
+// TODO This should be phased out, so PCRE2 does not have any floating-point dependency
 
 #if defined INT64_MAX || defined int64_t
 #define INT64_OR_DOUBLE int64_t
@@ -540,6 +548,18 @@ modes. */
 #else
 #define REQ_CU_MAX 2000
 #endif
+
+/* The maximum nesting limit for parentheses allowed to be configured (the
+default is much lower than this). Note that allowing very deep nesting may
+have security implications, as PCRE2 compilation uses recursion on the system
+stack up to this limit.
+
+Currently the nesting depth is stored in a uint16_t. Atomic script runs
+emit two levels of opcode nesting for each syntactic level, and various
+top-level features add additional one-off nesting levels. */
+
+#define MAX_PARENS_NEST_LIMIT 32000
+STATIC_ASSERT(PARENS_NEST_LIMIT <= MAX_PARENS_NEST_LIMIT, parens_nest_limit);
 
 /* The maximum nesting depth for Unicode character class sets.
 Currently fixed. Warning: the interpreter relies on this so it can encode

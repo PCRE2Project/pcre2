@@ -1176,7 +1176,9 @@ functions, \f(CBpcre2_match()\fP and \f(CBpcre2_dfa_match()\fP.
 This parameter adjusts the limit, set when PCRE2 is built (default 250), on the
 depth of parenthesis nesting in a pattern. This limit stops rogue patterns
 using up too much system stack when being compiled. The limit applies to
-parentheses of all kinds, not just capturing parentheses.
+parentheses of all kinds, not just capturing parentheses. A limit greater
+than 32,000 is rejected with \f(CBPCRE2_ERROR_BADDATA\fP, leaving the existing
+limit unchanged.
 .sp
 .ss \n[.ss]
 .nf
