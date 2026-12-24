@@ -157,6 +157,16 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
     match_data->subject_length = 0;
   }
 
+  /* The data of an empty subject has no address, but the compiled code may
+  subtract a lookbehind length from the subject, and a NULL or a very low value
+  would make that subtraction wrap around and slip through the bounds check.
+  Use the address of the arguments structure instead: it is a valid stack
+  address, and since the start of the subject is the same address, subtracting
+  a lookbehind length from it can never wrap around below zero. */
+
+  if (length == 0)
+    subject = (PCRE2_SPTR)&arguments;
+
   /* Sanity checks should be handled by pcre2_match. */
   arguments.str = subject + start_offset;
   arguments.begin = subject;
