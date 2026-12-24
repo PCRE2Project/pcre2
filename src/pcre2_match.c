@@ -83,8 +83,7 @@ for any one of them can use a range. */
 #define MATCH_COMMIT        (-997)
 #define MATCH_PRUNE         (-996)
 #define MATCH_SKIP          (-995)
-#define MATCH_SKIP_ARG      (-994)
-#define MATCH_THEN          (-993)
+#define MATCH_THEN          (-994)
 #define MATCH_BACKTRACK_MAX MATCH_THEN
 #define MATCH_BACKTRACK_MIN MATCH_COMMIT
 
@@ -7590,20 +7589,6 @@ NEW_FRAME:
     case OP_MARK:
       Fmark = mb->nomatch_mark = Fecode + 2;
       RMATCH(Fecode + PRIV(OP_lengths)[*Fecode] + Fecode[1], RM12);
-
-      /* A return of MATCH_SKIP_ARG means that matching failed at SKIP with an
-      argument, and we must check whether that argument matches this MARK's
-      argument. It is passed back in mb->verb_skip_ptr. If it does match, we
-      return MATCH_SKIP with mb->verb_skip_ptr now pointing to the subject
-      position that corresponds to this mark. Otherwise, pass back the return
-      code unaltered. */
-
-      if (rrc == MATCH_SKIP_ARG && PRIV(strcmp)(Fecode + 2, mb->verb_skip_ptr) == 0)
-      {
-        mb->verb_skip_ptr = Feptr; // Pass back current position
-        RRETURN(MATCH_SKIP);
-      }
-
       RRETURN(rrc);
 
     case OP_FAIL:
@@ -7652,33 +7637,27 @@ NEW_FRAME:
       RRETURN(MATCH_SKIP);
 
       /* Note that, for Perl compatibility, SKIP with an argument does NOT set
-      nomatch_mark. When a pattern match ends with a SKIP_ARG for which there was
-      not a matching mark, we have to re-run the match, ignoring the SKIP_ARG
-      that failed and any that precede it (either they also failed, or were not
-      triggered). To do this, we maintain a count of executed SKIP_ARGs. If a
-      SKIP_ARG gets to top level, the match is re-run with mb->ignore_skip_arg
-      set to the count of the one that failed. */
+      nomatch_mark. */
 
     case OP_SKIP_ARG:
-      mb->skip_arg_count++;
-      if (mb->skip_arg_count <= mb->ignore_skip_arg)
-      {
-        Fecode += PRIV(OP_lengths)[*Fecode] + Fecode[1];
-        break;
-      }
-
       RMATCH(Fecode + PRIV(OP_lengths)[*Fecode] + Fecode[1], RM17);
       if (rrc != MATCH_NOMATCH)
         RRETURN(rrc);
 
-      /* Pass back the current skip name and return the special MATCH_SKIP_ARG
-      return code. This will either be caught by a matching MARK, or get to the
-      top, where it causes a rematch with mb->ignore_skip_arg set to the value of
-      mb->skip_arg_count. */
-
-      mb->verb_skip_ptr = Fecode + 2;
-      mb->verb_current_recurse = Fcurrent_recurse;
-      RRETURN(MATCH_SKIP_ARG);
+      /* Find a mark, which has exactly the same arg string as the argument of
+      skip:arg. Do nothing, if a mark is not found. */
+      P = F;
+      while (P > match_data->heapframes)
+      {
+        if (P->return_id == RM12 && PRIV(strcmp)(P->ecode + 2, Fecode + 2) == 0)
+        {
+          mb->verb_skip_ptr = P->eptr; // Pass back current position
+          mb->verb_current_recurse = Fcurrent_recurse;
+          RRETURN(MATCH_SKIP);
+        }
+        P = (heapframe *)((char *)P - P->back_frame);
+      }
+      RRETURN(MATCH_NOMATCH);
 
       /* For THEN (and THEN_ARG) we pass back the address of the opcode, so that
       the branch in which it occurs can be determined. */
@@ -8246,7 +8225,6 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
   mb->allowemptypartial = (re->max_lookbehind > 0) || (re->flags & PCRE2_MATCH_EMPTY) != 0;
   mb->allowlookaroundbsk = (re->extra_options & PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK) != 0;
   mb->poptions = re->overall_options; // Pattern options
-  mb->ignore_skip_arg = 0;
   mb->mark = mb->nomatch_mark = NULL; // In case never set
 
   /* The name table is needed for finding all the numbers associated with a
@@ -8804,7 +8782,6 @@ FRAGMENT_RESTART:
 #endif
     mb->match_call_count = 0;
     mb->end_offset_top = 0;
-    mb->skip_arg_count = 0;
 
 #ifdef DEBUG_SHOW_OPS
     fprintf(stderr, "++ Calling match()\n");
@@ -8824,18 +8801,6 @@ FRAGMENT_RESTART:
 
     switch (rc)
     {
-      /* If MATCH_SKIP_ARG reaches this level it means that a MARK that matched
-      the SKIP's arg was not found. In this circumstance, Perl ignores the SKIP
-      entirely. The only way we can do that is to re-do the match at the same
-      point, with a flag to force SKIP with an argument to be ignored. Just
-      treating this case as NOMATCH does not work because it does not check other
-      alternatives in patterns such as A(*SKIP:A)B|AC when the subject is AC. */
-
-    case MATCH_SKIP_ARG:
-      new_start_match = start_match;
-      mb->ignore_skip_arg = mb->skip_arg_count;
-      break;
-
       /* SKIP passes back the next starting point explicitly, but if it is no
       greater than the match we have just done, treat it as NOMATCH. */
 
@@ -8854,7 +8819,6 @@ FRAGMENT_RESTART:
     case MATCH_NOMATCH:
     case MATCH_PRUNE:
     case MATCH_THEN:
-      mb->ignore_skip_arg = 0;
       new_start_match = start_match + 1;
 #ifdef SUPPORT_UNICODE
       if (utf)
