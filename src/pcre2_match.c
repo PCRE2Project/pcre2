@@ -7841,6 +7841,7 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
   BOOL ucp = FALSE;
   BOOL allow_invalid;
   uint32_t fragment_options = 0;
+  PCRE2_SPTR fragment_start_match = NULL;
 #endif /* SUPPORT_UNICODE */
 
   PCRE2_SIZE frame_size;
@@ -8426,6 +8427,7 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
 
 #ifdef SUPPORT_UNICODE
 FRAGMENT_RESTART:
+  fragment_start_match = start_match;
 #endif
 
   start_partial = match_partial = NULL;
@@ -8943,10 +8945,18 @@ ENDLOOP:
   or a partial match we must carry on to the next fragment (a partial match is
   returned to the caller only at the very end of the subject). A loop is used to
   avoid trying to match against empty fragments; if the pattern can match an
-  empty string it would have done so already. */
+  empty string it would have done so already.
+
+  An anchored match is the exception: once a non-empty fragment has been tried
+  at the anchored position, failure there must not move the attempt to a later
+  fragment, as that would return a match that does not start at the anchored
+  position. An empty first fragment means the start offset pointed at an
+  invalid sequence, which is documented to be skipped, so advancing is still
+  allowed in that case. */
 
 #ifdef SUPPORT_UNICODE
-  if (utf && end_subject != true_end_subject && (rc == MATCH_NOMATCH || rc == PCRE2_ERROR_PARTIAL))
+  if (utf && end_subject != true_end_subject && (rc == MATCH_NOMATCH || rc == PCRE2_ERROR_PARTIAL) &&
+      !(anchored && fragment_start_match < end_subject))
   {
     for (;;)
     {
