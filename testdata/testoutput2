@@ -25427,6 +25427,71 @@ Callout 1: last capture = 2
  0L a
  1L a
 
+# --------------
+# Tests for the verbose modifier
+# --------------
+
+/x*/g,verbose
+    axx
+ 0:  (0,0)
+ 0: xx (1,3)
+ 0:  (3,3)
+    \=aftertext
+ 0:  (0,0)
+ 0+ 
+
+/(b)(c)?/verbose
+    abc\=aftertext
+ 0: bc (1,3)
+ 0+ 
+ 1: b (1,2)
+ 2: c (2,3)
+    abc\=allaftertext
+ 0: bc (1,3)
+ 0+ 
+ 1: b (1,2)
+ 1+ c
+ 2: c (2,3)
+ 2+ 
+\= Expect no match
+    xyz
+No match
+
+/b(x*)/g,verbose
+    abbxx
+ 0: b (1,2)
+ 1:  (2,2)
+ 0: bxx (2,5)
+ 1: xx (3,5)
+
+/(a)|(b)/verbose
+    b
+ 0: b (0,1)
+ 1: <unset>
+ 2: b (0,1)
+    a\=allcaptures
+ 0: a (0,1)
+ 1: a (0,1)
+ 2: <unset>
+
+/abc\Kdef/verbose
+    zabcdef
+ 0: def (4,7)
+    zabcdef\=startchar
+ 0: abcdef (4,7)
+    ^^^
+    zabc\=ph
+Partial match: abc
+
+/(?=ab\K)/allow_lookaround_bsk,verbose
+    zabc
+ 0: ab (3,1)
+
+/abc/verbose
+    abc\=replace=xyz
+** Ignored with replacement text: verbose
+ 1: xyz
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

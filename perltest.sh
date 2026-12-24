@@ -112,16 +112,22 @@ fi
 #   subject_literal    does not process subjects for escapes
 #   ucp                sets Perl's /u modifier
 #   utf                invoke UTF-8 functionality
+#   verbose            show the offsets of matched strings
 #
 # Comment lines are ignored. The #pattern command can be used to set modifiers
 # that will be added to each subsequent pattern, after any modifiers it may
 # already have. NOTE: this is different to pcre2test where #pattern sets
 # defaults which can be overridden on individual patterns. The #subject command
 # may be used to set or unset a default "mark" modifier for data lines. This is
-# the only use of #subject that is supported. The #perltest, #forbid_utf,
-# #newline_default, and #if...#endif commands, which are needed in the relevant
-# pcre2test files, are ignored. Any other #-command is ignored, with a warning
-# message.
+# the only use of #subject that is supported.
+#
+# The offsets shown by "verbose" are those from Perl, which counts characters,
+# whereas pcre2test counts code units. In UTF mode, they might be different if
+# there are non-ASCII characters in the subject.
+#
+# The #perltest, #forbid_utf, #newline_default, and #if...#endif commands,
+# which are needed in the relevant pcre2test files, are ignored. Any other
+# #-command is ignored, with a warning message.
 #
 # The pattern lines should use only / as the delimiter. The other characters
 # that pcre2test supports cause problems with this script.
@@ -321,6 +327,10 @@ for (;;)
 
   $utf8 = $mod =~ s/utf,?//;
 
+  # Enable verbose
+
+  $verbose = ($mod =~ s/verbose,?//);
+
   # Remove "no_auto_possess".
 
   $mod =~ s/no_auto_possess,?//;
@@ -430,6 +440,7 @@ for (;;)
     # unset, then do the matching.
 
     @subs = ();
+    @offsets = ();
 
     $pushes = "push \@subs,\$&;" .
          "push \@subs,\$1;" .
@@ -448,12 +459,13 @@ for (;;)
          "push \@subs,\$14;" .
          "push \@subs,\$15;" .
          "push \@subs,\$16;" .
-         "push \@subs,\$'; }";
+         "push \@subs,\$';";
+    $pushes .= "push \@offsets,[\@-],[\@+];" if $verbose;
 
     undef $REGERROR;
     undef $REGMARK;
 
-    eval "${cmd} (\$x =~ ${pattern}) {" . $pushes;
+    eval "${cmd} (\$x =~ ${pattern}) {" . $pushes . "}";
 
     if ($@)
       {
@@ -471,7 +483,13 @@ for (;;)
       {
       while (scalar(@subs) != 0)
         {
-        printf $outfile (" 0: %s\n", &pchars($subs[0]));
+        printf $outfile (" 0: %s", &pchars($subs[0]));
+        if ($verbose)
+          {
+          ($starts, $ends) = splice(@offsets, 0, 2);
+          printf $outfile (" (%d,%d)", $$starts[0], $$ends[0]);
+          }
+        printf $outfile "\n";
         printf $outfile (" 0+ %s\n", &pchars($subs[17])) if $showrest;
         $last_printed = 0;
         for ($i = 1; $i <= 16; $i++)
@@ -480,7 +498,9 @@ for (;;)
             {
             while ($last_printed++ < $i-1)
               { printf $outfile ("%2d: <unset>\n", $last_printed); }
-            printf $outfile ("%2d: %s\n", $i, &pchars($subs[$i]));
+            printf $outfile ("%2d: %s", $i, &pchars($subs[$i]));
+            printf $outfile (" (%d,%d)", $$starts[$i], $$ends[$i]) if $verbose;
+            printf $outfile "\n";
             $last_printed = $i;
             }
           }
