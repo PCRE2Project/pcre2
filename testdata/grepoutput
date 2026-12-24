@@ -901,6 +901,8 @@ the binary zero.:	
 RC=0
 pcre2grep: Error in output text at offset 2: decimal number expected
 RC=2
+pcre2grep: Error in output text at offset 2: decimal number expected
+RC=2
 pcre2grep: Error in output text at offset 3: no character after $
 RC=2
 pcre2grep: Error in output text at offset 8: too many hex digits
