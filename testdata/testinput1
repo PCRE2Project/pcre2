@@ -7206,6 +7206,14 @@ $/x
   s
   aaa
 
+# A lookbehind inside a (DEFINE) group that is itself inside a lookbehind must
+# have its length set, so that calling the group works (#1072).
+
+/(?<=a(?(DEFINE)(?<g>(?<=b)c)))xb(?&g)/
+    axbc
+\= Expect no match
+    axdc
+
 # --------------
 
 # End of testinput1 
