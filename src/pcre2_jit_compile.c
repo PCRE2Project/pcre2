@@ -7607,9 +7607,10 @@ search_requested_char(compiler_common *common, PCRE2_UCHAR req_char, BOOL casele
   sljit_u32 oc, bit;
 
   SLJIT_ASSERT(common->req_char_ptr != 0);
-  OP2(SLJIT_ADD, TMP2, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(REQ_CU_MAX) * 100);
+  OP2(SLJIT_SUB, TMP2, 0, STR_END, 0,  STR_PTR, 0);
   OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), common->req_char_ptr);
-  toolong = CMP(SLJIT_LESS, TMP2, 0, STR_END, 0);
+  /* The interpreter uses * 1000. */
+  toolong = CMP(SLJIT_GREATER, TMP2, 0, SLJIT_IMM, IN_UCHARS(REQ_CU_MAX) * 100);
   already_found = CMP(SLJIT_LESS, STR_PTR, 0, TMP1, 0);
 
   if (has_firstchar)
@@ -9039,8 +9040,9 @@ compile_ref_matchingpath(compiler_common *common, PCRE2_SPTR cc, jump_list **bac
     if (withchecks)
       jump = JUMP(SLJIT_ZERO);
 
+    OP2(SLJIT_SUB, TMP3, 0, STR_END, 0, STR_PTR, 0);
     OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, TMP2, 0);
-    partial = CMP(SLJIT_GREATER, STR_PTR, 0, STR_END, 0);
+    partial = CMP(SLJIT_GREATER, TMP2, 0, TMP3, 0);
     if (common->mode == PCRE2_JIT_COMPLETE)
       add_jump(compiler, backtracks, partial);
 
@@ -9721,17 +9723,36 @@ compile_reverse_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_c
   {
     if (lmin > 0)
     {
-      OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(lmin));
-      add_jump(compiler, reverse_failed, CMP(SLJIT_LESS, STR_PTR, 0, TMP2, 0));
+      if (IN_UCHARS(lmin) <= JIT_MIN_ADDRESS)
+      {
+        OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(lmin));
+        add_jump(compiler, reverse_failed, CMP(SLJIT_LESS, STR_PTR, 0, TMP2, 0));
+      }
+      else
+      {
+        OP2(SLJIT_SUB, TMP1, 0, STR_PTR, 0, TMP2, 0);
+        add_jump(compiler, reverse_failed, CMP(SLJIT_LESS, TMP1, 0, SLJIT_IMM, IN_UCHARS(lmin)));
+        OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(lmin));
+      }
     }
 
     if (lmin < lmax)
     {
       OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(3), STR_PTR, 0);
 
-      OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(lmax - lmin));
-      OP2U(SLJIT_SUB | SLJIT_SET_LESS, STR_PTR, 0, TMP2, 0);
-      SELECT(SLJIT_LESS, STR_PTR, TMP2, 0, STR_PTR);
+      if (IN_UCHARS(lmax - lmin) <= JIT_MIN_ADDRESS)
+      {
+        OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(lmax - lmin));
+        OP2U(SLJIT_SUB | SLJIT_SET_LESS, STR_PTR, 0, TMP2, 0);
+        SELECT(SLJIT_LESS, STR_PTR, TMP2, 0, STR_PTR);
+      }
+      else
+      {
+        OP2(SLJIT_SUB, TMP1, 0, STR_PTR, 0, TMP2, 0);
+        OP2(SLJIT_SUB, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(lmax - lmin));
+        OP2U(SLJIT_SUB | SLJIT_SET_LESS, TMP1, 0, SLJIT_IMM, IN_UCHARS(lmax - lmin));
+        SELECT(SLJIT_LESS, STR_PTR, TMP2, 0, STR_PTR);
+      }
 
       OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(2), STR_PTR, 0);
     }
@@ -11876,18 +11897,40 @@ compile_iterator_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrack_
           allocate_stack(common, 2);
 
         OP1(SLJIT_MOV, base, offset1, STR_PTR, 0);
-        OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(max));
-
-        if (common->mode == PCRE2_JIT_COMPLETE)
+        if (IN_UCHARS(max) <= JIT_MIN_ADDRESS)
         {
-          OP2U(SLJIT_SUB | SLJIT_SET_GREATER, STR_PTR, 0, STR_END, 0);
-          SELECT(SLJIT_GREATER, STR_PTR, STR_END, 0, STR_PTR);
+          OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(max));
+
+          if (common->mode == PCRE2_JIT_COMPLETE)
+          {
+            OP2U(SLJIT_SUB | SLJIT_SET_GREATER, STR_PTR, 0, STR_END, 0);
+            SELECT(SLJIT_GREATER, STR_PTR, STR_END, 0, STR_PTR);
+          }
+          else
+          {
+            jump = CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, STR_END, 0);
+            OP1(SLJIT_MOV, STR_PTR, 0, STR_END, 0);
+            process_partial_match(common);
+            JUMPHERE(jump);
+          }
         }
         else
         {
-          jump = CMP(SLJIT_LESS_EQUAL, STR_PTR, 0, STR_END, 0);
-          process_partial_match(common);
-          JUMPHERE(jump);
+          OP2(SLJIT_SUB, TMP1, 0, STR_END, 0, STR_PTR, 0);
+          OP2(SLJIT_ADD, STR_PTR, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(max));
+
+          if (common->mode == PCRE2_JIT_COMPLETE)
+          {
+            OP2U(SLJIT_SUB | SLJIT_SET_LESS, TMP1, 0, SLJIT_IMM, IN_UCHARS(max));
+            SELECT(SLJIT_LESS, STR_PTR, STR_END, 0, STR_PTR);
+          }
+          else
+          {
+            jump = CMP(SLJIT_GREATER_EQUAL, TMP1, 0, SLJIT_IMM, IN_UCHARS(max));
+            OP1(SLJIT_MOV, STR_PTR, 0, STR_END, 0);
+            process_partial_match(common);
+            JUMPHERE(jump);
+          }
         }
 
         OP1(SLJIT_MOV, base, offset0, STR_PTR, 0);
@@ -14935,8 +14978,8 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
       (re->optimization_flags & PCRE2_OPTIM_START_OPTIMIZE) != 0)
   {
     OP1(SLJIT_MOV, SLJIT_RETURN_REG, 0, SLJIT_IMM, PCRE2_ERROR_NOMATCH);
-    OP2(SLJIT_ADD, TMP2, 0, STR_PTR, 0, SLJIT_IMM, IN_UCHARS(re->minlength));
-    minlength_check_failed = CMP(SLJIT_GREATER, TMP2, 0, STR_END, 0);
+    OP2(SLJIT_SUB, TMP2, 0, STR_END, 0, STR_PTR, 0);
+    minlength_check_failed = CMP(SLJIT_LESS, TMP2, 0, SLJIT_IMM, IN_UCHARS(re->minlength));
   }
 
   if (common->req_char_ptr != 0)

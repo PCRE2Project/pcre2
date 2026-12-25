@@ -2344,7 +2344,7 @@ compile_charn_matchingpath(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR cc
   DEFINE_COMPILER;
   PCRE2_SPTR ccbegin = cc;
   compare_context context;
-  int size;
+  size_t size;
 
   context.length = 0;
   do
