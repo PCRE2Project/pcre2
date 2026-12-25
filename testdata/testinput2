@@ -6090,6 +6090,19 @@ a)"xI
 \= Expect no match
     Not a whole line
 
+# PCRE2_MULTILINE is allowed with PCRE2_LITERAL. It affects the ^ and $ that
+# PCRE2_EXTRA_MATCH_LINE adds.
+/a.b(c/literal,match_line,multiline
+    Rhubarb \na.b(c\n custard
+\= Expect no match
+    Rhubarb \naxb(c\n custard
+    Rhubarb a.b(c\n custard
+
+/a.b(c/literal,match_line
+    a.b(c
+\= Expect no match
+    Rhubarb \na.b(c\n custard
+
 # Perl gets this wrong, failing to capture 'b' in group 1.
 
 /^(b+|a){1,2}?bc/
