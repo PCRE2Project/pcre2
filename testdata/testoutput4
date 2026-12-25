@@ -5009,6 +5009,63 @@ No match
     \x{100}456\x{10ffff}
  0: 456
 
+# With UCP, caseless [:upper:] and [:lower:] match the same as \p{Lu} and \p{Ll}
+
+/[[:upper:]]/i,utf,ucp
+    k
+ 0: k
+    K
+ 0: K
+    \x{e9}
+ 0: \x{e9}
+    \x{3c3}
+ 0: \x{3c3}
+    \x{1c5}
+ 0: \x{1c5}
+\= Expect no match
+    1
+No match
+
+/[[:lower:]]/i,utf,ucp
+    k
+ 0: k
+    K
+ 0: K
+    \x{c9}
+ 0: \x{c9}
+    \x{3a3}
+ 0: \x{3a3}
+    \x{1c5}
+ 0: \x{1c5}
+\= Expect no match
+    1
+No match
+
+/[[:^upper:]]/i,utf,ucp
+    1
+ 0: 1
+\= Expect no match
+    k
+No match
+    K
+No match
+
+/[^[:lower:]]/i,utf,ucp
+    1
+ 0: 1
+\= Expect no match
+    k
+No match
+    K
+No match
+
+/(?i)[[:upper:]](?-i)[[:upper:]]/utf,ucp
+    kK
+ 0: kK
+\= Expect no match
+    kk
+No match
+
 # --------------
 
 # End of testinput4
