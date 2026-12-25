@@ -7964,7 +7964,9 @@ pcre2_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length, PCRE2
 #ifdef SUPPORT_JIT
   if (re->executable_jit != NULL &&
       (options & ~(PUBLIC_JIT_MATCH_OPTIONS | PCRE2_COPY_MATCHED_SUBJECT)) == 0 &&
-      PRIV(jit_check_exec)(re->executable_jit, options))
+      PRIV(jit_check_exec)(re->executable_jit, options) &&
+      (uintptr_t)subject >= JIT_MIN_ADDRESS &&
+      (uintptr_t)(subject + length) < ~(uintptr_t)0 - JIT_MIN_ADDRESS + 1)
   {
     /* Prepare for JIT matching. Check a UTF string for validity unless no check
     is requested or invalid UTF can be handled. We check only the portion of the

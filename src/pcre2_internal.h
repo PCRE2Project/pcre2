@@ -2183,6 +2183,12 @@ typedef struct pcre2_serialized_data {
 
 
 
+/* ------------------------ JIT specific definitions ----------------------- */
+
+/* Subject pointers lower than MIN_ADDRESS or higher than
+-MIN_ADDRESS+1 are not supported by the JIT compiler */
+#define JIT_MIN_ADDRESS 0x1000
+
 /* ----------------- Items that need PCRE2_CODE_UNIT_WIDTH ----------------- */
 
 /* When this file is included by pcre2test, PCRE2_CODE_UNIT_WIDTH is defined as

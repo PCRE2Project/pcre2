@@ -146,6 +146,11 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
   if (functions == NULL || functions->executable_funcs[index] == NULL)
     return match_data->rc = PCRE2_ERROR_JIT_BADOPTION;
 
+  /* Over safety, should never happen in practice. */
+  if ((uintptr_t)subject < JIT_MIN_ADDRESS ||
+      (uintptr_t)(subject + length) >= ~(uintptr_t)0 - JIT_MIN_ADDRESS + 1)
+    return match_data->rc = PCRE2_ERROR_JIT_BADOPTION;
+
   /* If the match data block was previously used with PCRE2_COPY_MATCHED_SUBJECT,
   free the memory that was obtained. */
 
