@@ -76,6 +76,25 @@ not be set unless you know you need it. */
 #  define PCRE2_CALL_CONVENTION
 #endif
 
+/* Optional Clang -fbounds-safety annotations. They are only active when the
+compiler supports -fbounds-safety and the application defines
+PCRE2_ENABLE_BOUNDS_SAFETY_ANNOTATIONS before including this header. Otherwise
+PCRE2_COUNTED_BY() expands to nothing, so the API and ABI are
+unchanged. Currently this is used by pcre2_get_error_message(). */
+
+#ifdef PCRE2_ENABLE_BOUNDS_SAFETY_ANNOTATIONS
+#  ifdef __has_feature
+#    if __has_feature(bounds_safety)
+#      include <ptrcheck.h>
+#      define PCRE2_COUNTED_BY(count) __counted_by(count)
+#    endif
+#  endif
+#endif
+
+#ifndef PCRE2_COUNTED_BY
+#  define PCRE2_COUNTED_BY(count)
+#endif
+
 /* Have to include limits.h, stdlib.h, and inttypes.h to ensure that size_t
 and uint8_t, UCHAR_MAX, etc are defined. Some systems that do have inttypes.h
 do not have stdint.h, which is why we use inttypes.h, which according to the C
@@ -1026,7 +1045,8 @@ information. */
 
 #define PCRE2_OTHER_FUNCTIONS                                                \
   PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION                                   \
-  pcre2_get_error_message(int errorcode, PCRE2_UCHAR *buffer,                \
+  pcre2_get_error_message(int errorcode,                                     \
+                          PCRE2_UCHAR *PCRE2_COUNTED_BY(bufflen) buffer,     \
                           PCRE2_SIZE bufflen);                               \
                                                                              \
   PCRE2_EXP_DECL const uint8_t *PCRE2_CALL_CONVENTION                        \

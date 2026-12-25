@@ -336,7 +336,8 @@ Returns:        length of message if all is well
 */
 
 PCRE2_EXP_DEFN int PCRE2_CALL_CONVENTION
-pcre2_get_error_message(int errorcode, PCRE2_UCHAR *buffer, PCRE2_SIZE bufflen)
+pcre2_get_error_message(int errorcode, PCRE2_UCHAR *PCRE2_COUNTED_BY(bufflen) buffer,
+                        PCRE2_SIZE bufflen)
 {
   PCRE2_ASSERT(bufflen == 0 || buffer != NULL);
 
