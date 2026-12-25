@@ -15784,6 +15784,25 @@ No match
     aab
  0: ab
 
+# A soft partial match found before (*SKIP) moves the start of the match is
+# reported from the start of the attempt that found it.
+
+/aa(*SKIP)(?:bc|x)|zz/
+    aab\=ps
+Partial match: aab
+    aab\=ph
+Partial match: aab
+    aabzz\=ps
+ 0: zz
+
+/aa(*SKIP)(?:bc|x)|zz/no_start_optimize
+    aab\=ps
+Partial match: aab
+    aab\=ph
+Partial match: aab
+    aabzz\=ps
+ 0: zz
+
 /(?(8000000000/
 Failed: error 161 at offset 13: subpattern number is too big
         here: ...8000000000 |<--|
@@ -16159,6 +16178,169 @@ No match
  0: \x0d
     a\r\n\r\=offset=3,offset_limit=4
  0: \x0d
+
+# In partial matching modes, the start of match scans for a first code unit
+# or a set of starting code units can run one code unit past the first line
+# or the offset limit. No match may start there.
+
+/abc/firstline,newline=lf
+    x\nab\=ps
+No match
+    x\nabc\=ps
+No match
+    x\nabc\=ph
+No match
+    abc\nabc\=ps
+ 0: abc
+    ab\=ps
+Partial match: ab
+    ab\=ph
+Partial match: ab
+
+/\nab/firstline,newline=lf
+    x\nab\=ps
+ 0: \x0aab
+    x\na\=ph
+Partial match: \x0aa
+
+/(?:a|d)bc/firstline,newline=lf
+    x\nabc\=ps
+No match
+    x\ndbc\=ph
+No match
+    x\nd\=ps
+No match
+    dbc\nabc\=ph
+ 0: dbc
+
+/(?:a|d)bc/i,firstline,newline=lf
+    x\nAbc\=ps
+No match
+
+/abc/use_offset_limit
+    xyzab\=offset_limit=2,ps
+No match
+    xyzabc\=offset_limit=2,ps
+No match
+    xyzabc\=offset_limit=2,ph
+No match
+    xyabc\=offset_limit=2,ps
+ 0: abc
+    xyab\=offset_limit=2,ph
+Partial match: ab
+
+/(?:a|d)bc/use_offset_limit
+    xyzabc\=offset_limit=2,ps
+No match
+    xyzdbc\=offset_limit=2,ph
+No match
+    xydb\=offset_limit=2,ps
+Partial match: db
+
+/a[^z]*z/use_offset_limit
+    abaq\=offset_limit=1,ps
+Partial match: abaq
+    xaq\=offset_limit=0,ps
+No match
+
+/aa(*SKIP)(?:bc|x)|zz/use_offset_limit
+    aab\=offset_limit=1,ps
+Partial match: aab
+
+/^ab/m,use_offset_limit,newline=lf
+    x\nab\=offset_limit=1,ps
+No match
+    x\nab\=offset_limit=2,ps
+ 0: ab
+
+/b/firstline,use_offset_limit,newline=lf
+    ab\nb\=offset_limit=0,ps
+No match
+    ab\nb\=offset_limit=4,ph
+ 0: b
+    a\nb\=offset_limit=3,ps
+No match
+
+# (*SKIP) must not move the start of the match past the offset limit.
+
+/aa(*SKIP)x|b/use_offset_limit
+    aab\=offset_limit=0
+No match
+    aab\=offset_limit=1
+No match
+    aab\=offset_limit=2
+ 0: b
+
+/aa(*SKIP)x|b/use_offset_limit,no_start_optimize
+    aab\=offset_limit=0
+No match
+    aab\=offset_limit=1
+No match
+    aab\=offset_limit=2
+ 0: b
+    aab\=offset_limit=1,ps
+No match
+
+/aa(*SKIP)(?:bc|x)|zz/use_offset_limit,no_start_optimize
+    aab\=offset_limit=0,ps
+Partial match: aab
+    aab\=offset_limit=1,ps
+Partial match: aab
+    aab\=offset_limit=1,ph
+Partial match: aab
+    aabzz\=offset_limit=3,ps
+ 0: zz
+
+# (*SKIP) must not restart an anchored match.
+
+/aa(*SKIP)x|b/anchored
+    aab
+No match
+    aab\=ps
+No match
+    aax
+ 0: aax
+
+/aa(*SKIP)x|b/anchored,no_start_optimize
+    aab
+No match
+    aab\=ps
+No match
+    aax
+ 0: aax
+
+/aa(*SKIP)(?:bc|x)|b/anchored
+    aab\=ps
+Partial match: aab
+    aab\=ph
+Partial match: aab
+
+# (*SKIP) must not move the start of the match past the first newline when
+# PCRE2_FIRSTLINE is set. It may move it to the newline.
+
+/a\n(*SKIP)x|b/firstline,newline=lf
+    a\nb
+No match
+    a\nb\=ps
+No match
+
+/a\n(*SKIP)x|b/firstline,newline=lf,no_start_optimize
+    a\nb
+No match
+
+/a(*SKIP)x|\nb/firstline,newline=lf
+    a\nb
+ 0: \x0ab
+
+/a\r(*SKIP)x|\nb/firstline,newline=crlf
+    a\r\nb
+No match
+
+/a\n(*SKIP)(?:bc|x)|zz/firstline,newline=lf
+    a\nb\=ps
+Partial match: a\x0ab
+    a\nzz\=ps
+No match
 
 /abcd/null_context
     abcd\=null_context
