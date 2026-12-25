@@ -14895,6 +14895,21 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   OP1(SLJIT_MOV, ARGUMENTS, 0, SLJIT_S0, 0);
   OP1(SLJIT_MOV, TMP1, 0, SLJIT_S0, 0);
   OP1(SLJIT_MOV, STR_PTR, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, str));
+
+  /* The start offset compares against the limit directly since PCRE2_UNSET is largest */
+  if ((re->overall_options & (PCRE2_ANCHORED | PCRE2_USE_OFFSET_LIMIT)) ==
+      (PCRE2_ANCHORED | PCRE2_USE_OFFSET_LIMIT))
+  {
+    OP2(SLJIT_SUB, TMP2, 0, STR_PTR, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, begin));
+#if PCRE2_CODE_UNIT_WIDTH != 8
+    OP2(SLJIT_LSHR, TMP2, 0, TMP2, 0, SLJIT_IMM, UCHAR_SHIFT);
+#endif /* PCRE2_CODE_UNIT_WIDTH != 8 */
+
+    /* the return value is set below when common->failed_match != NULL */
+    add_jump(compiler, &common->failed_match, CMP(SLJIT_GREATER, TMP2, 0,
+             SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, offset_limit)));
+  }
+
   OP1(SLJIT_MOV, STR_END, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, end));
   OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, stack));
   OP1(SLJIT_MOV_U32, TMP1, 0, SLJIT_MEM1(TMP1), SLJIT_OFFSETOF(jit_arguments, limit_match));
@@ -15039,7 +15054,9 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
 
   if (common->failed_match != NULL)
   {
-    SLJIT_ASSERT(common->mode == PCRE2_JIT_COMPLETE);
+    SLJIT_ASSERT(common->mode == PCRE2_JIT_COMPLETE ||
+                 (re->overall_options & (PCRE2_ANCHORED | PCRE2_USE_OFFSET_LIMIT)) ==
+                 (PCRE2_ANCHORED | PCRE2_USE_OFFSET_LIMIT));
     set_jumps(common->failed_match, LABEL());
     OP1(SLJIT_MOV, SLJIT_RETURN_REG, 0, SLJIT_IMM, PCRE2_ERROR_NOMATCH);
     JUMPTO(SLJIT_JUMP, common->abort_label);
