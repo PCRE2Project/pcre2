@@ -927,4 +927,14 @@
     x\x{e9}ab
     x\x{10428}ab
 
+# A parse error must never report an offset that splits a UTF-8 character.
+# The unrecognized character after (? is U+10000 (4 code units) or U+0623
+# (2 code units); the offset must be on the following character boundary.
+
+/(?𐀀x/utf
+
+/(?أx/utf
+
+/(?q/utf
+
 # End of testinput10
