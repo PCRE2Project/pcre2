@@ -153,9 +153,13 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
   {
     match_data->memctl.free((void *)match_data->subject, match_data->memctl.memory_data);
     match_data->flags &= ~PCRE2_MD_COPIED_SUBJECT;
-    match_data->subject = NULL;
-    match_data->subject_length = 0;
   }
+
+  match_data->subject = subject;
+  match_data->subject_length = length;
+
+  if (length == 0)
+    subject = (PCRE2_SPTR)&arguments;
 
   /* Sanity checks should be handled by pcre2_match. */
   arguments.str = subject + start_offset;
@@ -187,12 +191,10 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
     jit_stack = NULL;
   }
 
-
   max_oveccount = functions->top_bracket;
   if (oveccount > max_oveccount)
     oveccount = max_oveccount;
   arguments.oveccount = oveccount << 1;
-
 
   convert_executable_func.executable_func = functions->executable_funcs[index];
   if (jit_stack != NULL)
@@ -208,12 +210,7 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
   if (rc > (int)oveccount)
     rc = 0;
   match_data->code = re;
-  if (rc >= 0 || rc == PCRE2_ERROR_NOMATCH || rc == PCRE2_ERROR_PARTIAL)
-  {
-    match_data->subject = subject;
-    match_data->subject_length = length;
-  }
-  else
+  if (rc < 0 && rc != PCRE2_ERROR_NOMATCH && rc != PCRE2_ERROR_PARTIAL)
   {
     match_data->subject = NULL;
     match_data->subject_length = 0;

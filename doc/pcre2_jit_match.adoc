@@ -40,8 +40,8 @@ subject is valid.
 
 The arguments for func:pcre2_jit_match() are exactly the same as for
 func:pcre2_match(),
-except that the subject string must be specified with a length;
-const:PCRE2_ZERO_TERMINATED is not supported.
+except that the subject string must point to a valid buffer of length code units,
+and const:PCRE2_ZERO_TERMINATED is not supported.
 
 The supported options are const:PCRE2_NOTBOL, const:PCRE2_NOTEOL, const:PCRE2_NOTEMPTY,
 const:PCRE2_NOTEMPTY_ATSTART, const:PCRE2_NO_UTF_CHECK, const:PCRE2_PARTIAL_HARD, and const:PCRE2_PARTIAL_SOFT.
