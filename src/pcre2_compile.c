@@ -168,7 +168,7 @@ don't have to check them every time. */
 the definitions above. For some items these values are a basic length to which
 a variable amount has to be added. */
 
-static unsigned char meta_extra_lengths[] = {
+static const uint8_t meta_extra_lengths[] = {
   0,              // META_END
   0,              // META_ALT
   0,              // META_ATOMIC
@@ -246,7 +246,7 @@ static unsigned char meta_extra_lengths[] = {
 
 /* Types for skipping parts of a parsed pattern. */
 
-enum { PSKIP_ALT, PSKIP_CLASS, PSKIP_KET };
+enum { PSKIP_ALT, PSKIP_CLASS, PSKIP_KET, PSKIP_ONE };
 
 /* Values and flags for the unsigned xxcuflags variables that accompany xxcu
 variables, which are concerned with first and required code units. A value
@@ -10046,10 +10046,10 @@ Arguments:
   skiptype   PSKIP_CLASS when skipping to end of class
              PSKIP_ALT when META_ALT ends the skip
              PSKIP_KET when only META_KET ends the skip
+             PSKIP_ONE when the next META or literal ends the skip
 
 Returns:     new value of pptr
              NULL if META_END is reached - should never occur
-               or for an unknown meta value - likewise
 */
 
 static uint32_t *
@@ -10057,8 +10057,9 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
 {
   uint32_t nestlevel = 0;
   uint32_t class_nestlevel = 0;
+  BOOL found = FALSE;
 
-  for (;; pptr++)
+  for (; !found; pptr++)
   {
     uint32_t meta = META_CODE(*pptr);
 
@@ -10066,7 +10067,10 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
     {
     default: // Just skip over most items
       if (meta < META_END)
+      {
+        found = skiptype == PSKIP_ONE;
         continue; // Literal
+      }
       break;
 
       /* The parsed regex is malformed; we have reached the end and did
@@ -10122,7 +10126,6 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
     case META_COND_RNAME:
     case META_COND_RNUMBER:
     case META_COND_VERSION:
-    case META_SCS:
     case META_LOOKAHEAD:
     case META_LOOKAHEADNOT:
     case META_LOOKAHEAD_NA:
@@ -10131,16 +10134,17 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
     case META_LOOKBEHIND_NA:
     case META_NOCAPTURE:
     case META_SCRIPT_RUN:
+    case META_SCS:
       nestlevel++;
       break;
 
     case META_ALT:
-      if (nestlevel == 0 && skiptype == PSKIP_ALT)
+      if (skiptype == PSKIP_ALT && nestlevel == 0)
         return pptr;
       break;
 
     case META_KET:
-      if (nestlevel == 0)
+      if (skiptype != PSKIP_ONE && nestlevel == 0)
         return pptr;
       nestlevel--;
       break;
@@ -10149,14 +10153,14 @@ parsed_skip(uint32_t *pptr, uint32_t skiptype)
     /* The extra data item length for each meta is in a table. */
 
     meta = (meta >> 16) & 0x7fff;
-    if (meta >= sizeof(meta_extra_lengths))
-      return NULL;
+    PCRE2_ASSERT(meta < sizeof(meta_extra_lengths) / sizeof(meta_extra_lengths[0]));
     pptr += meta_extra_lengths[meta];
+
+    found = skiptype == PSKIP_ONE;
   }
 
-  /* LCOV_EXCL_START */
-  PCRE2_UNREACHABLE(); // Control never reaches here
-  /* LCOV_EXCL_STOP */
+  PCRE2_ASSERT(skiptype == PSKIP_ONE);
+  return pptr;
 }
 
 
@@ -10526,17 +10530,17 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
 
         if (group == 0)
           goto ISNOTFIXED; // Local recursion
-        for (gptr = cb->parsed_pattern; *gptr != META_END; gptr++)
+
+        for (gptr = cb->parsed_pattern; *gptr != META_END; gptr = parsed_skip(gptr, PSKIP_ONE))
         {
-          if (META_CODE(*gptr) == META_BIGVALUE)
-            gptr++;
-          else if (*gptr == (META_CAPTURE | group))
+          if (*gptr == (META_CAPTURE | group))
             break;
         }
 
         /* We must start the search for the end of the group at the first meta code
         inside the group. Otherwise it will be treated as an enclosed group. */
 
+        PCRE2_ASSERT(META_CODE(*gptr) == META_CAPTURE);
         gptrend = parsed_skip(gptr + 1, PSKIP_KET);
         if (gptrend == NULL)
           goto PARSED_SKIP_FAILED;
@@ -10551,7 +10555,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
         this_recurse.groupptr = gptr;
 
         /* We do not need to know the position of the end of the group, that is,
-        gptr is not used after the call to get_grouplength(). Setting the second
+        gptr is not used after the call to get_grouplength(). Setting the third
         argument FALSE stops it scanning for the end when the length can be found
         in the cache. */
 
@@ -10574,7 +10578,7 @@ get_branchlength(uint32_t **pptrptr, int *minptr, int *errcodeptr, int *lcptr,
         unpaired ket. */
 
       case META_COND_DEFINE:
-        pptr = parsed_skip(pptr + 1, PSKIP_KET);
+        pptr = parsed_skip(pptr + 1 + SIZEOFFSET, PSKIP_KET);
         break;
 
         /* Check other nested groups - advance past the initial data for each type
@@ -11528,6 +11532,13 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
   if (errorcode != 0)
     goto HAD_CB_ERROR;
 
+  /* For debugging, there is a function that shows the parsed pattern vector. */
+
+#ifdef DEBUG_SHOW_PARSED
+  fprintf(stderr, "+++ Pre-scan complete:\n");
+  show_parsed(&cb);
+#endif
+
   /* If there are any lookbehinds, scan the parsed pattern to figure out their
   lengths. Workspace is needed to remember whether numbered groups are or are not
   of limited length, and if limited, what the minimum and maximum lengths are.
@@ -11558,13 +11569,6 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
     if (errorcode != 0)
       goto HAD_CB_ERROR;
   }
-
-  /* For debugging, there is a function that shows the parsed pattern vector. */
-
-#ifdef DEBUG_SHOW_PARSED
-  fprintf(stderr, "+++ Pre-scan complete:\n");
-  show_parsed(&cb);
-#endif
 
   /* For debugging capturing information this code can be enabled. */
 
