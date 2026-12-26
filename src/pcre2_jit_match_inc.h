@@ -166,6 +166,8 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
   arguments.mark_ptr = NULL;
   arguments.options = options;
 
+  match_data->mark_list_size = 0;
+
   if (mcontext != NULL)
   {
     arguments.callout = mcontext->callout;

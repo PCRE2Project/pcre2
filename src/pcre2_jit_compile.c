@@ -464,8 +464,8 @@ typedef struct compiler_common {
   BOOL might_be_empty;
   /* \K is found in the pattern. */
   BOOL has_set_som;
-  /* (*SKIP:arg) is found in the pattern. */
-  BOOL has_skip_arg;
+  /* Mark list ios enabled or (*SKIP:arg) is found in the pattern. */
+  BOOL has_mark_list;
   /* (*THEN) is found in the pattern. */
   BOOL has_then;
   /* (*SKIP) or (*SKIP:arg) is found in lookbehind assertion. */
@@ -1190,6 +1190,7 @@ check_opcode_types(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend)
   BOOL set_capture_last = FALSE;
   BOOL set_mark = FALSE;
 
+  common->control_head_ptr = common->has_mark_list;
   /* Calculate important variables (like stack size) and checks whether all opcodes are supported. */
   while (cc < ccend)
   {
@@ -1362,7 +1363,7 @@ check_opcode_types(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend)
     case OP_SKIP_ARG:
       common->verb_offsets = (sljit_u8*)1;
       common->control_head_ptr = 1;
-      common->has_skip_arg = TRUE;
+      common->has_mark_list = TRUE;
       if (cc < assert_back_end)
         common->has_skip_in_assert_back = TRUE;
       cc += 1 + 2 + cc[1];
@@ -3963,6 +3964,86 @@ do_search_mark(sljit_sw *current, PCRE2_SPTR skip_arg)
   }
 
   return 0;
+}
+
+static void SLJIT_FUNC
+do_get_mark_list(jit_arguments *args, sljit_sw *current)
+{
+  PCRE2_SPTR begin = args->begin;
+  pcre2_match_data *match_data = args->match_data;
+  sljit_sw *head = current;
+  size_t count = 0;
+  pcre2_mark_offs* last;
+
+  while (current != NULL)
+  {
+    switch (current[1])
+    {
+    case type_then_trap:
+      break;
+
+    case type_mark:
+      count++;
+      break;
+
+    default:
+      SLJIT_UNREACHABLE();
+      break;
+    }
+
+    SLJIT_ASSERT(current[0] == 0 || current < (sljit_sw *)current[0]);
+    current = (sljit_sw *)current[0];
+  }
+
+  if (count > ~(PCRE2_SIZE)0 || count > ~(size_t)0 / sizeof(pcre2_mark_offs))
+  {
+    /* Memory error. */
+    match_data->mark_list_size = 0;
+    return;
+  }
+
+  if (count > match_data->mark_list_cap)
+  {
+    if (match_data->mark_list != NULL)
+      match_data->memctl.free(match_data->mark_list, match_data->memctl.memory_data);
+
+    match_data->mark_list = match_data->memctl.malloc(count * sizeof(pcre2_mark_offs),
+                                                      match_data->memctl.memory_data);
+    if (match_data->mark_list == NULL)
+    {
+      match_data->mark_list_size = 0;
+      match_data->mark_list_cap = 0;
+      return;
+    }
+
+    match_data->mark_list_cap = count;
+  }
+
+  match_data->mark_list_size = (PCRE2_SIZE)count;
+  current = head;
+  last = match_data->mark_list + count;
+
+  while (current != NULL)
+  {
+    switch (current[1])
+    {
+    case type_then_trap:
+      break;
+
+    case type_mark:
+      --last;
+      last->mark = (PCRE2_SPTR)current[2];
+      last->offset = (PCRE2_SIZE)((PCRE2_SPTR)current[3] - begin);
+      break;
+
+    default:
+      SLJIT_UNREACHABLE();
+      break;
+    }
+
+    SLJIT_ASSERT(current[0] == 0 || current < (sljit_sw *)current[0]);
+    current = (sljit_sw *)current[0];
+  }
 }
 
 static SLJIT_INLINE void
@@ -12926,20 +13007,20 @@ compile_matchingpath(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend,
       PUSH_BACKTRACK_NOVALUE(sizeof(backtrack_common), cc);
       SLJIT_ASSERT(common->mark_ptr != 0);
       OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(SLJIT_SP), common->mark_ptr);
-      allocate_stack(common, common->has_skip_arg ? 5 : 1);
+      allocate_stack(common, common->has_mark_list ? 5 : 1);
       if (HAS_VIRTUAL_REGISTERS)
         OP1(SLJIT_MOV, TMP1, 0, ARGUMENTS, 0);
-      OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(common->has_skip_arg ? 4 : 0), TMP2, 0);
+      OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(common->has_mark_list ? 4 : 0), TMP2, 0);
       OP1(SLJIT_MOV, TMP2, 0, SLJIT_IMM, (sljit_sw)(cc + 2));
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->mark_ptr, TMP2, 0);
       OP1(SLJIT_MOV, SLJIT_MEM1(HAS_VIRTUAL_REGISTERS ? TMP1 : ARGUMENTS),
           SLJIT_OFFSETOF(jit_arguments, mark_ptr), TMP2, 0);
-      if (common->has_skip_arg)
+      if (common->has_mark_list)
       {
         OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
         OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr, STACK_TOP, 0);
         OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(1), SLJIT_IMM, type_mark);
-        OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(2), SLJIT_IMM, (sljit_sw)(cc + 2));
+        OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(2), TMP2, 0);
         OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(3), STR_PTR, 0);
         OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(0), TMP1, 0);
       }
@@ -14303,12 +14384,12 @@ compile_backtrackingpath(compiler_common *common, struct backtrack_common *curre
       break;
 
     case OP_MARK:
-      OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(STACK_TOP), STACK(common->has_skip_arg ? 4 : 0));
-      if (common->has_skip_arg)
+      OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(STACK_TOP), STACK(common->has_mark_list ? 4 : 0));
+      if (common->has_mark_list)
         OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(STACK_TOP), STACK(0));
-      free_stack(common, common->has_skip_arg ? 5 : 1);
+      free_stack(common, common->has_mark_list ? 5 : 1);
       OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->mark_ptr, TMP1, 0);
-      if (common->has_skip_arg)
+      if (common->has_mark_list)
         OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr, TMP2, 0);
       break;
 
@@ -14652,6 +14733,7 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   common->mode = mode;
   common->might_be_empty = (re->minlength == 0) || (re->flags & PCRE2_MATCH_EMPTY);
   common->allow_empty_partial = (re->max_lookbehind > 0) || (re->flags & PCRE2_MATCH_EMPTY);
+  common->has_mark_list = (re->extra_options & PCRE2_EXTRA_MARK_LIST) != 0;
   common->nltype = NLTYPE_FIXED;
   switch (re->newline_convention)
   {
@@ -15026,6 +15108,16 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
 
   /* This means we have a match. Update the ovector. */
   copy_ovector(common, re->top_bracket + 1);
+  if (re->extra_options & PCRE2_EXTRA_MARK_LIST)
+  {
+    SLJIT_ASSERT(common->control_head_ptr != 0);
+    OP1(SLJIT_MOV, COUNT_MATCH, 0, SLJIT_RETURN_REG, 0);
+    OP1(SLJIT_MOV, SLJIT_R0, 0, ARGUMENTS, 0);
+    OP1(SLJIT_MOV, SLJIT_R1, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
+    sljit_emit_icall(compiler, SLJIT_CALL, SLJIT_ARGS2V(W, W), SLJIT_IMM,
+                     SLJIT_FUNC_ADDR(do_get_mark_list));
+    OP1(SLJIT_MOV, SLJIT_RETURN_REG, 0, COUNT_MATCH, 0);
+  }
   common->quit_label = common->abort_label = LABEL();
   if (common->quit != NULL)
     set_jumps(common->quit, common->quit_label);
