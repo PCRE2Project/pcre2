@@ -742,6 +742,15 @@ $valgrind $vjs "$pcre2grep" $pcre2grep_opts --colour=always --allow-lookaround-b
 echo "RC=$?" >>testtrygrep
 GREP_COLORS='ms=1;20' $valgrind $vjs "$pcre2grep" $pcre2grep_opts --colour=always --allow-lookaround-bsk '(?=[ac]\K)' testNinputgrep >>testtrygrep
 echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts --buffer-size=16 --colour=always --allow-lookaround-bsk '(?<=\K..)' testNinputgrep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts --buffer-size=16 -M --allow-lookaround-bsk '(?<=\K..)' testNinputgrep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts --buffer-size=16 --colour=always --allow-lookaround-bsk 'ab|(?<=\Kab)(?=c)|d' testNinputgrep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+printf 'a\nb\nc\n' >testtemp1grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts --buffer-size=16 -M --colour=always --allow-lookaround-bsk 'a|(?<=\Ka)\nb' testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
 
 echo "---------------------------- Test 126 -----------------------------" >>testtrygrep
 printf 'Next line pattern has binary zero\nABC\0XYZ\n' >testtemp1grep
@@ -1191,6 +1200,9 @@ if [ $utf8 -ne 0 ] ; then
   printf 'a\nx\200\200' >testtemp1grep
   $valgrind $vjs "$pcre2grep" $pcre2grep_opts --no-jit -n -M --colour=always -U --allow-lookaround-bsk '(?<=\K.)' testtemp1grep >>testtrygrep 2>&1
   echo "multiline-colour-bsk-utf-trailing RC=$?" >>testtrygrep
+  printf '\303\251\303\251\303\251\n' >testtemp1grep
+  $valgrind $vjs "$pcre2grep" $pcre2grep_opts --buffer-size=16 -n --colour=always -u --allow-lookaround-bsk '(?<=\K..)' testtemp1grep >>testtrygrep 2>&1
+  echo "colour-bsk-overlap-utf RC=$?" >>testtrygrep
 
 
   echo "---------------------------- Test U14 -----------------------------" >>testtrygrep

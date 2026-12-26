@@ -3406,7 +3406,6 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
 
         if ((multiline || do_colour) && !invert)
         {
-          int plength;
           PCRE2_SIZE endprevious;
 
           /* The use of \K may make the end offset earlier than the start. In
@@ -3421,12 +3420,12 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
 
           FWRITE_IGNORE(ptr, 1, offsets[0], stdout);
           print_match(ptr + offsets[0], offsets[1] - offsets[0]);
+          endprevious = offsets[1];
 
           for (;;)
           {
             PCRE2_SIZE oldstartoffset = pcre2_get_startchar(match_data);
 
-            endprevious = offsets[1];
             startoffset = endprevious; // Advance after previous match.
 
             /* If the pattern contained a lookbehind that included \K, it is
@@ -3496,17 +3495,28 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
               offsets[1] = temp;
             }
 
-            FWRITE_IGNORE(ptr + endprevious, 1, offsets[0] - endprevious, stdout);
-            print_match(ptr + offsets[0], offsets[1] - offsets[0]);
+            /* Advance endprevious monotonically so we only output bytes not
+            yet written, avoiding underflow or duplicate output on overlap. */
+
+            if (offsets[0] > endprevious)
+            {
+              FWRITE_IGNORE(ptr + endprevious, 1, offsets[0] - endprevious, stdout);
+              endprevious = offsets[0];
+            }
+
+            if (offsets[1] > endprevious)
+            {
+              print_match(ptr + endprevious, offsets[1] - endprevious);
+              endprevious = offsets[1];
+            }
           }
 
           /* In multiline mode, we may have already printed the complete line
           and its line-ending characters (if they matched the pattern), so there
           may be no more to print. */
 
-          plength = (int)((linelength + endlinelength) - endprevious);
-          if (plength > 0)
-            FWRITE_IGNORE(ptr + endprevious, 1, plength, stdout);
+          if (linelength + endlinelength > endprevious)
+            FWRITE_IGNORE(ptr + endprevious, 1, (linelength + endlinelength) - endprevious, stdout);
         }
 
         /* Not colouring or multiline; no need to search for further matches. */

@@ -731,6 +731,19 @@ with open("testtrygrep", "ab") as output_file:
         env=environment,
         check=False)
     output_file.write(f"RC={process.returncode}\n".encode("latin-1"))
+output([
+    *pcre2grep_args, "--buffer-size=16", "--colour=always", "--allow-lookaround-bsk", r"(?<=\K..)", "testNinputgrep"
+])
+output([*pcre2grep_args, "--buffer-size=16", "-M", "--allow-lookaround-bsk", r"(?<=\K..)", "testNinputgrep"])
+output([
+    *pcre2grep_args, "--buffer-size=16", "--colour=always", "--allow-lookaround-bsk", r"ab|(?<=\Kab)(?=c)|d",
+    "testNinputgrep"
+])
+Path("testtemp1grep").write_bytes(b"a\nb\nc\n")
+output([
+    *pcre2grep_args, "--buffer-size=16", "-M", "--colour=always", "--allow-lookaround-bsk", r"a|(?<=\Ka)\nb",
+    "testtemp1grep"
+])
 
 write_test_output(b"---------------------------- Test 126 -----------------------------\n")
 Path("testtemp1grep").write_bytes(b"Next line pattern has binary zero\nABC\0XYZ\n")
@@ -1161,6 +1174,13 @@ if supports_utf8:
     ],
                              append_returncode=False)
     write_returncode(returncode, "multiline-colour-bsk-utf-trailing")
+    Path("testtemp1grep").write_bytes(b"\xc3\xa9\xc3\xa9\xc3\xa9\n")
+    returncode = output_both([
+        *pcre2grep_args, "--buffer-size=16", "-n", "--colour=always", "-u", "--allow-lookaround-bsk", r"(?<=\K..)",
+        "testtemp1grep"
+    ],
+                             append_returncode=False)
+    write_returncode(returncode, "colour-bsk-overlap-utf")
 
     write_test_output(b"---------------------------- Test U14 -----------------------------\n")
 

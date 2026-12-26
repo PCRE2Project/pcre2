@@ -131,6 +131,8 @@ multiline-bsk-utf-scan-to-end RC=0
 1:[1;31ma[0m
 2:[1;31mx[0m€€
 multiline-colour-bsk-utf-trailing RC=0
+1:[1;31mÃ©Ã©[0m[1;31mÃ©[0m
+colour-bsk-overlap-utf RC=0
 ---------------------------- Test U14 -----------------------------
 1:ab
 1:ab
