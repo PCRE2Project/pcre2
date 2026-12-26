@@ -8705,4 +8705,107 @@ Failed: error 167 at offset 12: non-hex character in \x{} (closing brace missing
  1: <unset>
  2: b
 
+# Multiline ^ after a newline at the start offset in UTF mode with non-fixed
+# newline conventions.
+
+/^#.*\n/g,multiline,utf,newline=anycrlf
+    # one\n# two\n# three\nkeep\n
+ 0: # one\x{0a}
+ 0: # two\x{0a}
+ 0: # three\x{0a}
+    # one\n# two\n# three\nkeep\n\=dfa
+ 0: # one\x{0a}
+ 0: # two\x{0a}
+ 0: # three\x{0a}
+
+/^#[a-z ]+\R/g,multiline,utf,newline=any,bsr=unicode
+    # one\n# two\r\n# three\r# four\x0b# five\x0c# six\x{85}# seven\x{2028}# eight\x{2029}# nine\nkeep\n
+ 0: # one\x{0a}
+ 0: # two\x{0d}\x{0a}
+ 0: # three\x{0d}
+ 0: # four\x{0b}
+ 0: # five\x{0c}
+ 0: # six\x{85}
+ 0: # seven\x{2028}
+ 0: # eight\x{2029}
+ 0: # nine\x{0a}
+    # one\n# two\r\n# three\r# four\x0b# five\x0c# six\x{85}# seven\x{2028}# eight\x{2029}# nine\nkeep\n\=dfa
+ 0: # one\x{0a}
+ 0: # two\x{0d}\x{0a}
+ 0: # three\x{0d}
+ 0: # four\x{0b}
+ 0: # five\x{0c}
+ 0: # six\x{85}
+ 0: # seven\x{2028}
+ 0: # eight\x{2029}
+ 0: # nine\x{0a}
+
+/^b/multiline,utf,newline=anycrlf
+    a\nb\=offset=2
+ 0: b
+    a\nb\=offset=2,dfa
+ 0: b
+    a\nb\=offset=2,no_utf_check
+ 0: b
+    a\rb\=offset=2
+ 0: b
+    a\rb\=offset=2,dfa
+ 0: b
+    a\r\nb\=offset=3
+ 0: b
+    a\r\nb\=offset=3,dfa
+ 0: b
+
+/^b/multiline,utf,newline=any
+    a\nb\=offset=2
+ 0: b
+    a\nb\=offset=2,dfa
+ 0: b
+    a\nb\=offset=2,no_utf_check
+ 0: b
+    a\rb\=offset=2
+ 0: b
+    a\rb\=offset=2,dfa
+ 0: b
+    a\r\nb\=offset=3
+ 0: b
+    a\r\nb\=offset=3,dfa
+ 0: b
+
+/^/multiline,utf,alt_circumflex,newline=any
+    a\n\=offset=2
+ 0: 
+    a\n\=offset=2,dfa
+ 0: 
+    a\n\=offset=2,no_utf_check
+ 0: 
+
+/(?<=^a)x/multiline,utf,newline=any
+    \nax\=offset=2
+ 0: x
+    \nax\=offset=2,dfa
+ 0: x
+    \rax\=offset=2
+ 0: x
+    \rax\=offset=2,dfa
+ 0: x
+    \r\nax\=offset=3
+ 0: x
+    \r\nax\=offset=3,dfa
+ 0: x
+
+/^/multiline,utf,newline=any
+    \r\n\=offset=1
+ 0: 
+    \r\n\=offset=1,dfa
+ 0: 
+
+/^b/multiline,utf,newline=any,match_invalid_utf
+    a\nb\=offset=2
+ 0: b
+    a\rb\=offset=2
+ 0: b
+    a\r\nb\=offset=3
+ 0: b
+
 # End of testinput5

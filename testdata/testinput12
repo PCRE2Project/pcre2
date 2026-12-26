@@ -845,4 +845,27 @@
     x\x{d800}ab
     x\x{10428}ab
 
+# Multiline ^ with Unicode newlines and lone high surrogates before the start
+# offset.
+
+/^a/m,utf,newline=any
+    \x{85}a\=offset=1
+    \x{85}a\=offset=1,dfa
+    \x{2028}a\=offset=1
+    \x{2028}a\=offset=1,dfa
+    \x{2029}a\=offset=1
+    \x{2029}a\=offset=1,dfa
+
+/(?<=^a)x/m,utf,newline=any
+    \x{85}ax\=offset=2
+    \x{85}ax\=offset=2,dfa
+    \x{2028}ax\=offset=2
+    \x{2028}ax\=offset=2,dfa
+    \x{2029}ax\=offset=2
+    \x{2029}ax\=offset=2,dfa
+
+/^/m,alt_circumflex,utf,newline=any
+    \x{d800}\=offset=1,no_jit
+    \x{d800}\=offset=1,dfa
+
 # End of testinput12

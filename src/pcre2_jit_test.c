@@ -461,9 +461,7 @@ static struct regression_test_case regression_test_cases[] = {
   { M, PCRE2_NEWLINE_CR, 0, 0, "\\W{0,2}[^#]{3}", "\r\n#....." },
   { M, PCRE2_NEWLINE_CRLF, 0, 0, "\\W{1,3}[^#]", "\r\n##...." },
   { MU, A, PCRE2_NO_UTF_CHECK, 1, "^.a", "\n\x80\nxa" },
-  /* The interpreter does not look for a newline before the UTF-checked part of
-  the subject, but JIT does, so the results differ. */
-  { MU, A, 0, 1 | F_DIFF, "^", "\r\n" },
+  { MU, A, 0, 1, "^", "\r\n" },
   { M, PCRE2_NEWLINE_CRLF, 0, 1 | F_NOMATCH, "^", "\r\n" },
   { M, PCRE2_NEWLINE_CRLF, 0, 1, "^", "\r\na" },
 

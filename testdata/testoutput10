@@ -2365,4 +2365,111 @@ No match
     x\x{10428}ab
  1: <\x{10428}Bb|\x{10428}Bb|\x{10428}ab>\x{10428}ab
 
+# Multiline ^ with multi-byte UTF-8 newlines and truncated/invalid trailing
+# bytes before the start offset.
+
+/^a/m,utf,newline=any
+    \x{85}a\=offset=2
+ 0: a
+    \x{85}a\=offset=2,dfa
+ 0: a
+    \x{2028}a\=offset=3
+ 0: a
+    \x{2028}a\=offset=3,dfa
+ 0: a
+    \x{2029}a\=offset=3
+ 0: a
+    \x{2029}a\=offset=3,dfa
+ 0: a
+
+/(?<=^a)x/m,utf,newline=any
+    \x{85}ax\=offset=3
+ 0: x
+    \x{85}ax\=offset=3,dfa
+ 0: x
+    \x{2028}ax\=offset=4
+ 0: x
+    \x{2028}ax\=offset=4,dfa
+ 0: x
+    \x{2029}ax\=offset=4
+ 0: x
+    \x{2029}ax\=offset=4,dfa
+ 0: x
+
+/^/m,utf,newline=any
+    \x85a\=offset=1,no_jit
+No match
+    \x85a\=offset=1,dfa
+No match
+    \x80\x85a\=offset=2,no_jit
+No match
+    \x80\x85a\=offset=2,dfa
+No match
+    \xc0\x85a\=offset=2,no_jit
+No match
+    \xc0\x85a\=offset=2,dfa
+No match
+    \xa8a\=offset=1,no_jit
+No match
+    \xa8a\=offset=1,dfa
+No match
+    \x80\xa8a\=offset=2,no_jit
+No match
+    \x80\xa8a\=offset=2,dfa
+No match
+    \x80\x80\xa8a\=offset=3,no_jit
+No match
+    \x80\x80\xa8a\=offset=3,dfa
+No match
+    \xe2\x81\xa8a\=offset=3,no_jit
+No match
+    \xe2\x81\xa8a\=offset=3,dfa
+No match
+    \xa9a\=offset=1,no_jit
+No match
+    \xa9a\=offset=1,dfa
+No match
+    \x80\xa9a\=offset=2,no_jit
+No match
+    \x80\xa9a\=offset=2,dfa
+No match
+    \x80\x80\xa9a\=offset=3,no_jit
+No match
+    \x80\x80\xa9a\=offset=3,dfa
+No match
+
+/^/m,alt_circumflex,utf,newline=any
+    \xc2\=offset=1,no_jit
+No match
+    \xc2\=offset=1,dfa
+No match
+    \xe2\x80\=offset=2,no_jit
+No match
+    \xe2\x80\=offset=2,dfa
+No match
+
+/^a/m,utf,newline=any,match_invalid_utf
+    \x85a
+No match
+    \x80\x85a
+No match
+    \xa8a
+No match
+    \x80\xa8a
+No match
+    \x80\x80\xa8a
+No match
+    \xa9a
+No match
+    \x80\xa9a
+No match
+    \x80\x80\xa9a
+No match
+    \x{85}a\=offset=2
+ 0: a
+    \x{2028}a\=offset=3
+ 0: a
+    \x{2029}a\=offset=3
+ 0: a
+
 # End of testinput10
