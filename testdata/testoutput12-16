@@ -2258,4 +2258,41 @@ No match
     x\x{10428}ab
  1: <\x{10428}Bb|\x{10428}ab>\x{10428}ab
 
+# Multiline ^ with Unicode newlines and lone high surrogates before the start
+# offset.
+
+/^a/m,utf,newline=any
+    \x{85}a\=offset=1
+ 0: a
+    \x{85}a\=offset=1,dfa
+ 0: a
+    \x{2028}a\=offset=1
+ 0: a
+    \x{2028}a\=offset=1,dfa
+ 0: a
+    \x{2029}a\=offset=1
+ 0: a
+    \x{2029}a\=offset=1,dfa
+ 0: a
+
+/(?<=^a)x/m,utf,newline=any
+    \x{85}ax\=offset=2
+ 0: x
+    \x{85}ax\=offset=2,dfa
+ 0: x
+    \x{2028}ax\=offset=2
+ 0: x
+    \x{2028}ax\=offset=2,dfa
+ 0: x
+    \x{2029}ax\=offset=2
+ 0: x
+    \x{2029}ax\=offset=2,dfa
+ 0: x
+
+/^/m,alt_circumflex,utf,newline=any
+    \x{d800}\=offset=1,no_jit
+No match
+    \x{d800}\=offset=1,dfa
+No match
+
 # End of testinput12

@@ -927,4 +927,64 @@
     x\x{e9}ab
     x\x{10428}ab
 
+# Multiline ^ with multi-byte UTF-8 newlines and truncated/invalid trailing
+# bytes before the start offset.
+
+/^a/m,utf,newline=any
+    \x{85}a\=offset=2
+    \x{85}a\=offset=2,dfa
+    \x{2028}a\=offset=3
+    \x{2028}a\=offset=3,dfa
+    \x{2029}a\=offset=3
+    \x{2029}a\=offset=3,dfa
+
+/(?<=^a)x/m,utf,newline=any
+    \x{85}ax\=offset=3
+    \x{85}ax\=offset=3,dfa
+    \x{2028}ax\=offset=4
+    \x{2028}ax\=offset=4,dfa
+    \x{2029}ax\=offset=4
+    \x{2029}ax\=offset=4,dfa
+
+/^/m,utf,newline=any
+    \x85a\=offset=1,no_jit
+    \x85a\=offset=1,dfa
+    \x80\x85a\=offset=2,no_jit
+    \x80\x85a\=offset=2,dfa
+    \xc0\x85a\=offset=2,no_jit
+    \xc0\x85a\=offset=2,dfa
+    \xa8a\=offset=1,no_jit
+    \xa8a\=offset=1,dfa
+    \x80\xa8a\=offset=2,no_jit
+    \x80\xa8a\=offset=2,dfa
+    \x80\x80\xa8a\=offset=3,no_jit
+    \x80\x80\xa8a\=offset=3,dfa
+    \xe2\x81\xa8a\=offset=3,no_jit
+    \xe2\x81\xa8a\=offset=3,dfa
+    \xa9a\=offset=1,no_jit
+    \xa9a\=offset=1,dfa
+    \x80\xa9a\=offset=2,no_jit
+    \x80\xa9a\=offset=2,dfa
+    \x80\x80\xa9a\=offset=3,no_jit
+    \x80\x80\xa9a\=offset=3,dfa
+
+/^/m,alt_circumflex,utf,newline=any
+    \xc2\=offset=1,no_jit
+    \xc2\=offset=1,dfa
+    \xe2\x80\=offset=2,no_jit
+    \xe2\x80\=offset=2,dfa
+
+/^a/m,utf,newline=any,match_invalid_utf
+    \x85a
+    \x80\x85a
+    \xa8a
+    \x80\xa8a
+    \x80\x80\xa8a
+    \xa9a
+    \x80\xa9a
+    \x80\x80\xa9a
+    \x{85}a\=offset=2
+    \x{2028}a\=offset=3
+    \x{2029}a\=offset=3
+
 # End of testinput10

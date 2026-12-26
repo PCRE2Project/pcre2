@@ -3776,4 +3776,55 @@
 /(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x{1e}a/utf,dupnames,no_start_optimize
     bbb\x{1e}a
 
+# Multiline ^ after a newline at the start offset in UTF mode with non-fixed
+# newline conventions.
+
+/^#.*\n/g,multiline,utf,newline=anycrlf
+    # one\n# two\n# three\nkeep\n
+    # one\n# two\n# three\nkeep\n\=dfa
+
+/^#[a-z ]+\R/g,multiline,utf,newline=any,bsr=unicode
+    # one\n# two\r\n# three\r# four\x0b# five\x0c# six\x{85}# seven\x{2028}# eight\x{2029}# nine\nkeep\n
+    # one\n# two\r\n# three\r# four\x0b# five\x0c# six\x{85}# seven\x{2028}# eight\x{2029}# nine\nkeep\n\=dfa
+
+/^b/multiline,utf,newline=anycrlf
+    a\nb\=offset=2
+    a\nb\=offset=2,dfa
+    a\nb\=offset=2,no_utf_check
+    a\rb\=offset=2
+    a\rb\=offset=2,dfa
+    a\r\nb\=offset=3
+    a\r\nb\=offset=3,dfa
+
+/^b/multiline,utf,newline=any
+    a\nb\=offset=2
+    a\nb\=offset=2,dfa
+    a\nb\=offset=2,no_utf_check
+    a\rb\=offset=2
+    a\rb\=offset=2,dfa
+    a\r\nb\=offset=3
+    a\r\nb\=offset=3,dfa
+
+/^/multiline,utf,alt_circumflex,newline=any
+    a\n\=offset=2
+    a\n\=offset=2,dfa
+    a\n\=offset=2,no_utf_check
+
+/(?<=^a)x/multiline,utf,newline=any
+    \nax\=offset=2
+    \nax\=offset=2,dfa
+    \rax\=offset=2
+    \rax\=offset=2,dfa
+    \r\nax\=offset=3
+    \r\nax\=offset=3,dfa
+
+/^/multiline,utf,newline=any
+    \r\n\=offset=1
+    \r\n\=offset=1,dfa
+
+/^b/multiline,utf,newline=any,match_invalid_utf
+    a\nb\=offset=2
+    a\rb\=offset=2
+    a\r\nb\=offset=3
+
 # End of testinput5

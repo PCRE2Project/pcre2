@@ -160,12 +160,17 @@ PRIV(is_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR endptr, uint32_t *len
 /* This function is called only via the WAS_NEWLINE macro, which does so only
 when the newline type is NLTYPE_ANY or NLTYPE_ANYCRLF. The case of a fixed
 newline (NLTYPE_FIXED) is handled inline. It is guaranteed that the initial
-value of ptr is greater than checkptr. Nothing before checkptr is inspected.
+value of ptr is greater than startptr.
+
+Because bytes before the UTF-checked part of the subject may not have been
+validated, this function inspects code units directly bounded by startptr
+rather than using BACKCHAR/GETCHAR. All recognized Unicode newlines are
+self-delimiting in UTF-8 and single code units in UTF-16 and UTF-32.
 
 Arguments:
   ptr          pointer to possible newline
   type         the newline type
-  checkptr     pointer to start of validated subject
+  startptr     pointer to the start of the string
   lenptr       where to return the length
   utf          TRUE if in utf mode
 
@@ -173,32 +178,22 @@ Returns:       TRUE or FALSE
 */
 
 BOOL
-PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR checkptr, uint32_t *lenptr, BOOL utf)
+PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR startptr, uint32_t *lenptr, BOOL utf)
 {
   uint32_t c;
   ptr--;
-
-#ifdef SUPPORT_UNICODE
-  if (utf)
-  {
-    BACKCHAR(ptr);
-    GETCHAR(c, ptr);
-  }
-  else
-  {
-    c = *ptr;
-  }
-#else
-  (void)utf;
   c = *ptr;
-#endif /* SUPPORT_UNICODE */
+
+#if !defined SUPPORT_UNICODE || PCRE2_CODE_UNIT_WIDTH != 8 || defined EBCDIC
+  (void)utf;
+#endif
 
   if (type == NLTYPE_ANYCRLF)
   {
     switch (c)
     {
     case CHAR_LF:
-      *lenptr = (ptr > checkptr && ptr[-1] == CHAR_CR) ? 2 : 1;
+      *lenptr = (ptr > startptr && ptr[-1] == CHAR_CR) ? 2 : 1;
       return TRUE;
 
     case CHAR_CR:
@@ -217,7 +212,7 @@ PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR checkptr, uint32_t *
     switch (c)
     {
     case CHAR_LF:
-      *lenptr = (ptr > checkptr && ptr[-1] == CHAR_CR) ? 2 : 1;
+      *lenptr = (ptr > startptr && ptr[-1] == CHAR_CR) ? 2 : 1;
       return TRUE;
 
 #ifdef EBCDIC
@@ -232,13 +227,30 @@ PRIV(was_newline)(PCRE2_SPTR ptr, uint32_t type, PCRE2_SPTR checkptr, uint32_t *
 #ifndef EBCDIC
 #if PCRE2_CODE_UNIT_WIDTH == 8
     case CHAR_NEL:
-      *lenptr = utf ? 2 : 1;
+#ifdef SUPPORT_UNICODE
+      if (utf)
+      {
+        if (ptr > startptr && ptr[-1] == 0xc2)
+        {
+          *lenptr = 2;
+          return TRUE;
+        }
+        return FALSE;
+      }
+#endif
+      *lenptr = 1;
       return TRUE;
 
-    case 0x2028: // LS
-    case 0x2029: // PS
-      *lenptr = 3;
-      return TRUE;
+#ifdef SUPPORT_UNICODE
+    case 0xa8: // Last byte of U+2028 (LS: 0xe2 0x80 0xa8)
+    case 0xa9: // Last byte of U+2029 (PS: 0xe2 0x80 0xa9)
+      if (utf && ptr - startptr >= 2 && ptr[-1] == 0x80 && ptr[-2] == 0xe2)
+      {
+        *lenptr = 3;
+        return TRUE;
+      }
+      return FALSE;
+#endif
 
 #else /* 16-bit or 32-bit code units */
     case CHAR_NEL:
