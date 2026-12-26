@@ -96,6 +96,8 @@ pcre2_serialize_encode(const pcre2_code **codes, int32_t number_of_codes,
     const pcre2_code *re = (const pcre2_code *)(codes[i]);
     if (re->magic_number != MAGIC_NUMBER)
       return PCRE2_ERROR_BADMAGIC;
+    if ((re->flags & PCRE2_MODE_MASK) != PCRE2_CODE_UNIT_WIDTH / 8)
+      return PCRE2_ERROR_BADMODE;
     if (tables == NULL)
       tables = re->tables;
     else if (tables != re->tables)
@@ -219,6 +221,13 @@ pcre2_serialize_decode(pcre2_code **codes, int32_t number_of_codes, const uint8_
       error = PCRE2_ERROR_BADSERIALIZEDDATA;
       goto cleanup;
     }
+#if PCRE2_CODE_UNIT_WIDTH != 8
+    if ((blocksize % sizeof(PCRE2_UCHAR)) != 0)
+    {
+      error = PCRE2_ERROR_BADSERIALIZEDDATA;
+      goto cleanup;
+    }
+#endif
 
     /* The allocator provided by gcontext replaces the original one. */
 
@@ -234,12 +243,29 @@ pcre2_serialize_decode(pcre2_code **codes, int32_t number_of_codes, const uint8_
     memcpy(((uint8_t *)dst_re) + sizeof(pcre2_memctl), src_bytes + sizeof(pcre2_memctl),
            blocksize - sizeof(pcre2_memctl));
     if (dst_re->magic_number != MAGIC_NUMBER ||
+        (dst_re->flags & PCRE2_MODE_MASK) != PCRE2_CODE_UNIT_WIDTH / 8 ||
         dst_re->name_entry_size > MAX_NAME_SIZE + IMM2_SIZE + 1 ||
-        dst_re->name_count > MAX_NAME_COUNT)
+        dst_re->name_count > MAX_NAME_COUNT ||
+        (dst_re->name_count > 0 && dst_re->name_entry_size < IMM2_SIZE + 2))
     {
       error = PCRE2_ERROR_BADSERIALIZEDDATA;
       goto cleanup;
     }
+
+    PCRE2_SIZE min_code_start = sizeof(pcre2_real_code) +
+                                CU2BYTES((PCRE2_SIZE)dst_re->name_count * dst_re->name_entry_size);
+    if (dst_re->code_start < min_code_start || dst_re->code_start >= blocksize)
+    {
+      error = PCRE2_ERROR_BADSERIALIZEDDATA;
+      goto cleanup;
+    }
+#if PCRE2_CODE_UNIT_WIDTH != 8
+    if ((dst_re->code_start % sizeof(PCRE2_UCHAR)) != 0)
+    {
+      error = PCRE2_ERROR_BADSERIALIZEDDATA;
+      goto cleanup;
+    }
+#endif
 
     /* At the moment only one table is supported. */
 

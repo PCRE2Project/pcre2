@@ -87,6 +87,8 @@ const:PCRE2_ERROR_BADDATA::
   the number of patterns is zero or less
 const:PCRE2_ERROR_BADMAGIC::
   mismatch of id bytes in one of the patterns
+const:PCRE2_ERROR_BADMODE::
+  one of the patterns was compiled for a different code unit width
 const:PCRE2_ERROR_NOMEMORY::
   memory allocation failed
 const:PCRE2_ERROR_MIXEDTABLES::

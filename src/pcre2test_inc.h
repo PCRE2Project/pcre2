@@ -7376,6 +7376,24 @@ unittest(void)
       rc = pcre2_serialize_encode((const pcre2_code **)&serialize_code, 0, &null_bytes, &null_size, NULL);
       ASSERT(rc == PCRE2_ERROR_BADDATA && null_bytes == NULL && null_size == 0,
              "pcre2_serialize_encode(zero codes)");
+
+#ifdef BITOTHER
+      {
+        const pcre2_code *wrong_mode[1] = { (const pcre2_code *)bitother_code };
+        uint8_t *badmode_bytes = (uint8_t *)1;
+        PCRE2_SIZE badmode_size = 999;
+        rc = pcre2_serialize_encode(wrong_mode, 1, &badmode_bytes, &badmode_size, NULL);
+        ASSERT(rc == PCRE2_ERROR_BADMODE && badmode_bytes == NULL && badmode_size == 0,
+               "pcre2_serialize_encode(bitmode mismatch)");
+
+        const pcre2_code *mixed_mode[2] = { serialize_code, (const pcre2_code *)bitother_code };
+        badmode_bytes = (uint8_t *)1;
+        badmode_size = 999;
+        rc = pcre2_serialize_encode(mixed_mode, 2, &badmode_bytes, &badmode_size, NULL);
+        ASSERT(rc == PCRE2_ERROR_BADMODE && badmode_bytes == NULL && badmode_size == 0,
+               "pcre2_serialize_encode(mixed bitmode)");
+      }
+#endif
     }
 
     {
@@ -7413,19 +7431,31 @@ unittest(void)
 
     pcre2_code_free(serialize_code);
 
-    /* goto 1: blocksize <= sizeof(pcre2_real_code) */
+    /* goto 1: blocksize <= sizeof(pcre2_real_code) or misaligned */
     {
       size_t blocksize_offset =
           sizeof(pcre2_serialized_data) + TABLES_LENGTH + offsetof(pcre2_real_code, blocksize);
-      uint8_t saved_blocksize[sizeof(PCRE2_SIZE)];
-      memcpy(saved_blocksize, serialized_bytes + blocksize_offset, sizeof(saved_blocksize));
-      memset(serialized_bytes + blocksize_offset, 0, sizeof(PCRE2_SIZE));
+      CODE_BLOCKSIZE_TYPE saved_blocksize;
+      memcpy(&saved_blocksize, serialized_bytes + blocksize_offset, sizeof(saved_blocksize));
+      memset(serialized_bytes + blocksize_offset, 0, sizeof(saved_blocksize));
 
       rc = pcre2_serialize_decode(decode_codes, 1, serialized_bytes, NULL);
       ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
              "pcre2_serialize_decode(bad blocksize)");
 
-      memcpy(serialized_bytes + blocksize_offset, saved_blocksize, sizeof(saved_blocksize));
+#if PCRE2_CODE_UNIT_WIDTH != 8
+      {
+        CODE_BLOCKSIZE_TYPE misaligned_blocksize = saved_blocksize - 1;
+        memcpy(serialized_bytes + blocksize_offset, &misaligned_blocksize,
+               sizeof(misaligned_blocksize));
+        rc = pcre2_serialize_decode(decode_codes, 1, serialized_bytes, NULL);
+        memcpy(serialized_bytes + blocksize_offset, &saved_blocksize, sizeof(saved_blocksize));
+        ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
+               "pcre2_serialize_decode(misaligned blocksize)");
+      }
+#else
+      memcpy(serialized_bytes + blocksize_offset, &saved_blocksize, sizeof(saved_blocksize));
+#endif
     }
 
     /* goto 2: dst_re malloc failure */
@@ -7441,10 +7471,10 @@ unittest(void)
       pcre2_general_context_free(serialize_test_context);
     }
 
-    /* goto 3: magic_number / name_entry_size / name_count validation */
+    /* goto 3: magic_number / flags mode / name table / code_start validation */
     {
-      size_t off =
-          sizeof(pcre2_serialized_data) + TABLES_LENGTH + offsetof(pcre2_real_code, magic_number);
+      size_t code_base = sizeof(pcre2_serialized_data) + TABLES_LENGTH;
+      size_t off = code_base + offsetof(pcre2_real_code, magic_number);
       uint8_t saved[4];
       memcpy(saved, serialized_bytes + off, 4);
       memset(serialized_bytes + off, 0, 4);
@@ -7454,9 +7484,89 @@ unittest(void)
       memcpy(serialized_bytes + off, saved, 4);
       ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
              "pcre2_serialize_decode(goto 3)");
+
+      /* Invalid mode bits in per-code flags */
+      size_t flags_off = code_base + offsetof(pcre2_real_code, flags);
+      uint32_t saved_flags;
+      memcpy(&saved_flags, serialized_bytes + flags_off, sizeof(saved_flags));
+      uint32_t bad_flags[3] = { (saved_flags & ~PCRE2_MODE_MASK) |
+                                    ((PCRE2_CODE_UNIT_WIDTH == 8) ? PCRE2_MODE16 : PCRE2_MODE8),
+                                saved_flags & ~PCRE2_MODE_MASK, saved_flags | PCRE2_MODE_MASK };
+      for (size_t i = 0; i < sizeof(bad_flags) / sizeof(bad_flags[0]); i++)
+      {
+        memcpy(serialized_bytes + flags_off, &bad_flags[i], sizeof(bad_flags[i]));
+        decode_codes[0] = NULL;
+        rc = pcre2_serialize_decode(decode_codes, 1, serialized_bytes, NULL);
+        memcpy(serialized_bytes + flags_off, &saved_flags, sizeof(saved_flags));
+        ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
+               "pcre2_serialize_decode(bad mode flags)");
+      }
+
+      /* Invalid code_start bounds and alignment */
+      size_t blocksize_off = code_base + offsetof(pcre2_real_code, blocksize);
+      size_t code_start_off = code_base + offsetof(pcre2_real_code, code_start);
+      CODE_BLOCKSIZE_TYPE orig_blocksize;
+      CODE_BLOCKSIZE_TYPE saved_code_start;
+      memcpy(&orig_blocksize, serialized_bytes + blocksize_off, sizeof(orig_blocksize));
+      memcpy(&saved_code_start, serialized_bytes + code_start_off, sizeof(saved_code_start));
+      CODE_BLOCKSIZE_TYPE bad_code_starts[3] = { sizeof(pcre2_real_code) - 1, orig_blocksize,
+                                                 orig_blocksize + sizeof(PCRE2_UCHAR) };
+      for (size_t i = 0; i < sizeof(bad_code_starts) / sizeof(bad_code_starts[0]); i++)
+      {
+        memcpy(serialized_bytes + code_start_off, &bad_code_starts[i], sizeof(bad_code_starts[i]));
+        decode_codes[0] = NULL;
+        rc = pcre2_serialize_decode(decode_codes, 1, serialized_bytes, NULL);
+        memcpy(serialized_bytes + code_start_off, &saved_code_start, sizeof(saved_code_start));
+        ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
+               "pcre2_serialize_decode(bad code_start)");
+      }
+
+#if PCRE2_CODE_UNIT_WIDTH != 8
+      {
+        CODE_BLOCKSIZE_TYPE misaligned_code_start = saved_code_start + 1;
+        memcpy(serialized_bytes + code_start_off, &misaligned_code_start,
+               sizeof(misaligned_code_start));
+        decode_codes[0] = NULL;
+        rc = pcre2_serialize_decode(decode_codes, 1, serialized_bytes, NULL);
+        memcpy(serialized_bytes + code_start_off, &saved_code_start, sizeof(saved_code_start));
+        ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
+               "pcre2_serialize_decode(misaligned code_start)");
+      }
+#endif
+
+      /* Inconsistent name_count / name_entry_size / code_start */
+      size_t name_count_off = code_base + offsetof(pcre2_real_code, name_count);
+      size_t name_entry_size_off = code_base + offsetof(pcre2_real_code, name_entry_size);
+      uint16_t saved_name_count, saved_name_entry_size;
+      memcpy(&saved_name_count, serialized_bytes + name_count_off, sizeof(saved_name_count));
+      memcpy(&saved_name_entry_size, serialized_bytes + name_entry_size_off,
+             sizeof(saved_name_entry_size));
+
+      uint16_t one_name = 1;
+      uint16_t bad_entry_sizes[3] = { 0, IMM2_SIZE + 1, IMM2_SIZE + 2 };
+      memcpy(serialized_bytes + name_count_off, &one_name, sizeof(one_name));
+      for (size_t i = 0; i < sizeof(bad_entry_sizes) / sizeof(bad_entry_sizes[0]); i++)
+      {
+        memcpy(serialized_bytes + name_entry_size_off, &bad_entry_sizes[i],
+               sizeof(bad_entry_sizes[i]));
+        decode_codes[0] = NULL;
+        rc = pcre2_serialize_decode(decode_codes, 1, serialized_bytes, NULL);
+        if (rc != PCRE2_ERROR_BADSERIALIZEDDATA || decode_codes[0] != NULL)
+        {
+          memcpy(serialized_bytes + name_count_off, &saved_name_count, sizeof(saved_name_count));
+          memcpy(serialized_bytes + name_entry_size_off, &saved_name_entry_size,
+                 sizeof(saved_name_entry_size));
+        }
+        ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && decode_codes[0] == NULL,
+               "pcre2_serialize_decode(bad name table metadata)");
+      }
+      memcpy(serialized_bytes + name_count_off, &saved_name_count, sizeof(saved_name_count));
+      memcpy(serialized_bytes + name_entry_size_off, &saved_name_entry_size,
+             sizeof(saved_name_entry_size));
     }
 
-    /* Regression: avoid stale dst_re double free on later iteration failure. */
+    /* Regression: avoid stale dst_re double free on later iteration failure,
+    and verify cleanup when a later pattern fails mode validation. */
     {
       pcre2_code *multi_codes[2];
       pcre2_code *multi_decode_codes[2] = { NULL, NULL };
@@ -7466,12 +7576,15 @@ unittest(void)
       size_t first_blocksize_offset =
           sizeof(pcre2_serialized_data) + TABLES_LENGTH + offsetof(pcre2_real_code, blocksize);
       size_t second_blocksize_offset;
+      size_t second_flags_offset;
       uint8_t saved_second_blocksize[sizeof(CODE_BLOCKSIZE_TYPE)];
+      uint32_t saved_second_flags;
+      uint32_t bad_second_flags;
 
       multi_codes[0] =
           pcre2_compile(pattern, PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
       multi_codes[1] =
-          pcre2_compile(pattern, PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
+          pcre2_compile(capture_pattern, PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
       ASSERT(multi_codes[0] != NULL && multi_codes[1] != NULL,
              "serialize setup (multi-code compile)");
 
@@ -7496,6 +7609,28 @@ unittest(void)
       ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && multi_decode_codes[0] == NULL &&
                  multi_decode_codes[1] == NULL,
              "pcre2_serialize_decode(regression stale dst_re)");
+
+      second_flags_offset = sizeof(pcre2_serialized_data) + TABLES_LENGTH + first_blocksize +
+                            offsetof(pcre2_real_code, flags);
+      memcpy(&saved_second_flags, multi_serialized_bytes + second_flags_offset,
+             sizeof(saved_second_flags));
+      bad_second_flags = saved_second_flags & ~PCRE2_MODE_MASK;
+      memcpy(multi_serialized_bytes + second_flags_offset, &bad_second_flags,
+             sizeof(bad_second_flags));
+
+      rc = pcre2_serialize_decode(multi_decode_codes, 2, multi_serialized_bytes, NULL);
+      memcpy(multi_serialized_bytes + second_flags_offset, &saved_second_flags,
+             sizeof(saved_second_flags));
+      ASSERT(rc == PCRE2_ERROR_BADSERIALIZEDDATA && multi_decode_codes[0] == NULL &&
+                 multi_decode_codes[1] == NULL,
+             "pcre2_serialize_decode(second pattern bad mode)");
+
+      /* Verify valid round-trip including named capture group */
+      rc = pcre2_serialize_decode(multi_decode_codes, 2, multi_serialized_bytes, NULL);
+      ASSERT(rc == 2 && multi_decode_codes[0] != NULL && multi_decode_codes[1] != NULL,
+             "pcre2_serialize_decode(valid multi-code with named group)");
+      pcre2_code_free(multi_decode_codes[0]);
+      pcre2_code_free(multi_decode_codes[1]);
 
       pcre2_serialize_free(multi_serialized_bytes);
     }
