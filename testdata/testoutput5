@@ -8705,4 +8705,20 @@ Failed: error 167 at offset 12: non-hex character in \x{} (closing brace missing
  1: <unset>
  2: b
 
+
+# Invalid UTF: an end-of-subject match after an ill-formed final code unit (PR #1208, issue #1074)
+/\z/utf,match_invalid_utf
+    a\x{d800}
+ 0: 
+    a\xff
+ 0: 
+    a\xff\=offset=1
+ 0: 
+    a\xc3\xa9
+ 0: 
+/$/utf,match_invalid_utf
+ 0: 
+    a\xff
+ 0: 
+
 # End of testinput5

@@ -3776,4 +3776,14 @@
 /(?i)(?:(?<n>a+)|(?<n>b+))\k<n>{2,}+\x{1e}a/utf,dupnames,no_start_optimize
     bbb\x{1e}a
 
+
+# Invalid UTF: an end-of-subject match after an ill-formed final code unit (PR #1208, issue #1074)
+/\z/utf,match_invalid_utf
+    a\x{d800}
+    a\xff
+    a\xff\=offset=1
+    a\xc3\xa9
+/$/utf,match_invalid_utf
+    a\xff
+
 # End of testinput5
