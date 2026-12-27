@@ -6544,7 +6544,21 @@ NEW_FRAME:
           break;
         }
 
-        if (rrc != MATCH_NOMATCH && rrc != MATCH_THEN)
+        /* A (*THEN) after the assertion (after its OP_KET) belongs to the
+      enclosing alternative, so propagate it instead of treating it as an
+      assertion failure. A (*THEN) inside the assertion is treated as
+      NOMATCH, as before. */
+
+      if (rrc == MATCH_THEN)
+        {
+        PCRE2_SPTR ket_ecode = Fecode;
+        do
+          ket_ecode += GET(ket_ecode, 1);
+          while (*ket_ecode == OP_ALT);
+        if (mb->verb_ecode_ptr > ket_ecode) RRETURN(rrc);
+        }
+
+      if (rrc != MATCH_NOMATCH && rrc != MATCH_THEN)
           RRETURN(rrc);
         Fecode += GET(Fecode, 1);
         if (*Fecode != OP_ALT)
@@ -6700,7 +6714,26 @@ NEW_FRAME:
           break;
         }
 
-        if (rrc != MATCH_NOMATCH && rrc != MATCH_THEN)
+        /* As for OP_ASSERT above, a (*THEN) after the assertion (after its
+      OP_KET) belongs to the enclosing alternative, so propagate it instead
+      of treating it as an assertion failure. */
+
+      if (rrc == MATCH_THEN)
+        {
+        PCRE2_SPTR ket_ecode = Fecode;
+        do
+          ket_ecode += GET(ket_ecode, 1);
+          while (*ket_ecode == OP_ALT);
+        if (mb->verb_ecode_ptr > ket_ecode)
+          {
+          mb->end_subject = Lsaved_end_subject;
+          mb->true_end_subject = mb->end_subject + Ltrue_end_extra;
+          mb->moptions = Lsaved_moptions;
+          RRETURN(rrc);
+          }
+        }
+
+      if (rrc != MATCH_NOMATCH && rrc != MATCH_THEN)
         {
           mb->end_subject = Lsaved_end_subject;
           mb->true_end_subject = mb->end_subject + Ltrue_end_extra;
