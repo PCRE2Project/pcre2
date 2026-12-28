@@ -286,4 +286,9 @@ No match: POSIX code 3: pattern error
     zz
 No match: POSIX code 17: match failed
 
+/abc/posix,verbose
+** Ignored with POSIX interface: verbose
+    abc
+ 0: abc
+
 # End of testdata/testinput18

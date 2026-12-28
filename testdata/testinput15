@@ -254,4 +254,7 @@
 /(a(?1)z||(?1)++)$/
     abcd
 
+/(?<=abc)def(?=x)/verbose
+    abcdefx\=allusedtext
+
 # End of testinput15

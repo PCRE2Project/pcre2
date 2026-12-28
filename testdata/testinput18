@@ -179,4 +179,7 @@
     ab
     zz
 
+/abc/posix,verbose
+    abc
+
 # End of testdata/testinput18

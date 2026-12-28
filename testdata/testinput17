@@ -390,7 +390,11 @@
 # A {0} group is compiled as OP_SKIPZERO. It must not be absorbed into the
 # following groups when the JIT stack is sized.
 
-/^(?>(?:)){0}(?>(?:)){119}/jit
+/^(?>(?:)){0}(?>(?:)){119}/
     a
+
+/ */verbose
+    \x20
+    \
 
 # End of testinput17

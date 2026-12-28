@@ -545,4 +545,9 @@ No match
     abcd
 Failed: error -52: nested recursion at the same subject position
 
+/(?<=abc)def(?=x)/verbose
+    abcdefx\=allusedtext
+ 0: abcdefx (3,6)
+    <<<   >
+
 # End of testinput15

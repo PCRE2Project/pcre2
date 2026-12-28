@@ -592,6 +592,7 @@ so many of them that they are split into two fields. */
 #define CTL2_SUBSTITUTE_CASE_CALLOUT     0x00010000u
 #define CTL2_NULL_SUBSTITUTE_MATCH_DATA  0x00020000u
 #define CTL2_NULL_SUBSTITUTE_BUFFER      0x00040000u
+#define CTL2_VERBOSE                     0x00080000u
 
 #define CTL2_HEAPFRAMES_SIZE 0x20000000u /* Informational */
 #define CTL2_NL_SET          0x40000000u /* Informational */
@@ -886,6 +887,7 @@ static modstruct modlist[] = {
   { "use_offset_limit",            MOD_PAT,  MOD_OPT,   PCRE2_USE_OFFSET_LIMIT,              PO(options)             },
   { "utf",                         MOD_PATP, MOD_OPT,   PCRE2_UTF,                           PO(options)             },
   { "utf8_input",                  MOD_PAT,  MOD_CTL,   CTL_UTF8_INPUT,                      PO(control)             },
+  { "verbose",                     MOD_PAT,  MOD_CTL,   CTL2_VERBOSE,                        PO(control2)            },
   { "zero_terminate",              MOD_DAT,  MOD_CTL,   CTL_ZERO_TERMINATE,                  DO(control)             },
   // clang-format on
 };
@@ -2473,7 +2475,7 @@ show_controls(int clr, uint32_t controls, uint32_t controls2, const char *before
   cfprintf(
       clr, outfile,
       "%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%"
-      "s%s%s%s%s%s%s%s",
+      "s%s%s%s%s%s%s%s%s",
       before, ((controls & CTL_AFTERTEXT) != 0) ? " aftertext" : "",
       ((controls & CTL_ALLAFTERTEXT) != 0) ? " allaftertext" : "",
       ((controls & CTL_ALLCAPTURES) != 0) ? " allcaptures" : "",
@@ -2522,6 +2524,7 @@ show_controls(int clr, uint32_t controls, uint32_t controls2, const char *before
       ((controls2 & CTL2_SUBSTITUTE_UNSET_EMPTY) != 0) ? " substitute_unset_empty" : "",
       ((controls & CTL_USE_LENGTH) != 0) ? " use_length" : "",
       ((controls & CTL_UTF8_INPUT) != 0) ? " utf8_input" : "",
+      ((controls2 & CTL2_VERBOSE) != 0) ? " verbose" : "",
       ((controls & CTL_ZERO_TERMINATE) != 0) ? " zero_terminate" : "");
 }
 

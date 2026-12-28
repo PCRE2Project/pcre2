@@ -4840,6 +4840,8 @@ ENDSTRING:
 
     if ((dat_datctl.control & CTL_ALLCAPTURES) != 0)
       cfprintf(clr_test_error, outfile, "** Ignored with replacement text: allcaptures\n");
+    if ((pat_patctl.control2 & CTL2_VERBOSE) != 0)
+      cfprintf(clr_test_error, outfile, "** Ignored with replacement text: verbose\n");
 
     if (dat_datctl.substitute_subject[0] != MOD_STR_UNSET &&
         (dat_datctl.control2 & CTL2_SUBSTITUTE_MATCHED) == 0)
@@ -5802,15 +5804,14 @@ ENDSTRING:
         PCRE2_SIZE lleft, lmiddle, lright;
         PCRE2_SIZE start = ovector[i];
         PCRE2_SIZE end = ovector[i + 1];
+        char tail[20 * 2 + 4 /* " (%zu,%zu)" */ + 1 + 5 /* " (JIT)" */ + 1] = "";
+        const BOOL swap_needed = start > end;
+        const BOOL verbose = (pat_patctl.control2 & CTL2_VERBOSE) != 0;
 
-        if (start > end)
-        {
-          start = ovector[i + 1];
-          end = ovector[i];
+        if (swap_needed && !verbose)
           cfprintf(clr_api_error, outfile,
                    "Start of matched string is beyond its end - "
                    "displaying from end to start.\n");
-        }
 
         fprintf(outfile, "%2d: ", i / 2);
 
@@ -5820,6 +5821,15 @@ ENDSTRING:
         {
           fprintf(outfile, "<unset>\n");
           continue;
+        }
+
+        if (verbose)
+          snprintf(tail, sizeof(tail), " (%" SIZ_FORM ",%" SIZ_FORM ")", start, end);
+
+        if (swap_needed)
+        {
+          start = ovector[i + 1];
+          end = ovector[i];
         }
 
         /* Check for silly offsets, in particular, values that have not been
@@ -5848,7 +5858,10 @@ ENDSTRING:
 
         if (i == 0)
         {
-          BOOL showallused;
+          BOOL showallused = FALSE;
+          const BOOL show_jitverify = (pat_patctl.control & CTL_JITVERIFY) != 0 &&
+                                      jit_was_used;
+          const BOOL print_tail = verbose || show_jitverify;
           PCRE2_SIZE leftchar, rightchar;
 
           if ((dat_datctl.control & CTL_ALLUSEDTEXT) != 0)
@@ -5857,18 +5870,16 @@ ENDSTRING:
             rightchar = match_data->rightchar;
             showallused = i == 0 && (leftchar < start || rightchar > end);
           }
-          else
-          {
-            showallused = FALSE;
-          }
 
           if (showallused)
           {
             lleft = pchars(clr_none, pp + leftchar, start - leftchar, utf, outfile);
             lmiddle = pchars(clr_none, pp + start, end - start, utf, outfile);
             lright = pchars(clr_none, pp + end, rightchar - end, utf, outfile);
-            if ((pat_patctl.control & CTL_JITVERIFY) != 0 && jit_was_used)
-              fprintf(outfile, " (JIT)");
+            if (show_jitverify)
+              strcat(tail, " (JIT)");
+            if (print_tail)
+              fputs(tail, outfile);
             fprintf(outfile, "\n    ");
             for (j = 0; j < lleft; j++)
               fprintf(outfile, "<");
@@ -5888,8 +5899,10 @@ ENDSTRING:
             startchar = pcre2_get_startchar(match_data);
             lleft = pchars(clr_none, pp + startchar, start - startchar, utf, outfile);
             pchars(clr_none, pp + start, end - start, utf, outfile);
-            if ((pat_patctl.control & CTL_JITVERIFY) != 0 && jit_was_used)
-              fprintf(outfile, " (JIT)");
+            if (show_jitverify)
+              strcat(tail, " (JIT)");
+            if (print_tail)
+              fputs(tail, outfile);
             if (startchar != start)
             {
               fprintf(outfile, "\n    ");
@@ -5903,8 +5916,10 @@ ENDSTRING:
           else
           {
             pchars(clr_none, pp + start, end - start, utf, outfile);
-            if ((pat_patctl.control & CTL_JITVERIFY) != 0 && jit_was_used)
-              fprintf(outfile, " (JIT)");
+            if (show_jitverify)
+              strcat(tail, " (JIT)");
+            if (print_tail)
+              fputs(tail, outfile);
           }
         }
 
@@ -5913,6 +5928,8 @@ ENDSTRING:
         else
         {
           pchars(clr_none, pp + start, end - start, utf, outfile);
+          if (verbose)
+            fputs(tail, outfile);
         }
 
         fprintf(outfile, "\n");

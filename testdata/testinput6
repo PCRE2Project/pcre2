@@ -5534,4 +5534,8 @@
     x\=ps
     x\=ph
 
+/a*/verbose,no_auto_possess
+    baaa\=offset=1
+    baaa
+
 # End of testinput6

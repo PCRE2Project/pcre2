@@ -780,6 +780,7 @@ heavily used in the test files.
 `+tables=[0|1|2|3]+`:: select internal tables
 `use_length`:: do not zero-terminate the pattern
 `utf8_input`:: treat input as UTF-8
+`verbose`:: show offsets of matched strings
 
 The effects of these modifiers are described in the following sections.
 
@@ -1174,6 +1175,36 @@ process.
 
 These modifiers may not appear in a `+#pattern+` command. If you want them as
 defaults, set them in a `+#subject+` command.
+
+=== Showing the offsets of matched strings
+
+The `verbose` modifier requests that, for every subject line that is matched
+against the pattern, the text of the matched string and of each captured
+substring be followed by the offset values in code units as shown below.
+This makes it easy to distinguish empty matches from strings of spaces.
+For example:
+
+....
+  re> /(\s*)b?$/verbose
+data> ab
+ 0: b (1,2)
+ 1:  (1,1)
+data> a  b
+ 0:   b (1,4)
+ 1:    (1,3)
+data> a
+ 0:  (1,1)
+ 1:  (1,1)
+....
+
+The offsets are shown exactly as they were returned, so if [.regex]`\K` in a
+lookaround causes the match to start after it ends, the first offset is greater
+than the second. Additionally, the warning that would be normally printed is no
+longer shown.
+
+This modifier only affects the output printed. Nothing extra is
+output for unset groups or for a partial match. The modifier is ignored, with
+a warning message, when `replace` is specified.
 
 === Specifying literal subject lines
 
