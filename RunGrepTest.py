@@ -1388,6 +1388,10 @@ if supports("callout scripts in patterns are supported"):
     output([*pcre2grep_args, '(T)(?C"|$1$n")(*F)', srcdir / "testdata" / "grepinputv"])
     write_test_output(b"--- Test 6 ---\n")
     output([*pcre2grep_args, "-m1", '(T)(?C"|$0:$1:$x{41}$o{101}$n")', srcdir / "testdata" / "grepinputv"])
+    write_test_output(b"--- Test 7 ---\n")
+    output([*pcre2grep_args, "-m1", '(notpresent)?(T)(?C"|$1:$2$n")', srcdir / "testdata" / "grepinputv"])
+    write_test_output(b"--- Test 8 ---\n")
+    output([*pcre2grep_args, "-m1", f'(notpresent)?(T)(?C"{echo_prog}|$1:$2")', srcdir / "testdata" / "grepinputv"])
     supports_nonfork_callouts = supports("Non-fork callout scripts in patterns are supported")
     if not compare(srcdir / "testdata" /
                    ("grepoutputCN" if supports_nonfork_callouts else "grepoutputC"), "testtrygrep"):
