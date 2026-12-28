@@ -699,6 +699,8 @@ echo "RC=$?" >>testtrygrep
 echo "RC=$?" >>testtrygrep
 (cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -HO '${X}' '(\w+) binary (\w+)(\.)?' ./testdata/grepinput) >>testtrygrep 2>&1
 echo "RC=$?" >>testtrygrep
+(cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -HO '${' '(\w+) binary (\w+)(\.)?' ./testdata/grepinput) >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
 (cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -HO 'XX$' '(\w+) binary (\w+)(\.)?' ./testdata/grepinput) >>testtrygrep 2>&1
 echo "RC=$?" >>testtrygrep
 (cd "$srcdir"; $valgrind $vjs "$pcre2grep" $pcre2grep_opts -O '$x{12345678}' '(\w+) binary (\w+)(\.)?' ./testdata/grepinput) >>testtrygrep 2>&1
