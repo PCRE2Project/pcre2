@@ -44,6 +44,10 @@ cmake-tests
   installed package. The check-interface.py runner builds and runs both static
   and shared consumers and verifies their dynamic library dependencies.
 
+formal-verification/README.md
+  A tutorial on specifying and verifying pattern conversion, with worked
+  examples ranging from glob semantics to C buffer writes.
+
 GenerateCommon.py
   A Python module containing data and functions that are used by the other
   Generate scripts.
