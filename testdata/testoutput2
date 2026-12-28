@@ -25427,6 +25427,53 @@ Callout 1: last capture = 2
  0L a
  1L a
 
+# List marks encountered during matching
+
+/(?:\s*(*:S)<(?:\s*(*:I)\w+|(?R))*(*:E)>)+/mark_list
+   <> <a bb ccc>
+ 0: <> <a bb ccc>
+Mark list:
+[0]: S at 0
+[1]: E at 1
+[2]: S at 3
+[3]: I at 4
+[4]: I at 6
+[5]: I at 9
+[6]: E at 12
+   <<aa b> <cc d <ee fff>>>
+ 0: <<aa b> <cc d <ee fff>>>
+Mark list:
+[0]: S at 0
+[1]: S at 1
+[2]: I at 2
+[3]: I at 5
+[4]: E at 6
+[5]: S at 8
+[6]: I at 9
+[7]: I at 12
+[8]: S at 14
+[9]: I at 15
+[10]: I at 18
+[11]: E at 21
+[12]: E at 22
+[13]: E at 23
+
+/(*:A)(?=a(*:B)b)(?!<.(*:C))(?>a(*:D)b)(*:E)/mark_list
+   xab
+ 0: ab
+Mark list:
+[0]: A at 1
+[1]: E at 3
+
+/(?(DEFINE)((*:A)a|(*:B)b(*ACCEPT)))(?1)s/mark_list
+   aas
+ 0: as
+Mark list:
+[0]: A at 1
+   bbs
+ 0: bs
+Mark list:
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data

@@ -746,12 +746,15 @@ typedef struct pcre2_real_match_data {
   PCRE2_SPTR subject;           // The subject that was matched
   PCRE2_SPTR mark;              // Pointer to last mark
   struct heapframe *heapframes; // Backtracking frames heap memory
+  pcre2_mark_offs* mark_list;   // List of mark offsets
   PCRE2_SIZE heapframes_size;   // Malloc-ed size
   PCRE2_SIZE subject_length;    // Subject length
   PCRE2_SIZE start_offset;      // Offset to start of search
   PCRE2_SIZE leftchar;          // Offset to leftmost code unit
   PCRE2_SIZE rightchar;         // Offset to rightmost code unit
   PCRE2_SIZE startchar;         // Offset to starting code unit
+  PCRE2_SIZE mark_list_size;    // Size of the mark list
+  PCRE2_SIZE mark_list_cap;     // Maximum size of the mark list
   uint8_t matchedby;            // Type of match (normal, JIT, DFA)
   uint8_t flags;                // Various flags
   uint16_t oveccount;           // Number of pairs
@@ -1090,7 +1093,6 @@ typedef struct match_block {
   BOOL hasthen;                                  // Pattern contains (*THEN)
   BOOL hasbsk;                                   // Pattern contains \K
   BOOL allowemptypartial;                        // Allow empty hard partial
-  BOOL allowlookaroundbsk;                       // Allow \K within lookarounds
   const uint8_t *lcc;                            // Points to lower casing table
   const uint8_t *fcc;                            // Points to case-flipping table
   const uint8_t *ctypes;                         // Points to table of type maps
@@ -1116,6 +1118,7 @@ typedef struct match_block {
   uint32_t verb_current_recurse;                 // Current recursion group when (*VERB) happens
   uint32_t moptions;                             // Match options
   uint32_t poptions;                             // Pattern options
+  uint32_t xoptions;                             // Pattern extra options
   uint32_t skip_arg_count;                       // For counting SKIP_ARGs
   uint32_t ignore_skip_arg;                      // For re-run when SKIP arg name not found
   uint32_t nltype;                               // Newline type

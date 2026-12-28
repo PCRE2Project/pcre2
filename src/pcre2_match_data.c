@@ -68,12 +68,15 @@ pcre2_match_data_create(uint32_t oveccount, pcre2_general_context *gcontext)
   yield->subject = NULL;
   yield->mark = NULL;
   yield->heapframes = NULL;
+  yield->mark_list = NULL;
   yield->heapframes_size = 0;
   yield->subject_length = 0;
   yield->start_offset = 0;
   yield->leftchar = 0;
   yield->rightchar = 0;
   yield->startchar = 0;
+  yield->mark_list_size = 0;
+  yield->mark_list_cap = 0;
   yield->matchedby = 0;
   yield->flags = 0;
   yield->oveccount = oveccount;
@@ -115,10 +118,49 @@ pcre2_match_data_free(pcre2_match_data *match_data)
   {
     if (match_data->heapframes != NULL)
       match_data->memctl.free(match_data->heapframes, match_data->memctl.memory_data);
+    if (match_data->mark_list != NULL)
+      match_data->memctl.free(match_data->mark_list, match_data->memctl.memory_data);
     if ((match_data->flags & PCRE2_MD_COPIED_SUBJECT) != 0)
       match_data->memctl.free((void *)match_data->subject, match_data->memctl.memory_data);
     match_data->memctl.free(match_data, match_data->memctl.memory_data);
   }
+}
+
+
+
+/*************************************************
+*           Free the mark offset list            *
+*************************************************/
+
+PCRE2_EXP_DECL PCRE2_SIZE PCRE2_CALL_CONVENTION
+pcre2_mark_offsets_set_capacity(pcre2_match_data *match_data,
+                                PCRE2_SIZE capacity)
+{
+  PCRE2_ASSERT(match_data != NULL);
+  match_data->mark_list_size = 0;
+  if (match_data->mark_list_cap == capacity)
+    return capacity;
+
+  if (match_data->mark_list != NULL)
+    match_data->memctl.free(match_data->mark_list, match_data->memctl.memory_data);
+
+  if (capacity == 0)
+  {
+    match_data->mark_list = NULL;
+    match_data->mark_list_cap = 0;
+    return 0;
+  }
+
+  if (capacity > ~(PCRE2_SIZE)0 / sizeof(pcre2_mark_offs))
+    capacity = ~(PCRE2_SIZE)0 / sizeof(pcre2_mark_offs);
+
+  match_data->mark_list = match_data->memctl.malloc(capacity * sizeof(pcre2_mark_offs),
+                                                    match_data->memctl.memory_data);
+  if (match_data->mark_list == NULL)
+    capacity = 0;
+
+  match_data->mark_list_cap = capacity;
+  return capacity;
 }
 
 
@@ -132,6 +174,21 @@ pcre2_get_mark(pcre2_match_data *match_data)
 {
   PCRE2_ASSERT(match_data != NULL);
   return match_data->mark;
+}
+
+
+
+/*************************************************
+*       Get last mark offset list in match       *
+*************************************************/
+
+PCRE2_EXP_DEFN pcre2_mark_offs* PCRE2_CALL_CONVENTION
+pcre2_get_mark_offsets(pcre2_match_data *match_data, PCRE2_SIZE *size)
+{
+  PCRE2_ASSERT(match_data != NULL);
+  if (size != NULL)
+    *size = match_data->mark_list_size;
+  return match_data->mark_list_size > 0 ? match_data->mark_list : NULL;
 }
 
 

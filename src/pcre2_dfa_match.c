@@ -4195,6 +4195,7 @@ pcre2_dfa_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
 
   match_data->subject = NULL;
   match_data->subject_length = 0;
+  match_data->mark_list_size = 0;
 
   /* Fill in fields that are always returned in the match data. */
 

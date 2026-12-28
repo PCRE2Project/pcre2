@@ -5938,6 +5938,19 @@ ENDSTRING:
         fprintf(outfile, "\n");
       }
 
+      /* Output mark list if requested */
+
+      if (pat_context->extra_options & PCRE2_EXTRA_MARK_LIST)
+      {
+        fprintf(outfile, "Mark list:\n");
+        for (j = 0; j < match_data->mark_list_size; j++)
+        {
+          fprintf(outfile, "[%d]: ", (int)j);
+          pchars(clr_none, match_data->mark_list[j].mark - 1, -1, utf, outfile);
+          fprintf(outfile, " at %d\n", (int) match_data->mark_list[j].offset);
+        }
+      }
+
       /* Process copy/get strings */
 
       if (!copy_and_get(utf, capcount_rc))
