@@ -33,12 +33,22 @@ text**, not a compiled pattern or a match.
    two passes, output storage and meaning in Rocq, Lean and Isabelle.
 8. [Results and maintenance](08-results.md). Compare actual costs,
    a wrong change, a harmless refactoring and the remaining gaps.
+9. [Importing operations, not spellings](09-operations.md). Keep the
+   converter fixed, change the front end and run four new experiments.
+10. [Borrowing C semantics](10-borrowed.md). Interpret C in CompCert and
+    ProofCert and prove a branch of the imported Clight function.
+11. [A portable C machine](11-portable.md). Build two small interpreters
+    with opaque pointers and prove two paths through the generated code.
+12. [What changed our minds?](12-comparison.md). Compare the evidence,
+    deliberately break the program and choose the next theorem.
 
 Read in order on a first visit. Chapters 1-4 are the original inline
 lessons; use a temporary directory for their examples. Chapters 5-8 are
 a separate, runnable study of [the mini converter](mini/), not a rewrite
 of the library. For the short route, start with [replay](06-import.md)
-and [what passed](08-results.md). No proof tools are needed to build PCRE2.
+and [what passed](08-results.md). Chapters 9-12 revisit the same C with
+[a new checker](mini/semantics/check.py) in Rocq and Lean. No proof
+tools are needed to build PCRE2.
 
 ## The map for chapters 1-4
 

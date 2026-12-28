@@ -82,7 +82,8 @@ Here are the three routes we weighed for a more complete source proof:
   still needs a termination argument. [CompCert 3.18's configure
   script](https://github.com/AbsInt/CompCert/blob/v3.18/configure)
   accepts Rocq 9.0 through 9.2, not the 9.3.1 used here. We did not
-  override the version check. [Warblre](https://github.com/LindenRegex/Warblre)
+  override the version check in the first experiment. [Chapter 10](10-borrowed.md)
+  reports what happened when we did. [Warblre](https://github.com/LindenRegex/Warblre)
   remains an especially relevant precedent on the language side.
 * **Lean 4.** We initially underestimated the C ecosystem.
   [ProofCert's guide](https://github.com/facebookresearch/proofcert/blob/554a8664e47b9158d5d90c620e6452575683d1b0/verifier/docs/PROVE_A_FUNCTION.md)

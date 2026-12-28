@@ -169,3 +169,7 @@ of the HOL comparison.
 Only after closing that gap would I grow the grammar. A larger grammar
 would give us more impressive theorems about lists, but it would not
 make the connection to the maintained C one bit stronger.
+
+[Next: Importing operations, not spellings](09-operations.md). The next
+request narrowed the field to Rocq and Lean. We kept the grammar and C
+fixed and tried two different ways of giving that C a meaning in each.
