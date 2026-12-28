@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 535" width="960" height="535" role="img" aria-labelledby="title">
+<title id="title">Open work by topic</title>
+<rect width="960" height="535" rx="14" fill="#f3f6fa"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#162d45">
+<text x="28" y="42" font-size="25" font-weight="bold" text-anchor="start" fill="#162d45">Open work by topic</text>
+<rect x="475" y="25" width="18" height="18" rx="4" fill="#285699"/>
+<text x="501" y="41" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">83 issues</text>
+<rect x="649" y="25" width="18" height="18" rx="4" fill="#086a61"/>
+<text x="675" y="41" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">48 pull requests</text>
+<text x="915" y="85" font-size="16" font-weight="bold" text-anchor="end" fill="#162d45">Total</text>
+<text x="28" y="117" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">JIT platforms and performance</text>
+<rect x="365" y="96" width="340" height="30" rx="4" fill="#285699"/>
+<text x="535" y="117" font-size="16" font-weight="bold" text-anchor="middle" fill="white">17</text>
+<rect x="707" y="96" width="100" height="30" rx="4" fill="#086a61"/>
+<text x="757" y="117" font-size="16" font-weight="bold" text-anchor="middle" fill="white">5</text>
+<text x="915" y="117" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">22</text>
+<text x="28" y="160" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Compilation and optimization</text>
+<rect x="365" y="139" width="240" height="30" rx="4" fill="#285699"/>
+<text x="485" y="160" font-size="16" font-weight="bold" text-anchor="middle" fill="white">12</text>
+<rect x="607" y="139" width="120" height="30" rx="4" fill="#086a61"/>
+<text x="667" y="160" font-size="16" font-weight="bold" text-anchor="middle" fill="white">6</text>
+<text x="915" y="160" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">18</text>
+<text x="28" y="203" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Lookbehind and newlines</text>
+<rect x="365" y="182" width="140" height="30" rx="4" fill="#285699"/>
+<text x="435" y="203" font-size="16" font-weight="bold" text-anchor="middle" fill="white">7</text>
+<rect x="507" y="182" width="180" height="30" rx="4" fill="#086a61"/>
+<text x="597" y="203" font-size="16" font-weight="bold" text-anchor="middle" fill="white">9</text>
+<text x="915" y="203" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">16</text>
+<text x="28" y="246" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Invalid UTF and match positions</text>
+<rect x="365" y="225" width="180" height="30" rx="4" fill="#285699"/>
+<text x="455" y="246" font-size="16" font-weight="bold" text-anchor="middle" fill="white">9</text>
+<rect x="547" y="225" width="140" height="30" rx="4" fill="#086a61"/>
+<text x="617" y="246" font-size="16" font-weight="bold" text-anchor="middle" fill="white">7</text>
+<text x="915" y="246" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">16</text>
+<text x="28" y="289" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Matching, repeats and backtracking</text>
+<rect x="365" y="268" width="200" height="30" rx="4" fill="#285699"/>
+<text x="465" y="289" font-size="16" font-weight="bold" text-anchor="middle" fill="white">10</text>
+<rect x="567" y="268" width="60" height="30" rx="4" fill="#086a61"/>
+<text x="597" y="289" font-size="16" font-weight="bold" text-anchor="middle" fill="white">3</text>
+<text x="915" y="289" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">13</text>
+<text x="28" y="332" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Unicode and substitution</text>
+<rect x="365" y="311" width="160" height="30" rx="4" fill="#285699"/>
+<text x="445" y="332" font-size="16" font-weight="bold" text-anchor="middle" fill="white">8</text>
+<rect x="527" y="311" width="60" height="30" rx="4" fill="#086a61"/>
+<text x="557" y="332" font-size="16" font-weight="bold" text-anchor="middle" fill="white">3</text>
+<text x="915" y="332" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">11</text>
+<text x="28" y="375" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">API and pattern proposals</text>
+<rect x="365" y="354" width="160" height="30" rx="4" fill="#285699"/>
+<text x="445" y="375" font-size="16" font-weight="bold" text-anchor="middle" fill="white">8</text>
+<rect x="527" y="354" width="40" height="30" rx="4" fill="#086a61"/>
+<text x="547" y="375" font-size="16" font-weight="bold" text-anchor="middle" fill="white">2</text>
+<text x="915" y="375" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">10</text>
+<text x="28" y="418" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Crashes and invalid memory access</text>
+<rect x="365" y="397" width="80" height="30" rx="4" fill="#285699"/>
+<text x="405" y="418" font-size="16" font-weight="bold" text-anchor="middle" fill="white">4</text>
+<rect x="447" y="397" width="100" height="30" rx="4" fill="#086a61"/>
+<text x="497" y="418" font-size="16" font-weight="bold" text-anchor="middle" fill="white">5</text>
+<text x="915" y="418" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">9</text>
+<text x="28" y="461" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">pcre2grep and POSIX</text>
+<rect x="365" y="440" width="100" height="30" rx="4" fill="#285699"/>
+<text x="415" y="461" font-size="16" font-weight="bold" text-anchor="middle" fill="white">5</text>
+<rect x="467" y="440" width="80" height="30" rx="4" fill="#086a61"/>
+<text x="507" y="461" font-size="16" font-weight="bold" text-anchor="middle" fill="white">4</text>
+<text x="915" y="461" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">9</text>
+<text x="28" y="504" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Tests and project work</text>
+<rect x="365" y="483" width="60" height="30" rx="4" fill="#285699"/>
+<text x="395" y="504" font-size="16" font-weight="bold" text-anchor="middle" fill="white">3</text>
+<rect x="427" y="483" width="80" height="30" rx="4" fill="#086a61"/>
+<text x="467" y="504" font-size="16" font-weight="bold" text-anchor="middle" fill="white">4</text>
+<text x="915" y="504" font-size="18" font-weight="bold" text-anchor="end" fill="#162d45">7</text>
+</g>
+</svg>

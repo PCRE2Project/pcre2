@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 421" width="960" height="421" role="img" aria-labelledby="title">
+<title id="title">Which matchers found a match?</title>
+<rect width="960" height="421" rx="14" fill="#f3f6fa"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#162d45">
+<text x="28" y="42" font-size="25" font-weight="bold" text-anchor="start" fill="#162d45">Which matchers found a match?</text>
+<text x="28" y="76" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">8-bit PCRE2 on Linux  ·  A match is not necessarily the correct result.</text>
+<text x="485" y="117" font-size="17" font-weight="bold" text-anchor="middle" fill="#162d45">Interpreter</text>
+<text x="660" y="117" font-size="17" font-weight="bold" text-anchor="middle" fill="#162d45">JIT</text>
+<text x="835" y="117" font-size="17" font-weight="bold" text-anchor="middle" fill="#162d45">DFA</text>
+<text x="28" y="152" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1209</text>
+<text x="104" y="152" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Multiline ^ at offset 2</text>
+<rect x="402" y="130" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="485" y="152" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="577" y="130" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="660" y="152" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="752" y="130" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="835" y="152" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<text x="28" y="191" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1213</text>
+<text x="104" y="191" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Repeated atomic group</text>
+<rect x="402" y="169" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="485" y="191" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="577" y="169" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="660" y="191" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="752" y="169" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="835" y="191" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<text x="28" y="230" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1216</text>
+<text x="104" y="230" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Caseless lookahead</text>
+<rect x="402" y="208" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="485" y="230" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="577" y="208" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="660" y="230" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="752" y="208" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="835" y="230" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<text x="28" y="269" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1216</text>
+<text x="104" y="269" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Start optimizations off</text>
+<rect x="402" y="247" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="485" y="269" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="577" y="247" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="660" y="269" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="752" y="247" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="835" y="269" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<text x="28" y="308" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1218</text>
+<text x="104" y="308" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Group repeated zero times</text>
+<rect x="402" y="286" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="485" y="308" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="577" y="286" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="660" y="308" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="752" y="286" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="835" y="308" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<text x="28" y="347" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1187</text>
+<text x="104" y="347" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Extended character class</text>
+<rect x="402" y="325" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="485" y="347" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="577" y="325" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="660" y="347" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<rect x="752" y="325" width="166" height="33" rx="4" fill="#ccebe3"/>
+<text x="835" y="347" font-size="16" font-weight="bold" text-anchor="middle" fill="#06594f">Match</text>
+<text x="28" y="386" font-size="16" font-weight="bold" text-anchor="start" fill="#162d45">#1219</text>
+<text x="104" y="386" font-size="17" font-weight="normal" text-anchor="start" fill="#162d45">Mirrored integral sign</text>
+<rect x="402" y="364" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="485" y="386" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="577" y="364" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="660" y="386" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+<rect x="752" y="364" width="166" height="33" rx="4" fill="#f8e2c9"/>
+<text x="835" y="386" font-size="16" font-weight="bold" text-anchor="middle" fill="#733506">No match</text>
+</g>
+</svg>
