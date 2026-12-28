@@ -8960,10 +8960,12 @@ ENDLOOP:
         start_match++;
 #endif
 
-      /* If we have hit the end of the subject, there isn't another non-empty
-      fragment, so give up. */
+      /* If the bad code unit was the last one, start_match is now the end of
+      the subject. The empty string there is still a valid starting point (for
+      example, \z or $ must match at the end), so try it. Only a start beyond
+      the end means there is nothing left to try. */
 
-      if (start_match >= true_end_subject)
+      if (start_match > true_end_subject)
       {
         rc = MATCH_NOMATCH; // In case it was partial
         match_partial = NULL;
