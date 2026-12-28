@@ -1,6 +1,6 @@
 # 4. Choosing a verification strategy
 
-[Contents](README.md) · [Previous: Memory](03-memory.md)
+[Contents](README.md) · [Previous: Memory](03-memory.md) · [Next: The experiment](05-experiment.md)
 
 If we had the time to prove just one more thing, what should it be?
 We know that a mathematical printer produces meaningful text and that a
@@ -170,7 +170,7 @@ be re-created, without a correspondence proof, in another.
 |---|---|---|
 | [Rocq](https://rocq-prover.org/) with [VST](https://vst.cs.princeton.edu/) and [CompCert](https://compcert.org/) | Reuse `emit` and prove a separation-logic specification of the writer over CompCert Clight. | One logic for inductive semantics and C heap proofs; a route towards verified compilation. Budget for representation predicates, front-end restrictions and a **separate termination argument** for ordinary partial-correctness proofs. |
 | [Isabelle/HOL and AutoCorres2](https://www.isa-afp.org/entries/AutoCorres2.html) | Import the helper, inspect the lifted state transformer and prove a correspondence to `take`. | The tool produces abstraction theorems rather than requiring a hand rewrite. Check generated guards, termination conditions, supported C and what heap or word abstractions actually permit. A good alternative if lifting existing C is the priority. |
-| [Lean](https://lean-lang.org/) | Define the grammar and an executable ordered matcher; prove the suffix lemma. | Good fit for inductive data and executable definitions. The core prover does not turn this project's C into that matcher. Select and evaluate a C semantics and source bridge before committing to an end-to-end plan. |
+| [Lean](https://lean-lang.org/) | Define the grammar and an executable ordered matcher; prove the suffix lemma. | Good fit for inductive data and executable definitions. [ProofCert](https://github.com/facebookresearch/proofcert) offers a C bridge, subject to [target and termination qualifications](05-experiment.md). |
 | [Frama-C](https://www.frama-c.com/) Eva and WP | Run the chapter 3 harness, then annotate both writers in ACSL and give the string loop a variant. | Close to the maintained C, with automated arithmetic and frame checks. Eva approximates reachable states; WP generates logical goals. Review the chosen memory model, proof obligations, unresolved goals, termination and external contracts. |
 | [CBMC](https://www.cprover.org/cbmc/) | Give a harness nondeterministic atoms and capacities up to fixed limits and compare the returned stream with a reference. | Checks many concrete C paths symbolically. Enable the intended runtime checks and unwinding assertions; prove the chosen bounds cover all loops **in that harness**. No induction to arbitrary input lengths follows. |
 | [Why3](https://www.why3.org/) or [Dafny](https://dafny.org/) | Write the cursor algorithm with sequences, invariants and a decreasing measure. | An approachable way to learn deductive verification with automated provers. A verified WhyML or Dafny implementation is not the existing C function. |
@@ -183,7 +183,7 @@ the tools' analyses directly. All routes rely on humans to choose the
 right statement. A precondition that silently rules out empty globs
 can make every proof easier while answering the wrong question.
 
-My first project would be **Frama-C on the two writers**, in parallel
+For a local safety project I would try **Frama-C on the two writers**, in parallel
 with a small pure specification like chapter 2. For an eventual single
 machine-checked theorem, I would then try **one** of VST or AutoCorres2
 on the same two functions before expanding the grammar. Compare whether
@@ -191,6 +191,12 @@ the actual configured source imports, whether the proof covers the
 one-past case and termination, and how much proof changes when a
 single write is replaced by a two-unit string write. Those are more
 informative selection criteria than the length of the first demo.
+
+The subsequent discussion changed the priority: a single argument
+connecting C to matching semantics matters more than the quickest local
+check. [Chapter 5](05-experiment.md) records that decision. We stop at C
+source; the compiler and binary discussion above describes the boundary,
+not additional work required by the experiment.
 
 ## Grow the language one difficulty at a time
 

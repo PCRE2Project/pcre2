@@ -25,14 +25,22 @@ text**, not a compiled pattern or a match.
 4. [Choosing a verification strategy](04-strategy.md). Compare tools,
    design a source-level proof, and work back from the much harder
    theorem about matching.
+5. [Designing the experiment](05-experiment.md). Follow the discussion
+   that led to four proof goals, one new C specimen and three contenders.
+6. [From C to a checkable model](06-import.md). Run the experiment,
+   inspect the generated files, and identify what has to be trusted.
+7. [One proof, three ways](07-proofs.md). Work through the grammar,
+   two passes, output storage and meaning in Rocq, Lean and Isabelle.
+8. [Results and maintenance](08-results.md). Compare actual costs,
+   a wrong change, a harmless refactoring and the remaining gaps.
 
-Read in order on a first visit. The examples are inline; you do not need
-the tools to follow the reasoning. For replay, use a temporary directory
-for the files named above the code blocks. Commands starting at the
-repository root are identified explicitly. No proof tools are needed to
-build PCRE2.
+Read in order on a first visit. Chapters 1-4 are the original inline
+lessons; use a temporary directory for their examples. Chapters 5-8 are
+a separate, runnable study of [the mini converter](mini/), not a rewrite
+of the library. For the short route, start with [replay](06-import.md)
+and [what passed](08-results.md). No proof tools are needed to build PCRE2.
 
-## The map
+## The map for chapters 1-4
 
 ```text
                   translate and print

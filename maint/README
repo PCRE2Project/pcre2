@@ -46,7 +46,8 @@ cmake-tests
 
 formal-verification/README.md
   A tutorial on specifying and verifying pattern conversion, with worked
-  examples ranging from glob semantics to C buffer writes.
+  examples ranging from glob semantics to C buffer writes. The mini/
+  experiment compares Rocq, Lean and Isabelle on a standalone C converter.
 
 GenerateCommon.py
   A Python module containing data and functions that are used by the other
