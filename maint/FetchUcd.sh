@@ -24,8 +24,7 @@ fetch_file()
   fi
 }
 
-for i in BidiMirroring.txt \
-         CaseFolding.txt \
+for i in CaseFolding.txt \
          DerivedCoreProperties.txt \
          PropertyAliases.txt \
          PropertyValueAliases.txt \
@@ -38,6 +37,7 @@ for i in BidiMirroring.txt \
 done
 
 for i in DerivedBidiClass.txt \
+         DerivedBinaryProperties.txt \
          DerivedGeneralCategory.txt \
          ; do
   fetch_file "https://www.unicode.org/Public/$VER/ucd/extracted/$i" "$i"

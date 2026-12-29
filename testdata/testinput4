@@ -2719,6 +2719,14 @@
 /\p{Bidi_M}\p{bidimirrored}/g,utf
     >\x{202d}\x{2069}<>\x{298b}\x{bb}<
     
+# Bidi_Mirrored characters need not have a mirrored counterpart.
+
+/^\p{Bidi_Mirrored}+$/utf
+    \x{28}\x{2140}\x{2201}\x{222b}\x{1d6db}\x{1d7c3}
+\= Expect no match
+    \x{2200}
+    \x{1d6da}
+
 /\p{cased}\p{cased}/g,utf
     >AN<>\x{149}\x{120}<
  

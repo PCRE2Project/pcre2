@@ -53,9 +53,9 @@ break_properties = [
 # with a list of regex patterns for properties to be ignored, and a list of
 # extra pattern names to add.
 
-bool_propsfiles = ['PropList.txt', 'DerivedCoreProperties.txt', 'emoji-data.txt']
+bool_propsfiles = ['PropList.txt', 'DerivedCoreProperties.txt', 'DerivedBinaryProperties.txt', 'emoji-data.txt']
 bool_propsignore = [r'^Other_', r'^Hyphen$']
-bool_propsextras = ['ASCII', 'Bidi_Mirrored']
+bool_propsextras = ['ASCII']
 
 # ---------------------------------------------------------------------------
 #                   GET BOOLEAN PROPERTY NAMES

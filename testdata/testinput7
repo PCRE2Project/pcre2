@@ -2126,6 +2126,14 @@
     -->\x{061c}\x{200e}\x{200f}\x{202a}\x{202b}\x{202c}\x{202d}<--
     -->\x{2066}\x{2067}\x{2068}\x{2069}<--
 
+# Bidi_Mirrored characters need not have a mirrored counterpart.
+
+/^\p{Bidi_Mirrored}+$/utf
+    \x{28}\x{2140}\x{2201}\x{222b}\x{1d6db}\x{1d7c3}
+\= Expect no match
+    \x{2200}
+    \x{1d6da}
+
 /\p{bidi class = al}/utf
     -->\x{061D}<--
 

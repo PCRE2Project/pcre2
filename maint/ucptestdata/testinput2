@@ -22,3 +22,5 @@ find bool pcm
 find script Todhri
 find script Sunuwar
 find script Sidetic
+find bool bidimirrored type Sm
+find bidi LRI
