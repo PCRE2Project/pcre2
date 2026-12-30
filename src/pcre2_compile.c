@@ -4449,6 +4449,16 @@ parse_regex(PCRE2_SPTR ptr, uint32_t options, uint32_t xoptions, BOOL *has_lookb
             int ptype = posix_substitutes[2 * posix_class];
             int pvalue = posix_substitutes[2 * posix_class + 1];
 
+            /* In caseless matching, [:upper:] and [:lower:] are converted to L&,
+            just as \p{Lu} and \p{Ll} are. */
+
+            if ((options & PCRE2_CASELESS) != 0 && ptype == PT_PC &&
+                (pvalue == ucp_Lu || pvalue == ucp_Ll))
+            {
+              ptype = PT_LAMP;
+              pvalue = 0;
+            }
+
             if (ptype >= 0)
             {
               *parsed_pattern++ = META_ESCAPE + (posix_negate ? ESC_P : ESC_p);

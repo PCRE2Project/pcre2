@@ -3125,6 +3125,43 @@
     34567
     \x{100}456\x{10ffff}
 
+# With UCP, caseless [:upper:] and [:lower:] match the same as \p{Lu} and \p{Ll}
+
+/[[:upper:]]/i,utf,ucp
+    k
+    K
+    \x{e9}
+    \x{3c3}
+    \x{1c5}
+\= Expect no match
+    1
+
+/[[:lower:]]/i,utf,ucp
+    k
+    K
+    \x{c9}
+    \x{3a3}
+    \x{1c5}
+\= Expect no match
+    1
+
+/[[:^upper:]]/i,utf,ucp
+    1
+\= Expect no match
+    k
+    K
+
+/[^[:lower:]]/i,utf,ucp
+    1
+\= Expect no match
+    k
+    K
+
+/(?i)[[:upper:]](?-i)[[:upper:]]/utf,ucp
+    kK
+\= Expect no match
+    kk
+
 # --------------
 
 # End of testinput4
