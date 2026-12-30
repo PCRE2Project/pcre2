@@ -5388,6 +5388,9 @@ name)/mark
 /((*SKIP:r)d){0}a(*SKIP:m)x|ac(*:n)|ac/mark
     acacd
 
+/(?:ab(*:A)|.(*SKIP))(*SKIP:A)b/mark
+    aab
+
 # Tests that try to figure out how Perl works. My hypothesis is that the first
 # verb that is backtracked onto is the one that acts. This seems to be the case
 # almost all the time, but there is one exception that is perhaps a bug.
