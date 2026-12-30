@@ -131,6 +131,13 @@ RunBenchmark
   A script that compiles pcre2bench.c against an existing build tree and runs
   it, writing TSV to stdout.
 
+RunBisect
+  A helper script to be used by "git bisect run" and that works like a mini
+  RunTest. It needs two parameters with input and expected output files, but
+  unlike RunTest can use --expected-bad to indicate that matching expected
+  output is a fail. It must be copied to an untracked location before use.
+  See the comments at the start of the file.
+
 RunCoverage
   A script used to generate the coverage report using Clang. It is called by
   the GitHub CI actions, and can also be run by a developer locally.

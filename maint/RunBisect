@@ -1,0 +1,202 @@
+#! /bin/sh
+#
+# Build the checked out revision with CMake and compare the output of pcre2test
+# with the expected one, reporting the result in the way "git bisect run" wants.
+#
+# Usage: RunBisect [--expected-bad] [-G <generator>] [-D<var>=<value> ...]
+#                  [<pcre2test option> ...] <input> <output>
+#
+# <input> and <output> use pcre2test format, and <output> should be generated
+# from <input> with `pcre2test -q`. If that pcre2test shows the bug then
+# --expected-bad must be used; otherwise it is expected to be the "good" result.
+#
+# This script and both files must be kept out of the way of the checkouts done
+# by git, for example in an ignored directory. "git bisect start" and the
+# initial good and bad revisions are up to the caller.
+#
+# The following would be a typical example of finding the last known good commit
+# when we don't even know if the bug is a regression or not, using an already
+# configured tree with a buggy pcre2test in build.
+#
+#   cp maint/RunBisect build/
+#   (create build/in with relevant cases)
+#   build/pcre2test -q build/in build/out
+#   git bisect start HEAD pcre2-10.00
+#   git bisect run build/RunBisect --expected-bad build/in build/out
+#
+# If none is found, then the bug predates the first version of PCRE2 and this
+# script can't be used.
+#
+# The -G and -D options are given to CMake, after the defaults used below, so
+# they can override them. Any others are given to pcre2test. The ones that need
+# a compile time flag will also enable the corresponding flag for cmake at build
+# time, e.g.: -16, -32, -jit (and variants such as -jitfast).  <input> is not
+# checked for validity otherwise so if there is a mismatch the result is undefined.
+#
+# The environment variables supported by the version of CMake in use (e.g. CC,
+# and CMAKE_BUILD_PARALLEL_LEVEL since 3.12) are honored. The last build is left
+# in build-RunBisect.
+#
+# Exit status:
+#   0    good
+#   1    bad: the output is different (or the same with --expected-bad), or
+#        pcre2test failed
+#   125  can't tell: the build failed, or pcre2test is too old for the options
+#        or <input>
+#   255  the script can't be used as called, which stops the bisection
+
+die()
+{
+  echo "RunBisect: $*" >&2
+  exit 255
+}
+
+skip()
+{
+  echo "SKIP: $*"
+  exit 125
+}
+
+bad()
+{
+  echo "BAD: $*"
+  [ -z "$(git for-each-ref --contains HEAD 'refs/bisect/good-*')" ] ||
+    echo "NOTE: a good revision includes this one, check that it is really good"
+  exit 1
+}
+
+[ $# -ge 2 ] ||
+  die "usage: $0 [--expected-bad] [-G <generator>] [-D<var>=<value> ...] [<pcre2test option> ...] <input> <output>"
+
+# CMake arguments might have spaces
+expected_bad=
+jit=
+opts=
+widths=
+n=$#
+while [ $n -gt 2 ]; do
+  arg=$1
+  shift
+  if { [ "$arg" = -D ] || [ "$arg" = -G ]; } && [ $n -gt 3 ]; then
+    arg=$arg$1
+    shift
+    n=$((n - 1))
+  fi
+  case $arg in
+    --expected-bad) expected_bad=1;;
+    -D?*|-G?*) set -- "$@" "$arg";;
+    *) opts="$opts $arg";;
+  esac
+  case $arg in
+    -16|-32) widths="$widths -DPCRE2_BUILD_PCRE2_${arg#-}=ON";;
+    -jit*|-DPCRE2_SUPPORT_JIT[:=]*) jit=ON;;
+  esac
+  n=$((n - 1))
+done
+input=$1
+expected=$2
+shift 2
+
+: "${PWD:=$(pwd)}"
+case $input in /*) ;; *) input=$PWD/$input;; esac
+case $expected in /*) ;; *) expected=$PWD/$expected;; esac
+
+top=$(git rev-parse --show-toplevel) && cd "$top" || die "bad state of repository"
+for file in "$input" "$expected"; do
+  [ -f "$file" ] && [ -r "$file" ] || die "cannot read $file"
+  ! git ls-files --error-unmatch -- "$file" >/dev/null 2>&1 ||
+    die "$file is tracked by git, so it could change with each revision"
+done
+
+git bisect log >/dev/null 2>&1 || die "run \"git bisect start\" first"
+
+cmake --version >/dev/null || die "cannot find a working cmake"
+
+# "cmake .." would use this configuration instead of creating a new one.
+[ ! -f CMakeCache.txt ] || die "the source directory was configured with CMake"
+
+build=build-RunBisect
+log=$build/RunBisect.log
+actual=$build/testoutput
+saved=$build/CMakeLists.txt.saved
+
+rm -rf "$build"
+mkdir "$build" || die "cannot create $build"
+
+# CMP0026 is not known by CMake older than 3.0, and the OLD behaviour
+# was removed in 4.0. It was used (before 10.33) to get DEBUG_LOCATION,
+# which was only needed by ctest, so comment both out.
+
+if grep -q '^ *CMAKE_POLICY(SET CMP0026 OLD)' CMakeLists.txt; then
+  cp CMakeLists.txt "$saved" || die "cannot save CMakeLists.txt"
+  trap 'cp "$saved" CMakeLists.txt' EXIT
+  trap 'exit 255' HUP INT TERM
+  sed -e 's/^ *CMAKE_POLICY(SET CMP0026 OLD)/#&/' \
+    -e 's/^ *GET_TARGET_PROPERTY(.* DEBUG_LOCATION)/#&/' \
+    "$saved" >CMakeLists.txt
+fi
+
+if [ -z "$CMAKE_BUILD_PARALLEL_LEVEL" ]; then
+  CMAKE_BUILD_PARALLEL_LEVEL=$(getconf _NPROCESSORS_ONLN 2>/dev/null) ||
+    CMAKE_BUILD_PARALLEL_LEVEL=2
+  export CMAKE_BUILD_PARALLEL_LEVEL
+fi
+
+{
+  # Since 10.45 sljit is a submodule, make sure it is updated.
+  if [ -n "$jit" ] && [ -f .gitmodules ]; then
+    init=
+    [ -e deps/sljit/.git ] || init=--init
+    git submodule update $init
+  fi &&
+  (
+    # There is no -B before CMake 3.13, and CMake 4 rejects the minimum version
+    # of old releases, unless overridden.
+
+    cd "$build" &&
+    cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+      -DCMAKE_BUILD_TYPE=Debug \
+      -DCMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG="$top/$build" \
+      -DPCRE2_BUILD_PCRE2GREP=OFF -DPCRE2_SUPPORT_JIT="${jit:-OFF}" \
+      -DPCRE2_SUPPORT_LIBREADLINE=OFF -DPCRE2_SUPPORT_LIBEDIT=OFF \
+      $widths "$@" ..
+  ) &&
+  cmake --build "$build" --config Debug --target pcre2test
+} >"$log" 2>&1 || {
+  tail -15 "$log"
+  ! grep -q '^-- Check for working C compiler.*broken$' "$log" ||
+    die "cmake cannot use the C compiler, see $log"
+  skip "build failed, see $log"
+}
+
+# An option that isn't supported fails even when there is nothing to test.
+
+"$build/pcre2test" -q $opts /dev/null /dev/null ||
+  skip "pcre2test cannot be used with:${opts:- no options}"
+
+"$build/pcre2test" -q $opts "$input" "$actual"
+rc=$?
+
+# The same goes for modifiers and commands that didn't exist yet, unless that
+# is what is being tested.
+
+unknown='^\*\* Unrecognized modifier|^\*\* Unknown command'
+if grep -E "$unknown" "$actual" && ! grep -Eq "$unknown" "$expected"; then
+  skip "pcre2test does not support the input"
+fi
+
+if [ $rc -ne 0 ]; then
+  bad "pcre2test failed with status $rc"
+fi
+
+git --no-pager -c core.autocrlf=false diff --no-index --no-ext-diff \
+  --no-textconv --text "$expected" "$actual"
+case $?$expected_bad in
+  0) echo "GOOD: no differences"; exit 0;;
+  1) bad "the output is different";;
+  01) bad "no differences";;
+  11) echo "GOOD: the output is different"; exit 0;;
+  *) die "cannot compare $expected and $actual";;
+esac
+
+# End of RunBisect
