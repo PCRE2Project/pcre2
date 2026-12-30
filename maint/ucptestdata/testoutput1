@@ -430,3 +430,8 @@ findprop U+1FAE9
 U+1FAE9 ON  Symbol: Other symbol, common, Extended Pictographic, [emoji, emojipresentation, extendedpictographic, graphemebase]
 findprop U+20C1
 U+20C1 ET  Symbol: Currency symbol, common, Other, [graphemebase]
+findprop 2140 2201 222B 1D6DB
+U+2140 ON  Symbol: Mathematical symbol, common, Other, [bidimirrored, graphemebase, math]
+U+2201 ON  Symbol: Mathematical symbol, common, Other, [bidimirrored, graphemebase, math, patternsyntax]
+U+222B ON  Symbol: Mathematical symbol, common, Other, [bidimirrored, graphemebase, math, patternsyntax]
+U+1D6DB ON  Symbol: Mathematical symbol, common, Other, [bidimirrored, graphemebase, idcompatmathcontinue, idcompatmathstart, math]

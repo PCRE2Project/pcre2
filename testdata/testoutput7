@@ -3609,6 +3609,17 @@ No match
  0: -->
  0: <--
 
+# Bidi_Mirrored characters need not have a mirrored counterpart.
+
+/^\p{Bidi_Mirrored}+$/utf
+    \x{28}\x{2140}\x{2201}\x{222b}\x{1d6db}\x{1d7c3}
+ 0: (\x{2140}\x{2201}\x{222b}\x{1d6db}\x{1d7c3}
+\= Expect no match
+    \x{2200}
+No match
+    \x{1d6da}
+No match
+
 /\p{bidi class = al}/utf
     -->\x{061D}<--
  0: \x{61d}

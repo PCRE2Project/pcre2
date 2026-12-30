@@ -14,11 +14,12 @@
 # a separate Python module that is shared with the other Generate scripts.
 #
 # This script must be run in the "maint" directory. It requires the following
-# Unicode data tables: BidiMirrorring.txt, CaseFolding.txt,
-# DerivedBidiClass.txt, DerivedCoreProperties.txt, DerivedGeneralCategory.txt,
-# GraphemeBreakProperty.txt, PropList.txt, PropertyAliases.txt,
-# PropertyValueAliases.txt, ScriptExtensions.txt, Scripts.txt, and
-# emoji-data.txt. These must be in the Unicode.tables subdirectory.
+# Unicode data tables: CaseFolding.txt, DerivedBidiClass.txt,
+# DerivedBinaryProperties.txt, DerivedCoreProperties.txt,
+# DerivedGeneralCategory.txt, GraphemeBreakProperty.txt, PropList.txt,
+# PropertyAliases.txt, PropertyValueAliases.txt, ScriptExtensions.txt,
+# Scripts.txt, and emoji-data.txt. These must be in the Unicode.tables
+# subdirectory.
 #
 # The emoji-data.txt file is found in the "emoji" subdirectory even though it
 # is technically part of a different (but coordinated) standard as shown
@@ -27,10 +28,10 @@
 #
 # http://unicode.org/Public/emoji/13.0/ReadMe.txt
 #
-# DerivedBidiClass.txt and DerivedGeneralCategory.txt are in the "extracted"
-# subdirectory of the Unicode database (UCD) on the Unicode web site;
-# GraphemeBreakProperty.txt is in the "auxiliary" subdirectory. The other files
-# are in the top-level UCD directory.
+# DerivedBidiClass.txt, DerivedBinaryProperties.txt and
+# DerivedGeneralCategory.txt are in the "extracted" subdirectory of the Unicode
+# database (UCD) on the Unicode web site; GraphemeBreakProperty.txt is in the
+# "auxiliary" subdirectory. The other files are in the top-level UCD directory.
 #
 # -----------------------------------------------------------------------------
 # Minor modifications made to the original script:
@@ -631,27 +632,6 @@ for filename in bool_propsfiles:
 ix = bool_properties.index("ASCII")
 for i in range(128):
     bprops[i].append(ix)
-
-# The Bidi_Mirrored property isn't listed in any property files. We have to
-# deduce it from the file that lists the mirrored characters.
-
-ix = bool_properties.index("Bidi_Mirrored")
-
-try:
-    file = open('Unicode.tables/BidiMirroring.txt', 'r')
-except IOError:
-    print(f"** Couldn't open {'Unicode.tables/BidiMirroring.txt'}\n")
-    sys.exit(1)
-
-for line in file:
-    line = re.sub(r'#.*', '', line)
-    data = list(map(str.strip, line.split(';')))
-    if len(data) <= 1:
-        continue
-    c = int(data[0], 16)
-    bprops[c].append(ix)
-
-file.close()
 
 # Scan each character's boolean property list and created a list of unique
 # lists, at the same time, setting the index in that list for each property in

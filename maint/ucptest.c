@@ -1178,6 +1178,8 @@ main(int argc, char **argv)
   }
 
   BOOL interactive = is_stdin_tty();
+  if (interactive)
+    printf("unicode %s\n", PRIV(unicode_version));
 
 #if defined(SUPPORT_LIBREADLINE) || defined(SUPPORT_LIBEDIT)
   if (interactive)
