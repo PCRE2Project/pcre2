@@ -111,11 +111,15 @@ The above behaviour was changed at release 10.41 to be more compatible with GNU
 grep. In earlier releases, `pcre2grep` did not recognize matches from
 later patterns that were earlier in the subject.
 
-Patterns that can match an empty string are accepted, but empty string
-matches are never recognized. An example is the pattern [.regex]`+(super)?(man)?+`, in
-which all components are optional. This pattern finds all occurrences of both
-"super" and "man"; the output differs from matching with "super|man" when only
-the matching substrings are being shown.
+Patterns that can match an empty string are accepted, and empty string matches
+are recognized. The first match attempt on every line permits them, so a pattern
+such as [.regex]`+(super)?(man)?+`, in which all components are optional, matches
+every line, and [.regex]`+^$+` matches empty lines. Further match attempts within
+the same line do not recognize empty string matches, so in a line containing
+"superman" the pattern [.regex]`+(super)?(man)?+` yields the match "superman"
+and no additional empty match at the end. When only the matching substrings are
+being shown, for example with the `-o` option, the output differs from matching
+with [.regex]`+super|man+`, which cannot match an empty string.
 
 If the `LC_ALL` or `LC_CTYPE` environment variable is set,
 `pcre2grep` uses the value to set a locale when calling the PCRE2 library.
