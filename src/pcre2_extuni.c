@@ -128,9 +128,12 @@ PRIV(extuni)(uint32_t c, PCRE2_SPTR eptr, PCRE2_SPTR check_subject, PCRE2_SPTR e
       if (utf)
         BACKCHAR(bptr);
 
-      /* bptr is pointing to the left-hand character */
+      /* bptr is pointing to the left-hand character. A valid flag is
+      exactly two regional indicators. Look back at most ten, five flags, so
+      ordinary flag sequences stay exact. It also stops a long artificial run
+      from making \X quadratic. */
 
-      while (bptr > check_subject)
+      while (ricount < 10 && bptr > check_subject)
       {
         bptr--;
         if (utf)
