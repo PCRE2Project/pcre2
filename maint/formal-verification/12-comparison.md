@@ -2,6 +2,11 @@
 
 [Contents](README.md) · [Previous: A portable machine](11-portable.md) · [Replay](10-borrowed.md#replaying-this-chapter)
 
+**Historical checkpoint.** This comparison is of the examples and path
+proofs only. [Chapter 13](13-total.md) takes up the objection that this
+was too early to choose a route and carries the loop invariant below
+through the public call.
+
 **For the next proof about maintained C, I would start with Rocq
 and Clight. For learning how a portable semantics works, I would
 start with the small Lean machine.** These recommendations answer

@@ -41,14 +41,19 @@ text**, not a compiled pattern or a match.
     with opaque pointers and prove two paths through the generated code.
 12. [What changed our minds?](12-comparison.md). Compare the evidence,
     deliberately break the program and choose the next theorem.
+13. [From one call to every call](13-total.md). Specify error precedence,
+    prove both loops and connect the two passes on the portable machines.
+14. [What counts as execution?](14-execution.md). Follow the same contract
+    into CompCert and ProofCert, and distinguish a run from all runs.
 
 Read in order on a first visit. Chapters 1-4 are the original inline
 lessons; use a temporary directory for their examples. Chapters 5-8 are
 a separate, runnable study of [the mini converter](mini/), not a rewrite
 of the library. For the short route, start with [replay](06-import.md)
 and [what passed](08-results.md). Chapters 9-12 revisit the same C with
-[a new checker](mini/semantics/check.py) in Rocq and Lean. No proof
-tools are needed to build PCRE2.
+[a new checker](mini/semantics/check.py) in Rocq and Lean. For the
+universal proofs, start with [the replay instructions](13-total.md#replay).
+No proof tools are needed to build PCRE2.
 
 ## The map for chapters 1-4
 

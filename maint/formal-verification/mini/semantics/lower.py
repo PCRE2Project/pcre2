@@ -255,11 +255,15 @@ class Lower:
             demand(False, node)
 
 
-def portable(work, system, bits, width, flags, examples):
+def import_program(bits, width, flags):
     tree = json.loads(subprocess.check_output(
         [os.getenv("CLANG", "clang"), *flags, "-Werror", "-fsyntax-only", "-Xclang", "-ast-dump=json",
          HERE.parent / "pcre2_mini_convert.c"]))
-    program = Lower(tree, bits, width)
+    return Lower(tree, bits, width)
+
+
+def portable(work, system, bits, width, flags, examples):
+    program = import_program(bits, width, flags)
     lean = system == "lean"
     sep = ", " if lean else "; "
 

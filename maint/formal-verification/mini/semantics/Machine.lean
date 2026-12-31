@@ -115,13 +115,15 @@ def step (maxVal : Nat) (op : Op) (s : State) : Option State := do
     return {s with stack := x :: tail}
   | _, _ => none
 
-def run (p : List Op) (maxVal : Nat) : Nat → State → Option (Nat × Heap)
+def runWith (fetchOp : Nat → Option Op) (maxVal : Nat) : Nat → State → Option (Nat × Heap)
   | 0, _ => none
   | fuel+1, s => do
-    let op ← p[s.pc]?
+    let op ← fetchOp s.pc
     match op, s.calls, s.stack with
     | .ret, [], [.num rc] => return (rc, s.heap)
-    | _, _, _ => run p maxVal fuel (← step maxVal op {s with pc := s.pc+1})
+    | _, _, _ => runWith fetchOp maxVal fuel (← step maxVal op {s with pc := s.pc+1})
+
+def run (p : List Op) := runWith (fun i => p[i]?)
 
 def checkRun (p : List Op) (entry slots maxVal : Nat) (g : List Nat)
     (cap : Option Nat) (rc len off : Nat) (out : List Nat) : Bool :=

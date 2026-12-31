@@ -48,7 +48,7 @@ build_cc () (
   cd "$1" &&
   ./configure -ignore-rocq-version -clightgen "$2" &&
   make -j2 depend &&
-  make -j2 ccomp clightgen
+  make -j2 ccomp clightgen cfrontend/ClightBigstep.vo
 )
 build_cc "$COMPCERT64" x86_64-linux
 build_cc "$COMPCERT32" x86_32-linux
@@ -64,6 +64,7 @@ warnings, including `From Coq` in generated files. The two builds
 have different Rocq definitions, not just different command-line
 switches at replay time. Keep their load paths separate. We run
 `ccomp` only as an interpreter, not as a producer of machine code.
+The explicit `ClightBigstep.vo` target is for [chapter 14](14-execution.md).
 
 ```sh
 git clone https://github.com/facebookresearch/proofcert.git "$PROOFCERT"

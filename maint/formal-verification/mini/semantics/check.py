@@ -1,10 +1,11 @@
-"""Execute the mini converter in the existing and portable C models."""
+"""Run examples or prove the mini converter contract in each C model."""
 
 import argparse
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -58,15 +59,19 @@ def command(*args, cwd=None, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
-def existing(work, system, bits, width, flags):
+def declarations(flags):
     # Keep the preprocessed bodies intact. The unrelated libc declarations
     # include long double, which the ProofCert exporter does not support.
     text = command("gcc", *flags, "-E", "-P", SOURCE, capture=True)
     start = text.index("enum { MINI_OK,")
     types = re.findall(r"^typedef [^;\n]+ (?:size_t|(?:__)?uint(?:8|16|32)_t|"
                        r"\*?PCRE2_(?:UCHAR|SPTR)(?:8|16|32));$", text[:start], re.M)
+    return "\n".join([*types, text[start:]])
+
+
+def existing(work, system, bits, width, flags):
     path = work / f"mini{bits}x{width}.i"
-    path.write_text("\n".join([*types, text[start:], *harness(width)]) + "\n")
+    path.write_text("\n".join([declarations(flags), *harness(width)]) + "\n")
     if system == "compcert":
         root = Path(os.environ[f"COMPCERT{bits}"]).resolve()
         config = (root / "compcert.ini").read_text().splitlines()
@@ -98,17 +103,27 @@ def existing(work, system, bits, width, flags):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    systems = ("compcert", "proofcert", "rocq", "lean")
+    systems = {"compcert": "clight", "proofcert": "proofcert",
+               "rocq": "portable_rocq", "lean": "portable_lean"}
     parser.add_argument("system", choices=(*systems, "all"))
-    parser.add_argument("--export", type=Path, help="retain all generated inputs in a new directory")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--export", type=Path, help="retain the example inputs in a new directory")
+    mode.add_argument("--proofs", action="store_true",
+                      help="run the universal proof developments instead of the example matrix")
     args = parser.parse_args()
+    selected = systems if args.system == "all" else [args.system]
+    if args.proofs:
+        for system in selected:
+            subprocess.run([sys.executable, "-B", HERE / systems[system] / "run.py"], check=True)
+        print("All selected public converter proofs passed.")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         if args.export:
             work = args.export.resolve()
             work.mkdir()
         (work / "pcre2.h").write_bytes((MINI.parents[2] / "src/pcre2.h.generic").read_bytes())
-        for system in systems if args.system == "all" else [args.system]:
+        for system in selected:
             for bits in ([64] if system == "proofcert" else [32, 64]):
                 for width in (8, 16, 32):
                     flags = ["-std=c99", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
