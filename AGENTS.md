@@ -168,3 +168,30 @@ size arithmetic, and boundary/error paths. Preserve C99 portability, including
 32-bit sizes, endianness and EBCDIC; cover affected code-unit widths,
 UTF/non-UTF modes, engines, and optional build settings. A passing test on one
 host or one path does not establish correctness.
+
+### Investigating regressions
+
+Use [maint/RunBisect](maint/RunBisect) with `git bisect run`, in a separate
+worktree, to find which commit introduced a problem; the comments at its start
+explain how.
+
+- Derive the correct output from the documentation, not from what an old release
+  prints, as that could also be wrong.
+- It is a regression only if an older release that supports the feature is good;
+  a skipped one tells nothing. Without the feature, or with a test that selects it
+  in a way that release doesn't know, the output could look correct by accident.
+- If 10.00 is bad, `git bisect` reports that "the merge base is bad" and the bug
+  "has been fixed", which only means that it is older than PCRE2. Look for it in
+  [PCRE1](https://github.com/PCRE2Project/pcre1), but translate the input first, as
+  `pcretest` uses a different syntax for modifiers and might not report the ones it
+  doesn't know. For example, the DFA matcher is selected with `\D` in the data line,
+  while `\=dfa` is taken as part of the subject.
+- If the code was wrong since the feature was added, say so, with the release that
+  added it (see the ChangeLog), instead of calling it a regression.
+- Check that the revisions reported as bad show the problem being investigated,
+  and not another one.
+- The first bad commit is where the investigation starts, not its conclusion, as
+  it could have only exposed an older bug. Explain what it was meant to do and how
+  it causes the problem.
+- Look for other inputs, engines, options and code-unit widths affected by the
+  same commit. A fix must cover them all, without bringing back what it fixed.
