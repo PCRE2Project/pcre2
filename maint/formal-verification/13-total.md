@@ -40,7 +40,10 @@ python3 -B "$check" proofcert --proofs
 python3 -B "$check" all --proofs
 ```
 
-Without `--proofs` you get the older example study. These are different
+The `compcert` proof driver now uses the reconstructed tree from
+[chapter 16](16-pipeline.md#replay). Use `compcert --source` to include
+the complementary canaries too. With neither flag you get the older
+example study. These are different
 questions even when both commands exit zero. For a single generated file
 to step through, see the [Rocq](mini/semantics/portable_rocq/README.md)
 and [Lean](mini/semantics/portable_lean/README.md) drivers. Neither

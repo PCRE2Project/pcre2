@@ -1,0 +1,20 @@
+/* Input data for clightgen -csyntax. Never compile or execute this file:
+   bad() contains an unsequenced modification and access. */
+int f(void) { return 3; }
+int g(void) { return 5; }
+int sum(void) { return f() + g(); }
+int nested(void) { return sum() + f(); }
+
+int bad(int i) { return i++ + i; }
+int good(int i) { return (i++, i); }
+int independent(int *p, int *q) { return (*p)++ + *q; }
+int shared(int *p) { return *p + *p; }
+
+int counter;
+int a(void) { return counter++; }
+int b(void) { return counter++; }
+int ordered_calls(void) { return a() - b(); }
+
+int tick(int *p) { return (*p)++; }
+int separate_calls(int *p, int *q) { return tick(p) - tick(q); }
+int alias_calls(int *p) { return tick(p) - tick(p); }

@@ -1,4 +1,4 @@
-"""Regenerate the normalized mini converter and check its Clight proofs."""
+"""Reconstruct Clight from Csyntax in Rocq and check the converter proofs."""
 import argparse
 import os
 from pathlib import Path
@@ -13,10 +13,10 @@ sys.path.insert(0, str(HERE.parent))
 from check import declarations
 
 
-MINI_PARTS = ("Base.v", "Fragment.v", "Memory.v", "Push.v")
+MINI_PARTS = ("Base.v", "Fragment.v", "Memory.v", "Push.v", "Early.v")
 SCAN_PARTS = (
     "S1Scan.v", "S2Memory.v", "S3Emit.v", "S4Token.v", "S5Loop.v",
-    "S6Start.v", "S7Call.v", "S8Pass.v", "S9API.v", "S9Frame.v", "S9Result.v",
+    "S6Start.v", "S7Call.v", "S8Pass.v", "S9API.v", "S9Frame.v", "S9Result.v", "Objects.v",
 )
 
 
@@ -38,13 +38,19 @@ def compile_layout(work, bits, width):
     shutil.copyfile(MINI.parents[2] / "src/pcre2.h.generic", work / "pcre2.h")
     flags = ["-std=c99", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
     (work / "Mini.i").write_text(declarations(flags))
-    subprocess.run([root / "clightgen", "-normalize", "Mini.i"], cwd=work, check=True)
-    with (work / "Mini.v").open("a") as out:
+    subprocess.run([root / "clightgen", "-csyntax", "-o", "Source.v", "Mini.i"],
+                   cwd=work, check=True)
+    with (work / "Mini.v").open("w") as out:
         word, val, ty = ("Int", "Vint", "tuint") if bits == 32 else ("Int64", "Vlong", "tulong")
         cty, chunk = {8: ("tuchar", "Mint8unsigned"), 16: ("tushort", "Mint16unsigned"),
                       32: ("tuint", "Mint32")}[width]
-        out.write(f"""
-Module Word := {word}.
+        out.write(f"""From Stdlib Require Import List ZArith Lia.
+From compcert Require Import Coqlib Integers Floats AST Ctypes Cop Clight Clightdefs
+  Maps Memory Values Events ClightBigstep.
+Require Export Source.
+Require Pipeline. Require Import Skips.
+Local Open Scope Z_scope.
+Module Word := Integers.{word}.
 Local Abbreviation sizeVal := Values.{val}.
 Local Abbreviation sizeChunk := Mint{bits}.
 Local Abbreviation sizeType := {ty}.
@@ -53,7 +59,14 @@ Local Abbreviation unitType := {cty}.
 Definition stride : Z := {width // 8}.
 Definition width : Z := {width}.
 """)
-        out.write((HERE.parent / "ClightReject.v").read_text())
+        for i in range(1, 14):
+            out.write(f"Definition _t'{i} : ident := {127+i}%positive.\n")
+        for name in ("fragment", "append", "scan", "pcre2_mini_convert"):
+            out.write(f"""
+Definition f_{name} := Eval vm_compute in concise Pipeline.f_{name}.
+Lemma body_{name} : compact (fn_body Pipeline.f_{name}) = fn_body f_{name}.
+Proof. vm_compute. reflexivity. Qed.
+""")
         for proof in MINI_PARTS:
             out.write("\n" + (HERE / proof).read_text() + "\n")
     paths = (root / "_CoqProject").read_text().split()
@@ -61,14 +74,15 @@ Definition width : Z := {width}.
         if flag in ("-R", "-Q", "-I"):
             paths[i + 1] = str(root / paths[i + 1])
     paths += ["-Q", work, ""]
-    shutil.copyfile(HERE / "Determinism.v", work / "Determinism.v")
-    for proof in ("Mini.v", "Determinism.v"):
+    for proof in ("Pipeline.v", "Skips.v", "Determinism.v"):
+        shutil.copyfile(HERE / proof, work / proof)
+    for proof in ("Source.v", "Pipeline.v", "Skips.v", "Mini.v", "Determinism.v"):
         subprocess.run(["rocq", "compile", *paths, proof], cwd=work, check=True)
     with (work / "Scan.v").open("w") as out:
         out.write(f"""From Stdlib Require Import List ZArith Lia.
 From compcert Require Import Coqlib Integers Floats AST Ctypes Cop Clight Clightdefs.
 From compcert Require Import Globalenvs Memdata Maps Memory Values Events ClightBigstep.
-Require Import Mini Determinism.
+Require Import Mini Determinism Skips.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Abbreviation sizeVal := Values.{val}.
@@ -82,6 +96,9 @@ Local Abbreviation call := (eval_funcall function_entry2 ge).
         for proof in SCAN_PARTS:
             out.write("\n" + (HERE / proof).read_text() + "\n")
     subprocess.run(["rocq", "compile", *paths, work / "Scan.v"], cwd=work, check=True)
+    for proof in ("Sites.v", "Bridge.v"):
+        shutil.copyfile(HERE / proof, work / proof)
+        subprocess.run(["rocq", "compile", *paths, proof], cwd=work, check=True)
     print(f"Clight {bits}/{width}: OK", flush=True)
 
 

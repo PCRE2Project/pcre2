@@ -23,15 +23,15 @@ Ltac symbol_proof name :=
   let b := eval vm_compute in (symbol name) in exists b; split; vm_compute; reflexivity.
 Lemma fragment_symbol :
   exists b, Genv.find_symbol ge _fragment = Some b /\
-    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f_fragment).
+    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal Pipeline.f_fragment).
 Proof. symbol_proof _fragment. Qed.
 Lemma append_symbol :
   exists b, Genv.find_symbol ge _append = Some b /\
-    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f_append).
+    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal Pipeline.f_append).
 Proof. symbol_proof _append. Qed.
 Lemma scan_symbol :
   exists b, Genv.find_symbol ge _scan = Some b /\
-    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal f_scan).
+    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some (Internal Pipeline.f_scan).
 Proof. symbol_proof _scan. Qed.
 Local Opaque ge.
 
@@ -86,7 +86,7 @@ Definition app_out (ok : bool) := if ok then Out_normal else ret 2.
 Definition success (ok : bool) := num (if ok then 1 else 0).
 Lemma app_run a le m m' id n ok :
   params a le -> PTree.get _n le = Some (sz n) ->
-  call m (Internal f_append) (app_args (dest a) (limit a) (used a) (text a) n)
+  call m (Internal Pipeline.f_append) (app_args (dest a) (limit a) (used a) (text a) n)
     E0 m' (success ok) ->
   run (locals a) le m (append_stmt id) E0 (PTree.set id (success ok) le) m' (app_out ok).
 Proof.

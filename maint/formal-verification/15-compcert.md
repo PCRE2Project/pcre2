@@ -1,6 +1,6 @@
 # 15. Where does C enter Rocq?
 
-[Contents](README.md) · [Previous: What counts as execution?](14-execution.md)
+[Contents](README.md) · [Previous: What counts as execution?](14-execution.md) · [Next: Rebuilding Clight inside Rocq](16-pipeline.md)
 
 We have decided to concentrate on Rocq. Lean proved much the same things
 in the experiment; the attraction of Rocq is the body of work on C that
@@ -515,8 +515,9 @@ correct.” There are three gaps.
 **Which trees?** The verified compiler starts with CompCert C, not our
 `.c` bytes. Its [pipeline](https://github.com/AbsInt/CompCert/blob/v3.18/driver/Compiler.v)
 uses `SimplExpr` and `SimplLocals`, not the exporter's additional
-`-normalize` pass. Our checker imports the printed result; it doesn't
-ask the Rocq kernel to reconstruct that chain from a Csyntax input.
+`-normalize` pass. Our chapter 14 checker imported the printed result;
+it didn't ask the Rocq kernel to reconstruct that chain from a Csyntax
+input. [The replacement](16-pipeline.md) does.
 
 **Which direction?** The [SimplExpr proof](https://github.com/AbsInt/CompCert/blob/v3.18/cfrontend/SimplExprproof.v)
 gives a forward simulation from Cstrategy to Clight1 for related

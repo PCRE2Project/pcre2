@@ -11,26 +11,23 @@ Definition char_at a le i c :=
   current a le i /\ PTree.get _c le = Some (num c).
 Definition choice a le i k c :=
   char_at a le i c /\ PTree.get _k le = Some (num (tag k)).
-(* For narrow units normalization introduces an additional temporary and
-   an explicit narrowing cast after loading the pattern element. *)
-Definition after_read idx tmp le i c :=
+Definition after_read idx le i c :=
   let le' := PTree.set _i (sz (i+1)) (PTree.set idx (sz i) le) in
-  PTree.set _c (num c) (if width =? 32 then le' else PTree.set tmp (num c) le').
+  PTree.set _c (num c) le'.
 Ltac read_step p i c X C :=
   seq; [seq; [apply exec_Sset with (v:=sz i); temp
        |apply exec_Sset with (v:=sz (i+1)); eapply eval_Ebinop with (v1:=sz i) (v2:=num 1);
          [temp|const|apply inc_op; assumption]]|];
   first [apply exec_Sset with (v:=num c); load_unit p i X
-        |seq; [apply exec_Sset with (v:=num c); load_unit p i X
         |apply exec_Sset; eapply eval_Ecast with (v1:=num c);
-          [temp|apply (proj1 (char_cast c _ C))]]].
-Ltac unfold_read := unfold after_read; cbn [width Z.eqb Pos.eqb].
+          [load_unit p i X|apply (proj1 (char_cast c _ C))]].
+Ltac unfold_read := unfold after_read.
 Lemma reading a le m i c :
   current a le i -> fits i -> safe_read a m i c ->
   exists lt, run (locals a) le m first_read E0 lt m Out_normal /\ char_at a lt (i+1) c.
 Proof.
   intros [[P Q] I] H (p&D&C&L&_). rewrite D in P. cbn [optptr] in P.
-  exists (after_read _t'3 _t'10 le i c). split.
+  exists (after_read _t'3 le i c). split.
   - cbn [first_read body tail_scan lhs rhs fn_body f_scan Swhile]. unfold_read.
     read_step p i c L C.
   - unfold char_at, current, params. unfold_read. destruct Q as (N&B&F&U&O).
@@ -41,7 +38,7 @@ Lemma quoted_read a le m i c :
   exists lt, run (locals a) le m second_read E0 lt m Out_normal /\ choice a lt (i+1) Lit c.
 Proof.
   intros [[P Q] I] K H (p&D&C&L&_). rewrite D in P. cbn [optptr] in P.
-  exists (after_read _t'4 _t'9 le i c). split.
+  exists (after_read _t'4 le i c). split.
   - cbn [second_read dispatch body tail_scan lhs rhs fn_body f_scan Swhile]. unfold_read.
     read_step p i c L C.
   - unfold choice,char_at,current,params. unfold_read. destruct Q as (N&B&F&U&O).
@@ -49,7 +46,10 @@ Proof.
 Qed.
 Definition classify c := if c =? 63 then One else if c =? 42 then Many else Lit.
 Ltac eq_char c d flag H :=
-  branch flag; [rewrite <- H; apply eval_eq_char; [lookup|assumption|small]|].
+  branch flag; [lazymatch goal with |- eval_expr _ ?e ?le ?m _ _ =>
+    let E := fresh in
+    pose proof (eval_eq_char le e m c d ltac:(lookup) ltac:(assumption) ltac:(small)) as E;
+    rewrite H in E; exact E end|].
 Ltac reveal_dispatch := cbn [dispatch body tail_scan lhs rhs fn_body f_scan Swhile].
 Lemma unquoted a le m i c :
   choice a le i Lit c -> valid c -> (c =? 92) = false ->

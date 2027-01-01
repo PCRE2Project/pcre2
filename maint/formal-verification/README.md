@@ -48,6 +48,18 @@ text**, not a compiled pattern or a match.
 15. [Where does C enter Rocq?](15-compcert.md). Follow `pattern[i++]`
     through three trees, locate the choices made by each library, and
     prove one statement of the actual export yourself.
+16. [Rebuilding Clight inside Rocq](16-pipeline.md). Run the two passes,
+    prove the same guard three ways, and follow a library call through
+    the compiler's forward simulations.
+17. [What if nobody uses the answer?](17-arithmetic.md). Compare checked
+    execution, side conditions and validated arithmetic certificates.
+18. [Does it matter which operand goes first?](18-order.md). Try two
+    interprocedural analyses without outlawing calls in expressions.
+19. [Which array does the pointer belong to?](19-objects.md). Distinguish
+    bounds, permission, initialization, lifetime and declared type.
+20. [What would we trust?](20-portability.md). Break the converter,
+    find two different C functions with identical exports, and compare
+    the results and remaining proof obligations.
 
 Read in order on a first visit. Chapters 1-4 are the original inline
 lessons; use a temporary directory for their examples. Chapters 5-8 are
@@ -56,6 +68,7 @@ of the library. For the short route, start with [replay](06-import.md)
 and [what passed](08-results.md). Chapters 9-12 revisit the same C with
 [a new checker](mini/semantics/check.py) in Rocq and Lean. For the
 universal proofs, start with [the replay instructions](13-total.md#replay).
+For the current Rocq source experiments, use [chapter 16](16-pipeline.md#replay).
 No proof tools are needed to build PCRE2.
 
 ## The map for chapters 1-4

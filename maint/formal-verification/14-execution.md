@@ -2,6 +2,10 @@
 
 [Contents](README.md) · [Previous: From one call to every call](13-total.md) · [Next: Where does C enter Rocq?](15-compcert.md) · [Replay](13-total.md#replay)
 
+This chapter records the comparison at `967cfe3`. [Chapter 16](16-pipeline.md)
+replays the same Clight contract **without** the optional normalization
+pass. The measurements and printed trees here describe the earlier run.
+
 Give the converter one question mark and a buffer of nine units. Here
 is what the caller should see:
 

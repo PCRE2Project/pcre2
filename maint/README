@@ -48,6 +48,9 @@ formal-verification/README.md
   A tutorial on specifying and verifying pattern conversion, with worked
   examples ranging from glob semantics to C buffer writes. The mini/
   experiment compares Rocq, Lean and Isabelle on a standalone C converter.
+  Chapters 16-20 reconstruct CompCert Clight in Rocq and compare source
+  checks for arithmetic, expression order and object lifetime. The .c.in
+  canaries include deliberately invalid C; import them, never execute them.
 
 GenerateCommon.py
   A Python module containing data and functions that are used by the other

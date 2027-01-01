@@ -1,0 +1,18 @@
+/* Source-semantics tests only. Do not compile or run the negative examples. */
+int boundary(void) { return 2147483646 + 1; }
+int discarded(void) { 2147483646 + 1; return 7; }
+int overflow(void) { 2147483647 + 1; return 7; }
+int divide(void) { 4 / 0; return 7; }
+int quotient(void) { (0 - 2147483647 - 1) / (0 - 1); return 7; }
+unsigned wrap(void) { return 4294967295u + 1u; }
+int guarded(void) { return 0 && 4 / 0; }
+int eager(void) { return 1 && 4 / 0; }
+int selected(void) { return 1 ? 8 / 2 : 2147483647 + 1; }
+int chain(void) { return (4 + 2) * 3; }
+int hidden(void) { return (2147483647 + 1) - 1; }
+int gated(int x) { return x ? 12 / x : 0; }
+int increment(int x) { return x + 1; }
+int sign_extend(void) { return (signed char)(0 - 3) + 4; }
+int promoted(void) { return (unsigned short)65535 * (unsigned short)32768; }
+unsigned too_large(void) { return (unsigned short)65535 * (unsigned short)32769; }
+unsigned widened(void) { return (unsigned)65535 * (unsigned short)32769; }

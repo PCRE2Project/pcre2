@@ -1,7 +1,7 @@
 Definition accepts a u w := u+len w <=? limit a.
 Definition added (b : bool) (w : list Z) := if b then w else [].
 Definition appended a m w ok m' :=
-  call m (Internal f_append)
+  call m (Internal Pipeline.f_append)
     (app_args (dest a) (limit a) (used a) (text a) (len w)) E0 m' (success ok).
 Lemma text_room a m n : safe a m -> n <= 5 -> room m (text a) 0 n.
 Proof.

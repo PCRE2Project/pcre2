@@ -110,7 +110,17 @@ def main():
     mode.add_argument("--export", type=Path, help="retain the example inputs in a new directory")
     mode.add_argument("--proofs", action="store_true",
                       help="run the universal proof developments instead of the example matrix")
+    mode.add_argument("--source", action="store_true",
+                      help="run the CompCert source, Clight, arithmetic and order experiments")
     args = parser.parse_args()
+    if args.source:
+        if args.system != "compcert":
+            parser.error("--source requires compcert")
+        subprocess.run([sys.executable, "-B", HERE / "scopes.py"], check=True)
+        for experiment in ("clight", "arithmetic", "order"):
+            subprocess.run([sys.executable, "-B", HERE / experiment / "run.py"], check=True)
+        print("All CompCert experiments passed.")
+        return
     selected = systems if args.system == "all" else [args.system]
     if args.proofs:
         for system in selected:

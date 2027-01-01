@@ -14,7 +14,7 @@ Definition after_first le z :=
   PTree.set _rc (num z) (PTree.set _t'1 (num z) (PTree.set _limit (sz maximum) le)).
 Lemma api_start le m pat xs d cap u o m' z :
   api_params le pat xs d cap u o ->
-  call m (Internal f_scan) (scan_values pat xs None maximum u o) E0 m' (num z) ->
+  call m (Internal Pipeline.f_scan) (scan_values pat xs None maximum u o) E0 m' (num z) ->
   run empty_env le m (Ssequence (lhs api) (lhs (rhs api))) E0 (after_first le z) m' Out_normal.
 Proof.
   intros P E. fields P. cbn [lhs rhs api fn_body f_pcre2_mini_convert]. seq.
@@ -65,12 +65,12 @@ Ltac rc_test code flag :=
 Ltac buffer_test d :=
   branch false; [eapply eval_Ebinop with (v1:=pointer d) (v2:=null);
     [temp|eapply eval_Ecast; [const|reflexivity]|apply eq_null; assumption]|].
-Ltac cap_test cap n flag E :=
+Ltac cap_test cap n flag E u L :=
   branch flag; [eapply eval_Ebinop with (v1:=sz cap) (v2:=sz n);
-    [temp|temp|rewrite cmp_cap by assumption; rewrite E; reflexivity]|].
+    [temp|load_size u L|rewrite cmp_cap by assumption; rewrite E; reflexivity]|].
 Lemma api_write m le pat xs b cap u o n mt m' :
   api_params le pat xs (Some b) cap u o -> fits cap -> fits n ->
-  call m (Internal f_scan) (scan_values pat xs (Some b) (cap-1) u o) E0 mt (num 0) ->
+  call m (Internal Pipeline.f_scan) (scan_values pat xs (Some b) (cap-1) u o) E0 mt (num 0) ->
   load sizeChunk mt u (sz n) -> store unitChunk mt (at_unit b n) (num 0) m' ->
   exists le', run empty_env le m write_call E0 le' m' (ret 0).
 Proof.
@@ -85,11 +85,11 @@ Proof.
       * arg (pointer u). arg (pointer o). constructor.
     + apply exec_Sset with (v:=num 0). apply eval_Etempvar. apply PTree.gss.
   - cbn [set_opttemp]. seq.
-    + rc_test 0 true. seq; [apply exec_Sset with (v:=sz n); load_size u L|].
+    + rc_test 0 true.
       eapply exec_Sassign with (loc:=blk b) (ofs:=Ptrofs.repr (off b+stride*n))
         (bf:=Full) (v2:=num 0) (v:=num 0).
       * apply eval_Ederef. eapply eval_Ebinop with (v1:=pointer b) (v2:=sz n);
-          [temp|temp|apply index_op; exact N].
+          [temp|load_size u L|apply index_op; exact N].
       * const.
       * reflexivity.
       * eapply assign_loc_value; [reflexivity|exact G].
@@ -154,12 +154,10 @@ Proof.
   destruct (buffer_space H) as (Live&R&S).
   set (n := len (output r)) in *. unfold status,ensures,reported,final_effect.
   rewrite Z,Z.eqb_refl. fold n.
-  set (lt := PTree.set _t'4 (sz n) le).
   destruct (cap <=? n) eqn:D.
-  - exists lt,mq. split; [|split; [exact L|split; [exact O|exists mq; auto]]].
+  - exists le,mq. split; [|split; [exact L|split; [exact O|exists mq; auto]]].
     fields P. api_reveal. seq; [buffer_test b; constructor|]. early.
-    seq; [apply exec_Sset with (v:=sz n); load_size u L|].
-    cap_test cap n true D. apply exec_Sreturn_some; const.
+    cap_test cap n true D u L. apply exec_Sreturn_some; const.
   - assert (B : n < cap) by (apply Z.leb_gt; exact D).
     assert (F : fits (cap-1)) by (unfold fits in *; lia).
     pose proof (legal_weaken mq pat xs (Some b) cap u o (Some b) (cap-1) H F
@@ -170,13 +168,10 @@ Proof.
     pose proof (grows_keeps _ _ (grows_pass _ _ _ _ _ _ _ _ _ A)) as K.
     assert (J : 0 <= n < cap) by (unfold fits in N; lia).
     destruct (store_exists _ _ _ (num 0) (K _ _ (R n J))) as (m'&G).
-    assert (P' : api_params lt pat xs (Some b) cap u o)
-      by (fields P; unfold api_params,lt; repeat split; lookup).
-    destruct (api_write _ _ _ _ _ _ _ _ _ _ _ P' C N Call U G) as (le'&W).
+    destruct (api_write _ _ _ _ _ _ _ _ _ _ _ P C N Call U G) as (le'&W).
     exists le',m'. split.
     + fields P. api_reveal. seq; [buffer_test b; constructor|].
-      seq; [|exact W]. seq; [apply exec_Sset with (v:=sz n); load_size u L|].
-      cap_test cap n false D. constructor.
+      seq; [|exact W]. cap_test cap n false D u L. constructor.
     + split.
       * eapply store_other; [exact (K _ _ (R n J))|apply K; exact (count_space H)
           |exact (proj1 (S n J))|exact G|exact U].
@@ -225,7 +220,7 @@ Theorem convert_execution m pat xs d cap u o :
   legal m pat xs d cap u o ->
   let r := first_pass xs in
   exists m',
-    call m (Internal f_pcre2_mini_convert) (api_args pat xs d cap u o)
+    call m (Internal Pipeline.f_pcre2_mini_convert) (api_args pat xs d cap u o)
       E0 m' (num (status r d cap)) /\
     ensures m pat xs d cap u o r m'.
 Proof.
@@ -245,7 +240,8 @@ Proof.
   exists m'. split; [|exact A].
   eapply eval_funcall_internal with (e:=empty_env) (m1:=m) (le1:=le) (m2:=m').
   - entry.
-  - cbn [fn_body f_pcre2_mini_convert]. eapply regroup; [exact Start|exact Finish].
+  - apply restore. rewrite body_pcre2_mini_convert.
+    cbn [fn_body f_pcre2_mini_convert]. eapply regroup; [exact Start|exact Finish].
   - split; [discriminate|reflexivity].
   - reflexivity.
 Qed.

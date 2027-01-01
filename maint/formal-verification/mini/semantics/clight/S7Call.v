@@ -139,7 +139,7 @@ Definition scan_values pat xs d lim u o :=
 Theorem scan_correct m pat xs d lim u o :
   legal m pat xs d lim u o ->
   let r := translate lim xs in
-  exists m', call m (Internal f_scan) (scan_values pat xs d lim u o) E0 m' (num (rc r)) /\
+  exists m', call m (Internal Pipeline.f_scan) (scan_values pat xs d lim u o) E0 m' (num (rc r)) /\
     pass_effect m pat xs d lim u o r m' /\
     load sizeChunk m' u (sz (len (output r))) /\ load sizeChunk m' o (sz (pos r)).
 Proof.
@@ -159,7 +159,7 @@ Proof.
       * repeat (apply list_disjoint_cons_l; [|simpl; intuition discriminate]).
         intros x y g. inversion g.
       * eapply alloc_variables_cons with (m1:=mm) (b1:=t); [exact A|constructor].
-    + exact E.
+    + apply restore. rewrite body_scan. exact E.
     + split; [discriminate|reflexivity].
     + change (match Mem.free mt t 0 (5*stride) with Some m0 => Some m0 | None => None end
         = Some m'). change (Mem.free mt t 0 (5*stride) = Some m') in G. rewrite G. reflexivity.

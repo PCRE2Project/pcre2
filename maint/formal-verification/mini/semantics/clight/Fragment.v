@@ -28,7 +28,7 @@ Lemma or_step e le m a b dest c d :
   PTree.get _c le = Some (num c) -> valid c -> valid d ->
   run e le m (Sifthenelse a (Sset dest (Econst_int (Int.repr 1) tint))
     (Sset dest (Ecast (Ebinop Oeq (Etempvar _c unitType)
-      (Econst_int (Int.repr d) tint) tint) tbool)))
+      (Econst_int (Int.repr d) tint) tint) type_bool)))
     E0 (PTree.set dest (Val.of_bool (b || (c =? d))) le) m Out_normal.
 Proof.
   intros A T H C D. eapply exec_Sifthenelse with (v1:=Val.of_bool b) (b:=b).
@@ -40,6 +40,11 @@ Proof.
 Qed.
 Definition test_special := lhs (lhs (rhs (rhs (rhs (rhs (fn_body f_fragment)))))).
 Ltac small := solve [assumption | compute; split; discriminate || reflexivity].
+Ltac apply_or ch :=
+  lazymatch goal with
+  | |- run _ _ _ (Sifthenelse _ _ (Sset _ (Ecast (Ebinop _ _ (Econst_int ?v _) _) _))) _ _ _ _ =>
+      let lit := eval cbv in (Int.unsigned v) in eapply or_step with (c:=ch) (d:=lit)
+  end.
 Lemma special_correct le m c :
   PTree.get _c le = Some (num c) -> valid c ->
   exists le', run empty_env le m test_special E0 le' m Out_normal /\
@@ -52,10 +57,10 @@ Proof.
     let rec chain dummy :=
       lazymatch goal with
       | |- run _ _ _ (Ssequence _ _) _ _ _ _ =>
-         seq; [chain dummy | eapply or_step with (c:=c);
+         seq; [chain dummy | apply_or c;
              [apply eval_Etempvar; apply PTree.gss|reflexivity|lookup|exact C|small]]
-      | _ => eapply or_step with (c:=c);
-          [eapply eval_eq_char with (c:=c); [exact H|exact C|small]
+      | _ => apply_or c;
+          [eapply eval_eq_char with (c:=c) (d:=92); [exact H|exact C|small]
           |reflexivity|exact H|exact C|small]
       end in chain tt.
   - split; [lookup|]. split; [lookup|apply PTree.gss].
@@ -105,7 +110,7 @@ Proof.
 Qed.
 Theorem fragment_correct b m m' k c :
   valid c -> writes b 0 m 0 (spelling k c) m' ->
-  call m (Internal f_fragment) [num (tag k); num c; ptr b 0]
+  call m (Internal Pipeline.f_fragment) [num (tag k); num c; ptr b 0]
        E0 m' (sz (len (spelling k c))).
 Proof.
   intros C W.
@@ -114,7 +119,7 @@ Proof.
   destruct (fragment_body b m m' k c le eq_refl eq_refl eq_refl C W) as [le' E].
   eapply eval_funcall_internal with (m2:=m') (e:=empty_env) (m1:=m) (le1:=le).
   - entry.
-  - exact E.
+  - apply restore. rewrite body_fragment. exact E.
   - destruct k; cbn [spelling]; try (split; [discriminate|reflexivity]).
     all: destruct (special c); split; [discriminate|reflexivity|discriminate|reflexivity].
   - reflexivity.

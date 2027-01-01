@@ -1,0 +1,22 @@
+/* Import only. The second return outlives the object it tries to read. */
+int live(void)
+{
+  int *p;
+  int local;
+  {
+    local = 3;
+    p = &local;
+  }
+  return *p;
+}
+
+int expired(void)
+{
+  int *p;
+  {
+    int local;
+    local = 3;
+    p = &local;
+  }
+  return *p;
+}

@@ -9,7 +9,7 @@ Definition fits z := 0 <= z <= Word.max_unsigned.
 Definition valid z := 0 <= z < two_p width.
 Definition len (xs : list Z) := Z.of_nat (List.length xs).
 Definition null := sz 0.
-Definition ge := globalenv prog.
+Definition ge := globalenv Pipeline.two.
 Local Abbreviation run := (exec_stmt function_entry2 ge).
 Local Abbreviation call := (eval_funcall function_entry2 ge).
 Definition ret z := Out_return (Some (num z,tint)).

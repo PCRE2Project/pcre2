@@ -55,8 +55,7 @@ Proof.
     destruct (store_exists _ _ _ (num c) (Y (used+i) ltac:(lia))) as [mt W].
     pose proof (store_keeps _ _ _ _ _ W) as K.
     destruct (S (used+i) ltac:(lia)) as [SU ST].
-    set (lt := PTree.set _i (sz (i+1))
-      (PTree.set _t'3 (num c) (PTree.set _t'2 (sz used) le))).
+    set (lt := PTree.set _i (sz (i+1)) le).
     destruct (IH mt lt (i+1)) as (le' & m' & E & Ws & U' & N' & L').
     + unfold app_temps, lt. repeat split; lookup.
     + lia.
@@ -76,16 +75,14 @@ Proof.
         eapply exec_Sloop_loop with (t1:=E0) (t2:=E0) (t3:=E0)
           (out1:=Out_normal) (le2:=lt) (m1:=mt) (m2:=mt).
         -- seq; [compare_lt i n true; constructor|].
-           seq; [apply exec_Sset with (v:=sz used); load_size u L|].
-           seq; [apply exec_Sset with (v:=num c); load_unit t i X|].
            eapply exec_Sassign with (loc:=blk d) (ofs:=Ptrofs.repr (off d + stride*(used+i)))
              (v:=num c) (v2:=num c) (bf:=Full).
            ++ apply eval_Ederef. eapply eval_Ebinop with (v1:=pointer d) (v2:=sz (used+i)).
               ** temp.
               ** eapply eval_Ebinop with (v1:=sz used) (v2:=sz i);
-                  [temp|temp|apply add_op; unfold fits; lia].
+                  [load_size u L|temp|apply add_op; unfold fits; lia].
               ** apply index_op. unfold fits. lia.
-           ++ temp.
+           ++ load_unit t i X.
            ++ exact (proj1 (char_cast c m ltac:(assumption))).
            ++ eapply assign_loc_value; [reflexivity|exact W].
         -- constructor.
@@ -171,18 +168,18 @@ Lemma append_guard m le u used n lim :
   PTree.get _n le = Some (sz n) -> PTree.get _limit le = Some (sz lim) ->
   load sizeChunk m u (sz used) ->
   0 <= used -> 0 <= n -> used+n <= lim -> lim <= Word.max_unsigned ->
-  run empty_env le m (lhs (fn_body f_append)) E0 (PTree.set _t'4 (sz used) le) m Out_normal.
+  run empty_env le m (lhs (fn_body f_append)) E0 le m Out_normal.
 Proof.
   intros U N L H A B C F.
   assert (E : Word.ltu (Word.sub (Word.repr lim) (Word.repr used)) (Word.repr n) = false).
   { unfold Word.ltu, Word.sub. rewrite (Word.unsigned_repr lim), (Word.unsigned_repr used),
       !Word.unsigned_repr by lia.
     destruct (zlt _ _); [lia|reflexivity]. }
-  cbn [lhs fn_body f_append]. seq; [apply exec_Sset with (v:=sz used); load_size u H|].
+  cbn [lhs fn_body f_append].
   branch false; [|constructor].
   eapply eval_Ebinop with (v1:=sz n) (v2:=sizeVal (Word.sub (Word.repr lim) (Word.repr used))).
   - temp.
-  - eapply eval_Ebinop with (v1:=sz lim) (v2:=sz used); [temp|temp|reflexivity].
+  - eapply eval_Ebinop with (v1:=sz lim) (v2:=sz used); [temp|load_size u H|reflexivity].
   - change (Some (Val.of_bool (Word.ltu (Word.sub (Word.repr lim) (Word.repr used))
       (Word.repr n))) = Some (Val.of_bool false)). rewrite E. reflexivity.
 Qed.
@@ -192,13 +189,13 @@ Theorem append_success cs m d t u used lim :
   room m t 0 (len cs) -> reads m t 0 cs -> Forall valid cs ->
   destination m d used (len cs) u t ->
   exists mt m',
-    call m (Internal f_append) (app_args d lim u t (len cs)) E0 m' (num 1) /\
+    call m (Internal Pipeline.f_append) (app_args d lim u t (len cs)) E0 m' (num 1) /\
     copied d m used cs mt /\ store sizeChunk mt u (sz (used+len cs)) m' /\
     load sizeChunk m' u (sz (used+len cs)).
 Proof.
   intros A B C Q L R X V Y. pose proof (len_pos cs).
   set (le := initial f_append (app_args d lim u t (len cs))).
-  destruct (app_copy cs m (PTree.set _t'4 (sz used) le) d t u used
+  destruct (app_copy cs m le d t u used
     eq_refl eq_refl eq_refl eq_refl A ltac:(lia) Q L R X V Y)
     as (lt & mt & E & W & U & N & Load).
   assert (Q' : writable sizeChunk mt u).
@@ -207,13 +204,12 @@ Proof.
   exists mt,m'. split.
   - eapply eval_funcall_internal with (le1:=le) (m1:=m) (e:=empty_env) (m2:=m').
     + entry.
-    + cbn [fn_body f_append]. seq.
+    + apply restore. rewrite body_append. cbn [fn_body f_append]. seq.
       * exact (append_guard m le u used (len cs) lim eq_refl eq_refl eq_refl L A H B C).
       * seq; [exact E|]. seq.
-        -- seq; [apply exec_Sset with (v:=sz used); load_size u Load|].
-           store_size u (used+len cs) G.
+        -- store_size u (used+len cs) G.
            eapply eval_Ebinop with (v1:=sz used) (v2:=sz (len cs));
-             [temp|temp|apply add_op; unfold fits; lia].
+             [load_size u Load|temp|apply add_op; unfold fits; lia].
         -- apply exec_Sreturn_some. const.
     + split; [discriminate|reflexivity].
     + reflexivity.
@@ -222,16 +218,25 @@ Qed.
 Theorem append_failure m d t u used n lim :
   0 <= used -> used <= lim -> fits lim -> fits n -> lim < used+n ->
   load sizeChunk m u (sz used) ->
-  call m (Internal f_append) (app_args d lim u t n) E0 m (num 0).
+  call m (Internal Pipeline.f_append) (app_args d lim u t n) E0 m (num 0).
 Proof.
   intros A B C D E L. unfold fits in *.
   set (le := initial f_append (app_args d lim u t n)).
-  eapply eval_funcall_internal with (le1:=le) (m1:=m) (e:=empty_env) (m2:=m).
+  eapply eval_funcall_internal with (le1:=le) (m1:=m) (e:=empty_env) (m2:=m)
+    (le2:=le) (out:=ret 0).
   - entry.
-  - eapply append_reject with (b:=blk u) (ofs:=Ptrofs.repr (off u))
-      (u:=Word.repr used) (lim:=Word.repr lim) (n:=Word.repr n);
-      [reflexivity|reflexivity|reflexivity|exact L| | ];
-      rewrite !Word.unsigned_repr by lia; lia.
+  - apply restore. rewrite body_append. cbn [fn_body f_append]. early.
+    branch true; [|apply exec_Sreturn_some; const].
+    eapply eval_Ebinop with (v1:=sz n) (v2:=sz (lim-used)).
+    + apply eval_Etempvar. reflexivity.
+    + eapply eval_Ebinop with (v1:=sz lim) (v2:=sz used).
+      * apply eval_Etempvar. reflexivity.
+      * unfold le. load_size u L.
+      * change (Some (sizeVal (Word.sub (Word.repr lim) (Word.repr used))) = Some (sz (lim-used))).
+        unfold Word.sub. rewrite !Word.unsigned_repr by lia. reflexivity.
+    + change (Some (Val.of_bool (Word.ltu (Word.repr (lim-used)) (Word.repr n))) =
+        Some (Val.of_bool true)).
+      unfold Word.ltu. rewrite !Word.unsigned_repr by lia. destruct (zlt _ _); [reflexivity|lia].
   - split; [discriminate|reflexivity].
   - reflexivity.
 Qed.

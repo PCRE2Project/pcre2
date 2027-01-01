@@ -123,7 +123,7 @@ Proof. destruct k; cbn [spelling]; destruct (special c); compute; split; discrim
 Theorem fragment_total b m k c :
   valid c -> room m (Loc b 0) 0 5 ->
   exists m',
-    call m (Internal f_fragment) [num (tag k);num c;ptr b 0]
+    call m (Internal Pipeline.f_fragment) [num (tag k);num c;ptr b 0]
       E0 m' (sz (len (spelling k c))) /\
     writes b 0 m 0 (spelling k c) m' /\
     reads m' (Loc b 0) 0 (spelling k c).

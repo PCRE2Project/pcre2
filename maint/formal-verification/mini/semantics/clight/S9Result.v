@@ -93,10 +93,10 @@ Theorem convert_correct m pat xs d cap u o :
   legal m pat xs d cap u o ->
   let r := first_pass xs in
   exists m',
-    eval_funcall function_entry2 ge m (Internal f_pcre2_mini_convert)
+    eval_funcall function_entry2 ge m (Internal Pipeline.f_pcre2_mini_convert)
       (api_args pat xs d cap u o) E0 m' (num (status r d cap)) /\
     must_return ge (Returnstate (num (status r d cap)) Kstop m')
-      (Callstate (Internal f_pcre2_mini_convert) (api_args pat xs d cap u o) Kstop m) /\
+      (Callstate (Internal Pipeline.f_pcre2_mini_convert) (api_args pat xs d cap u o) Kstop m) /\
     load sizeChunk m' u (sz (reported r)) /\
     load sizeChunk m' o (sz (pos r)) /\
     (forall b, d = Some b -> reads m' b 0 (stored r d cap)) /\
@@ -107,7 +107,7 @@ Proof.
   intros H r. destruct (convert_execution _ _ _ _ _ _ _ H) as (m'&Call&L&O&E).
   pose proof (first_sound xs (data_valid _ _ _ _ _ _ _ _ (pattern_data H))) as R.
   exists m'. split; [exact Call|].
-  split; [exact (call_total prog _ _ _ _ _ Call)|].
+  split; [exact (call_total Pipeline.two _ _ _ _ _ Call)|].
   split; [exact L|]. split; [exact O|].
   split.
   - apply (final_reads _ _ _ _ _ _ _ _ _ H E). intro Z. exact (proj2 (proj2 (proj2 R Z))).
@@ -118,8 +118,10 @@ Print Assumptions convert_correct.
 
 (* Check that the hypotheses admit a real write. Pack all four regions
    into one fresh block; initialize only the question mark. *)
-Example packed_caller (initial_memory : mem) :
-  exists m b, legal m (Some (Loc b 0)) [63] (Some (Loc b 8)) 9 (Loc b 48) (Loc b 56).
+Lemma packed_alloc (initial_memory : mem) :
+  exists m b ma, Mem.alloc initial_memory 0 64 = (ma,b) /\
+    store unitChunk ma (Loc b 0) (num 63) m /\
+    legal m (Some (Loc b 0)) [63] (Some (Loc b 8)) 9 (Loc b 48) (Loc b 56).
 Proof.
   destruct (Mem.alloc initial_memory 0 64) as [ma b] eqn:A.
   assert (W : forall ch z, 0 <= z -> z + size_chunk ch <= 64 ->
@@ -130,7 +132,8 @@ Proof.
     - apply Mem.valid_access_freeable_any. eapply Mem.valid_access_alloc_same; eauto. }
   assert (P : writable unitChunk ma (Loc b 0)).
   { apply W; [lia|vm_compute; discriminate|exists 0; ring]. }
-  destruct (store_exists _ _ _ (num 63) P) as [m G]. exists m,b.
+  destruct (store_exists _ _ _ (num 63) P) as [m G]. exists m,b,ma.
+  split; [reflexivity|]. split; [exact G|].
   assert (D : room m (Loc b 8) 0 9).
   { intros i I. eapply store_keeps; [exact G|]. apply (W unitChunk (8 + stride*i)).
     - unfold stride; lia.
@@ -160,4 +163,10 @@ Proof.
     split; [right; right; vm_compute; discriminate|].
     intros d j E J. inversion E; subst. right; right.
     cbn [at_unit off size_chunk]. unfold stride. lia.
+Qed.
+
+Example packed_caller (initial_memory : mem) :
+  exists m b, legal m (Some (Loc b 0)) [63] (Some (Loc b 8)) 9 (Loc b 48) (Loc b 56).
+Proof.
+  destruct (packed_alloc initial_memory) as (m&b&ma&A&G&H). exists m,b; exact H.
 Qed.
