@@ -6458,7 +6458,12 @@ first_significant_code(PCRE2_SPTR code, BOOL skipassert)
       break;
 
     case OP_SKIPZERO:
-      code += 2 + GET(code, 2) + LINK_SIZE;
+      code++;
+      do
+        code += GET(code, 1);
+      while (*code == OP_ALT);
+      PCRE2_ASSERT(*code == OP_KET);
+      code += 1 + LINK_SIZE;
       break;
 
     case OP_COND:

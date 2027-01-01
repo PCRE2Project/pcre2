@@ -9220,4 +9220,28 @@ a)"xI
     a\=getall,allcaptures
     a\=getall,allvector,ovector=4
 
+# A {0} group with multiple branches must be skipped in full by
+# first_significant_code() (not land inside its second branch).
+
+/(|^){0}b/I
+    ab
+    ab\=dfa
+
+/(|.*?k){0}b/I
+    abab
+
+/(|(?=x)){0}[bc]/I
+    b
+
+/(a|b){0}^c/I
+    c
+\= Expect no match
+    ac
+
+/(?(?=a)b|^){0}b/I
+    ab
+
+/(?=(x|a){0}b)\w/I
+    b
+
 # End of testinput2

@@ -25438,6 +25438,58 @@ Callout 1: last capture = 2
  0L a
  1L a
 
+# A {0} group with multiple branches must be skipped in full by
+# first_significant_code() (not land inside its second branch).
+
+/(|^){0}b/I
+Capture group count = 1
+First code unit = 'b'
+Subject length lower bound = 1
+    ab
+ 0: b
+    ab\=dfa
+ 0: b
+
+/(|.*?k){0}b/I
+Capture group count = 1
+First code unit = 'b'
+Subject length lower bound = 1
+    abab
+ 0: b
+
+/(|(?=x)){0}[bc]/I
+Capture group count = 1
+Starting code units: b c
+Subject length lower bound = 1
+    b
+ 0: b
+
+/(a|b){0}^c/I
+Capture group count = 1
+Compile options: <none>
+Overall options: anchored
+First code unit = 'c'
+Subject length lower bound = 1
+    c
+ 0: c
+\= Expect no match
+    ac
+No match
+
+/(?(?=a)b|^){0}b/I
+Capture group count = 0
+First code unit = 'b'
+Subject length lower bound = 1
+    ab
+ 0: b
+
+/(?=(x|a){0}b)\w/I
+Capture group count = 1
+First code unit = 'b'
+Subject length lower bound = 1
+    b
+ 0: b
+
 # End of testinput2
 Error -80: PCRE2_ERROR_BADDATA (unknown error number)
 Error -62: bad serialized data
