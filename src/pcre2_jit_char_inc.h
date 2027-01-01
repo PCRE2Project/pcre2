@@ -1631,8 +1631,11 @@ do_extuni_utf(jit_arguments *args, PCRE2_SPTR cc)
       ricount = 0;
       bptr = prevcc;
 
-      /* bptr is pointing to the left-hand character */
-      while (bptr > start_subject)
+      /* bptr is pointing to the left-hand character. A valid flag is
+      exactly two regional indicators. Look back at most ten, five flags, so
+      ordinary flag sequences stay exact. It also stops a long artificial run
+      from making \X quadratic. */
+      while (ricount < 10 && bptr > start_subject)
       {
         bptr--;
         BACKCHAR(bptr);
@@ -1715,8 +1718,11 @@ do_extuni_utf_invalid(jit_arguments *args, PCRE2_SPTR cc)
       ricount = 0;
       bptr = prevcc;
 
-      /* bptr is pointing to the left-hand character */
-      while (bptr > start_subject)
+      /* bptr is pointing to the left-hand character. A valid flag is
+      exactly two regional indicators. Look back at most ten, five flags, so
+      ordinary flag sequences stay exact. It also stops a long artificial run
+      from making \X quadratic. */
+      while (ricount < 10 && bptr > start_subject)
       {
         GETCHARBACK_INVALID(c, bptr, start_subject, break);
 
@@ -1798,8 +1804,11 @@ do_extuni_no_utf(jit_arguments *args, PCRE2_SPTR cc)
       ricount = 0;
       bptr = cc - 1;
 
-      /* bptr is pointing to the left-hand character */
-      while (bptr > start_subject)
+      /* bptr is pointing to the left-hand character. A valid flag is
+      exactly two regional indicators. Look back at most ten, five flags, so
+      ordinary flag sequences stay exact. It also stops a long artificial run
+      from making \X quadratic. */
+      while (ricount < 10 && bptr > start_subject)
       {
         bptr--;
         c = *bptr;
