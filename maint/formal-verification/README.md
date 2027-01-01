@@ -45,6 +45,9 @@ text**, not a compiled pattern or a match.
     prove both loops and connect the two passes on the portable machines.
 14. [What counts as execution?](14-execution.md). Follow the same contract
     into CompCert and ProofCert, and distinguish a run from all runs.
+15. [Where does C enter Rocq?](15-compcert.md). Follow `pattern[i++]`
+    through three trees, locate the choices made by each library, and
+    prove one statement of the actual export yourself.
 
 Read in order on a first visit. Chapters 1-4 are the original inline
 lessons; use a temporary directory for their examples. Chapters 5-8 are
