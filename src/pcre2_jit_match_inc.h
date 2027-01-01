@@ -71,13 +71,16 @@ jit_machine_stack_exec(jit_arguments *arguments, jit_function executable_func)
 *              Do a JIT pattern match            *
 *************************************************/
 
-/* This function runs a JIT pattern match.
+/* This function runs a JIT pattern match. It is called by pcre2_match(), which
+passes the start of the part of the subject that it has UTF-checked, and by
+pcre2_jit_match().
 
 Arguments:
   code            points to the compiled expression
   subject         points to the subject string
   length          length of subject string (may contain binary zeros)
   start_offset    where to start in the subject string
+  check_subject   pointer to start of validated subject
   options         option bits
   match_data      points to a match_data block
   mcontext        points to a match context
@@ -88,23 +91,12 @@ Returns:          > 0 => success; value is the number of ovector pairs filled
                  < -1 => some kind of unexpected problem
 */
 
-PCRE2_EXP_DEFN int PCRE2_CALL_CONVENTION
-pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
-                PCRE2_SIZE start_offset, uint32_t options, pcre2_match_data *match_data,
-                pcre2_match_context *mcontext)
+#ifdef SUPPORT_JIT
+int
+PRIV(jit_match)(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
+                PCRE2_SIZE start_offset, PCRE2_SPTR check_subject, uint32_t options,
+                pcre2_match_data *match_data, pcre2_match_context *mcontext)
 {
-#ifndef SUPPORT_JIT
-
-  (void)code;
-  (void)subject;
-  (void)length;
-  (void)start_offset;
-  (void)options;
-  (void)mcontext;
-  return match_data->rc = PCRE2_ERROR_JIT_BADOPTION;
-
-#else /* SUPPORT_JIT */
-
   pcre2_real_code *re = (pcre2_real_code *)code;
 
   /* Preconditions on argument values. Callers of the fast path must ensure that they are met. */
@@ -114,6 +106,7 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
   PCRE2_ASSERT(subject != NULL || length == 0);
   PCRE2_ASSERT(length != PCRE2_ZERO_TERMINATED);
   PCRE2_ASSERT(start_offset <= length);
+  PCRE2_ASSERT(check_subject >= subject && check_subject <= subject + start_offset);
   PCRE2_ASSERT((options & ~PUBLIC_JIT_MATCH_OPTIONS) == 0);
 
   /* Preconditions on argument state */
@@ -160,6 +153,7 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
   /* Sanity checks should be handled by pcre2_match. */
   arguments.str = subject + start_offset;
   arguments.begin = subject;
+  arguments.check_begin = check_subject;
   arguments.end = subject + length;
   arguments.match_data = match_data;
   arguments.startchar_ptr = subject;
@@ -235,6 +229,31 @@ pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
 #endif /* defined(__has_feature) */
 
   return match_data->rc;
+}
+#endif /* SUPPORT_JIT */
+
+/* The JIT fast path does no UTF checking, so the whole subject is treated as
+validated. */
+
+PCRE2_EXP_DEFN int PCRE2_CALL_CONVENTION
+pcre2_jit_match(const pcre2_code *code, PCRE2_SPTR subject, PCRE2_SIZE length,
+                PCRE2_SIZE start_offset, uint32_t options, pcre2_match_data *match_data,
+                pcre2_match_context *mcontext)
+{
+#ifndef SUPPORT_JIT
+
+  (void)code;
+  (void)subject;
+  (void)length;
+  (void)start_offset;
+  (void)options;
+  (void)mcontext;
+  return match_data->rc = PCRE2_ERROR_JIT_BADOPTION;
+
+#else /* SUPPORT_JIT */
+
+  return PRIV(jit_match)(code, subject, length, start_offset, subject, options, match_data,
+                         mcontext);
 
 #endif /* SUPPORT_JIT */
 }
