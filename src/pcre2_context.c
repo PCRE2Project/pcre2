@@ -462,6 +462,8 @@ PCRE2_EXP_DEFN int PCRE2_CALL_CONVENTION
 pcre2_set_parens_nest_limit(pcre2_compile_context *ccontext, uint32_t limit)
 {
   PCRE2_ASSERT(ccontext != NULL);
+  if (limit > MAX_PARENS_NEST_LIMIT)
+    return PCRE2_ERROR_BADDATA;
   ccontext->parens_nest_limit = limit;
   return 0;
 }

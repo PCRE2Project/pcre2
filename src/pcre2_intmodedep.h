@@ -259,6 +259,21 @@ could be made-dependent, and be larger for the 32-bit library. */
 #undef LOOKBEHIND_MAX
 #define LOOKBEHIND_MAX 65535
 
+/* Mode-dependent name table limits. The user's config.h can define
+MAX_NAME_SIZE and MAX_NAME_COUNT to larger values, but we do not wish them to
+be so large that subsequent arithmetic could overflow. The name table has up
+to MAX_NAME_COUNT entries, each with a null-terminated name (MAX_NAME_SIZE + 1)
+plus an index (of IMM2_SIZE units). Check that
+CU2BYTES(MAX_NAME_SIZE + 1 + IMM2_SIZE) * MAX_NAME_COUNT is at most 256 MiB,
+without multiplying the configured values. */
+STATIC_ASSERT(0 < MAX_NAME_COUNT && MAX_NAME_COUNT <= 32767,
+              PCRE2_SUFFIX(max_name_count_bounds_));
+STATIC_ASSERT(0 < MAX_NAME_SIZE && MAX_NAME_SIZE <= 32767,
+              PCRE2_SUFFIX(max_name_size_bounds_));
+STATIC_ASSERT(MAX_NAME_COUNT > 0 && MAX_NAME_SIZE + 1u + IMM2_SIZE <=
+                  (1u << 28) / (PCRE2_CODE_UNIT_WIDTH / 8) / MAX_NAME_COUNT,
+              PCRE2_SUFFIX(max_nametable_size_too_large_));
+
 
 /* ----------------- Character-handling macros ----------------- */
 
