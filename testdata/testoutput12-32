@@ -2243,4 +2243,12 @@ No match
     x\x{10428}ab
  1: <\x{10428}Bb|\x{10428}ab>\x{10428}ab
 
+# A parse error must never report an offset that splits a UTF-16 or UTF-32
+# character. The unrecognized character after (? is U+10000, which is a
+# surrogate pair in UTF-16; the offset must be on a character boundary.
+
+/(?𐀀x/utf
+Failed: error 111 at offset 3: unrecognized character after (? or (?-
+        here: (?𐀀 |<--| x
+
 # End of testinput12

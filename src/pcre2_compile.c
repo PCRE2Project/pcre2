@@ -5517,8 +5517,12 @@ parse_regex(PCRE2_SPTR ptr, uint32_t options, uint32_t xoptions, BOOL *has_lookb
               break;
 
             default:
+              /* Back to the start of the unrecognized character, so that
+              FAILED_FORWARD reports the offset after the whole character. */
+
+              ptr--;
               errorcode = ERR11;
-              goto FAILED;
+              goto FAILED_FORWARD;
             }
           }
 

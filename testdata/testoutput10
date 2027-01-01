@@ -2365,4 +2365,20 @@ No match
     x\x{10428}ab
  1: <\x{10428}Bb|\x{10428}Bb|\x{10428}ab>\x{10428}ab
 
+# A parse error must never report an offset that splits a UTF-8 character.
+# The unrecognized character after (? is U+10000 (4 code units) or U+0623
+# (2 code units); the offset must be on the following character boundary.
+
+/(?𐀀x/utf
+Failed: error 111 at offset 6: unrecognized character after (? or (?-
+        here: (?𐀀 |<--| x
+
+/(?أx/utf
+Failed: error 111 at offset 4: unrecognized character after (? or (?-
+        here: (?أ |<--| x
+
+/(?q/utf
+Failed: error 111 at offset 3: unrecognized character after (? or (?-
+        here: (?q |<--|
+
 # End of testinput10
