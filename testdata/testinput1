@@ -4815,6 +4815,12 @@
 /A(*MARK:A)A+(*SKIP:B)(B|Z) | AC(*:B)/x,mark
     AAAC
 
+/^(?!(?=(*THEN)b)a|a)/
+    a
+
+/(c|(?=(*THEN)b)a|)(?1)/
+    aa
+
 /(?(DEFINE)(a..(*:A)))(?1)(*SKIP:A)c/
   aaaac
 
