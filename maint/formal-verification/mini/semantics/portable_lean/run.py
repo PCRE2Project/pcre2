@@ -86,7 +86,7 @@ def fixed_fragments():
 
 
 def generate(work, bits, width):
-    flags = ["-std=c99", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
+    flags = ["-std=c11", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
     source = import_program(bits, width, flags)
     entry, arity, slots = source.functions["pcre2_mini_convert"]
     if arity != 6:

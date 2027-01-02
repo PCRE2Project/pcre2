@@ -1,5 +1,9 @@
 # Learning formal verification with PCRE2
 
+These chapters record experiments in chronological order. For the current
+source allowlist, C11 policy, replay commands and remaining gaps see
+[the living verification guide](../Verification.md).
+
 What should `a?.` match? Try `ab.`, `a/.`, `abx` and `ab.` followed
 by a newline. With `/` as the path separator, only the first should
 match. Now try `a`, a newline and a dot. That should match too.

@@ -121,53 +121,9 @@ MSVC 10/2010. Except for VC6 (which is missing some fundamentals and fails). */
 #define snprintf _snprintf
 #endif
 
-/* When compiling a DLL for Windows, the exported symbols have to be declared
-using some MS magic, as documented here:
-https://learn.microsoft.com/en-us/cpp/build/exporting-from-a-dll-using-declspec-dllexport
+/* Set the export attributes before including the public header. */
 
-In pcre2.h (which is included below), we define only PCRE2_EXP_DECL,
-which is all that is needed for applications (they just import the symbols). To
-compile the library, we use:
-
-  PCRE2_EXP_DECL    for declarations
-  PCRE2_EXP_DEFN    for definitions
-
-The reason for wrapping this in #ifndef PCRE2_EXP_DECL is so that pcre2test,
-which is an application, but needs to import this file in order to "peek" at
-internals, can #include pcre2.h first to get an application's-eye view.
-
-In principle, people compiling for non-Windows, non-Unix-like (i.e. uncommon,
-special-purpose environments) might want to stick other stuff in front of
-exported symbols. That's why, in the non-Windows case, we set PCRE2_EXP_DEFN
-only if it is not already set. */
-
-#if defined __cplusplus
-#error This project uses C99. C++ is not supported.
-#endif
-
-#ifndef PCRE2_EXP_DECL
-#if defined(PCRE2_STATIC)
-#define PCRE2_EXP_DECL extern
-#elif defined(_WIN32)
-#define PCRE2_EXP_DECL extern __declspec(dllexport)
-#else
-#define PCRE2_EXP_DECL extern PCRE2_EXPORT
-#endif
-#endif
-
-#ifndef PCRE2_EXP_DEFN
-#if defined(PCRE2_STATIC)
-#define PCRE2_EXP_DEFN extern
-#elif defined(_WIN32)
-#define PCRE2_EXP_DEFN extern __declspec(dllexport)
-#else
-#define PCRE2_EXP_DEFN extern PCRE2_EXPORT
-#endif
-#endif
-
-/* Include the public PCRE2 header and the definitions of UCP character
-property values. This must follow the setting of PCRE2_EXP_DECL above. */
-
+#include "pcre2_export.h"
 #include "pcre2.h"
 #include "pcre2_ucp.h"
 

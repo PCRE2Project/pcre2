@@ -50,8 +50,9 @@ are not the maintenance cost.
 | Lean 4.37.1 | 210 | 0.72 s | 0.72 s | 517,976 KiB |
 | Isabelle2026 | 196 | 9.43 s | 5.15 s | 1,488,776 KiB |
 
-Shared costs: 170 lines of [C](mini/pcre2_mini_convert.c), 12 of
-[header](mini/pcre2_mini_convert.h), 86 of [examples](mini/test_mini_convert.c)
+Shared costs at the time: 170 lines of [C](../../src/pcre2_mini_convert.c),
+12 of standalone header (since replaced by [pcre2.h](../../src/pcre2.h.in)),
+86 of [examples](mini/test_mini_convert.c)
 and 197 of [driver and importer](mini/check.py). We did not time
 individual authors' thinking or estimate person-months from line counts.
 

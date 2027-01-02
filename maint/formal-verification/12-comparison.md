@@ -63,10 +63,10 @@ paths of the header and specimen:
 ```sh
 trial=$(mktemp -d)
 mkdir -p "$trial/src" "$trial/maint/formal-verification"
-cp src/pcre2.h.generic "$trial/src/"
+cp src/pcre2.h.generic src/pcre2_export.h src/pcre2_mini_convert.c "$trial/src/"
 cp -R maint/formal-verification/mini "$trial/maint/formal-verification/"
 cd "$trial/maint/formal-verification/mini"
-# Edit pcre2_mini_convert.c here. Use a fresh copy for each change.
+# Edit ../../../src/pcre2_mini_convert.c. Use a fresh copy for each change.
 python3 semantics/check.py lean
 ```
 

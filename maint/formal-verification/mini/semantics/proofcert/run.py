@@ -45,7 +45,7 @@ def module(name):
 
 def export(width):
     path = BUILD / f"mini{width}.i"
-    flags = ["-std=c99", "-m64", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", BUILD]
+    flags = ["-std=c11", "-m64", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", BUILD]
     path.write_text(declarations(flags))
     sexp = path.with_suffix(".sexp")
     command(PORT / "tools/csyntax2sexp-rs/target/release/csyntax2sexp-rs", path, "-o", sexp)
@@ -54,6 +54,7 @@ def export(width):
     # Fail if the importer silently selected a different target or unit type.
     checks = f"""
 open CompCert
+abbrev Mini.fn_pcre2_mini_convert := Mini.fn_pcre2_mini_convert_{width}
 example : Archi.ptr64 = true := rfl
 example : Mini.fn_fragment.fnReturn = .Tlong .Unsigned noattr := rfl
 example : (Mini.fn_fragment.fnParams[1]!).2 = .Tint .I{width} .Unsigned noattr := rfl

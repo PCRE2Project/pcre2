@@ -603,6 +603,7 @@ COMMON_SOURCES = \
   src/pcre2_convert.c \
   src/pcre2_dfa_match.c \
   src/pcre2_error.c \
+  src/pcre2_export.h \
   src/pcre2_extuni.c \
   src/pcre2_find_bracket.c \
   src/pcre2_internal.h \
@@ -616,6 +617,7 @@ COMMON_SOURCES = \
   src/pcre2_match.c \
   src/pcre2_match_data.c \
   src/pcre2_match_next.c \
+  src/pcre2_mini_convert.c \
   src/pcre2_newline.c \
   src/pcre2_ord2utf.c \
   src/pcre2_pattern_info.c \

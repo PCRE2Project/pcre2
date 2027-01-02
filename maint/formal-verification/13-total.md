@@ -12,7 +12,7 @@ Was there something in the C or in the provers that made the whole proof
 impossible?* We had stopped at a feasibility experiment. That wasn't a
 technical impossibility. The request now is to carry **all four** routes
 as far as the public contract before judging them, not to pick the most
-promising one and extrapolate. We kept the [C](mini/pcre2_mini_convert.c)
+promising one and extrapolate. We kept the [C](../../src/pcre2_mini_convert.c)
 unchanged, including the postfix increments, scratch array and two scans.
 
 We also agreed on a precise stopping point for **D**. Give a recursive

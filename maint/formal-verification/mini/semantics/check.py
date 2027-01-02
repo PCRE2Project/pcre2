@@ -10,7 +10,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 MINI = HERE.parent
-SOURCE = MINI / "pcre2_mini_convert.c"
+ROOT = MINI.parents[2]
+SOURCE = ROOT / "src/pcre2_mini_convert.c"
 
 
 def units(s):
@@ -44,6 +45,8 @@ def harness(width):
         for j in range(cap or 1):
             yield f"b[{j}] = 99;"
         output = "b" if cap is not None else "((void *)0)"
+        if fn == "pcre2_mini_convert":
+            fn += f"_{width}"
         yield f"if ({fn}(g,{len(g)},{output},{cap or 0},&n,&off) != {rc}) return {i};"
         yield f"if (n != {length} || off != {offset}) return {i};"
         for j, x in enumerate(cells or [99]):
@@ -59,14 +62,45 @@ def command(*args, cwd=None, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
-def declarations(flags):
-    # Keep the preprocessed bodies intact. The unrelated libc declarations
-    # include long double, which the ProofCert exporter does not support.
-    text = command("gcc", *flags, "-E", "-P", SOURCE, capture=True)
-    start = text.index("enum { MINI_OK,")
+def declarations(flags, *, configured=False):
+    # Drop only the exact header prefix. In particular a new definition
+    # before the first helper must not silently disappear from the import.
+    cpp = ["gcc", *flags, "-DHAVE_CONFIG_H" if configured else "-DPCRE2_STATIC", "-E", "-P"]
+    headers = ["-include", "config.h"] if configured else []
+    prefix = command(*cpp, *headers, "-include", "pcre2.h", "-x", "c", os.devnull, capture=True)
+    text = command(*cpp, SOURCE, capture=True)
+    if not text.startswith(prefix):
+        raise ValueError("unexpected declarations or different public header before converter")
     types = re.findall(r"^typedef [^;\n]+ (?:size_t|(?:__)?uint(?:8|16|32)_t|"
-                       r"\*?PCRE2_(?:UCHAR|SPTR)(?:8|16|32));$", text[:start], re.M)
-    return "\n".join([*types, text[start:]])
+                       r"\*?PCRE2_(?:UCHAR|SPTR)(?:8|16|32));$", prefix, re.M)
+    return "\n".join([*types, text[len(prefix):]])
+
+
+def export_csyntax(root, work, name, width):
+    subprocess.run([root / "clightgen", "-csyntax", "-o", name + ".v", "Mini.i"],
+                   cwd=work, check=True)
+    # Leave the exported program intact. Give the shared proofs aliases to
+    # this width's actual identifier and body, not a rewritten C definition.
+    with (work / (name + ".v")).open("a") as out:
+        for prefix in ("_", "f_"):
+            ident = prefix + "pcre2_mini_convert"
+            out.write(f"\nDefinition {ident} := {ident}_{width}.\n")
+
+
+def eva(work, bits, width, flags):
+    path = work / "Examples.i"
+    path.write_text("\n".join([declarations(flags), *harness(width)]) + "\n")
+    # Eva can exit successfully with alarms. Make even a possible invalid
+    # access fatal; also require the example driver's only return to be 0.
+    try:
+        report = command("frama-c", "-machdep", f"x86_{bits}", "-eva", "-eva-slevel", "1000",
+                         "-warn-invalid-pointer", "-warn-signed-overflow", "-unspecified-access",
+                         "-eva-warn-key", "alarm=abort,locals-escaping=abort", path, capture=True)
+    except subprocess.CalledProcessError as error:
+        print(error.stdout, file=sys.stderr)
+        raise
+    if not re.search(r"Values at end of function main:\s+__retres\s+\u2208 \{0\}", report):
+        raise ValueError(f"Eva did not establish the example result:\n{report}")
 
 
 def existing(work, system, bits, width, flags):
@@ -105,7 +139,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     systems = {"compcert": "clight", "proofcert": "proofcert",
                "rocq": "portable_rocq", "lean": "portable_lean"}
-    parser.add_argument("system", choices=(*systems, "all"))
+    parser.add_argument("system", choices=(*systems, "all", "eva"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--export", type=Path, help="retain the example inputs in a new directory")
     mode.add_argument("--proofs", action="store_true",
@@ -113,11 +147,13 @@ def main():
     mode.add_argument("--source", action="store_true",
                       help="run the CompCert source, Clight, arithmetic and order experiments")
     args = parser.parse_args()
+    if args.system == "eva" and (args.proofs or args.export):
+        parser.error("eva checks the example driver, not proofs or exports")
     if args.source:
         if args.system != "compcert":
             parser.error("--source requires compcert")
         subprocess.run([sys.executable, "-B", HERE / "scopes.py"], check=True)
-        for experiment in ("clight", "arithmetic", "order"):
+        for experiment in ("clight", "arithmetic", "order", "portable_rocq"):
             subprocess.run([sys.executable, "-B", HERE / experiment / "run.py"], check=True)
         print("All CompCert experiments passed.")
         return
@@ -136,8 +172,10 @@ def main():
         for system in selected:
             for bits in ([64] if system == "proofcert" else [32, 64]):
                 for width in (8, 16, 32):
-                    flags = ["-std=c99", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
-                    if system in ("compcert", "proofcert"):
+                    flags = ["-std=c11", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
+                    if system == "eva":
+                        eva(work, bits, width, flags)
+                    elif system in ("compcert", "proofcert"):
                         existing(work, system, bits, width, flags)
                     else:
                         from lower import portable

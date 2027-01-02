@@ -44,10 +44,14 @@ cmake-tests
   installed package. The check-interface.py runner builds and runs both static
   and shared consumers and verifies their dynamic library dependencies.
 
+Verification.md
+  Live C11 verification scope, checks, platform profiles, standards survey
+  and open obligations. Start here before changing a verified source file.
+
 formal-verification/README.md
   A tutorial on specifying and verifying pattern conversion, with worked
   examples ranging from glob semantics to C buffer writes. The mini/
-  experiment compares Rocq, Lean and Isabelle on a standalone C converter.
+  experiment compares Rocq, Lean and Isabelle on src/pcre2_mini_convert.c.
   Chapters 16-20 reconstruct CompCert Clight in Rocq and compare source
   checks for arithmetic, expression order and object lifetime. The .c.in
   canaries include deliberately invalid C; import them, never execute them.

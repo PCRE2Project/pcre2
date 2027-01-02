@@ -114,7 +114,7 @@ batch startup looks for Scala sources and bundled components.
 
 [check.py](mini/check.py) is short enough to audit. It copies the real
 generic header into the temporary include directory as `pcre2.h`. For
-each width it runs the preprocessor with `-m32` or `-m64`, `-std=c99`
+each width it runs the preprocessor with `-m32` or `-m64`, `-std=c11`
 and the chosen `PCRE2_CODE_UNIT_WIDTH`. It then recognizes one very
 restricted family of programs. This is **not a general C parser**.
 The exact spelling of GCC's `NULL` and `SIZE_MAX` expansions matters.

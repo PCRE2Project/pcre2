@@ -205,6 +205,11 @@ pcre2_jit_match() ignores the latter since it bypasses all sanity checks). */
 #define PCRE2_CONVERT_GLOB_NO_WILD_SEPARATOR 0x00000030u
 #define PCRE2_CONVERT_GLOB_NO_STARSTAR       0x00000050u
 
+#define PCRE2_MINI_OK        0
+#define PCRE2_MINI_ESCAPE    1
+#define PCRE2_MINI_OVERFLOW  2
+#define PCRE2_MINI_SHORT     3
+
 /* Newline and \R settings, for use in compile contexts. The newline values
 must be kept in step with values set in config.h and both sets must all be
 greater than zero. */
@@ -989,6 +994,11 @@ information. */
   pcre2_converted_pattern_free(PCRE2_UCHAR *converted);                      \
                                                                              \
   PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION                                   \
+  pcre2_mini_convert(PCRE2_SPTR pattern, PCRE2_SIZE length,                  \
+                     PCRE2_UCHAR *buffer, PCRE2_SIZE capacity,               \
+                     PCRE2_SIZE *result_length, PCRE2_SIZE *error_offset);   \
+                                                                             \
+  PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION                                   \
   pcre2_pattern_convert(PCRE2_SPTR pattern, PCRE2_SIZE plength,              \
                         uint32_t options, PCRE2_UCHAR **buffptr,             \
                         PCRE2_SIZE *bufflenptr,                              \
@@ -1128,6 +1138,7 @@ pcre2_compile are called by application code. */
 #define pcre2_match_data_create               PCRE2_SUFFIX(pcre2_match_data_create_)
 #define pcre2_match_data_create_from_pattern  PCRE2_SUFFIX(pcre2_match_data_create_from_pattern_)
 #define pcre2_match_data_free                 PCRE2_SUFFIX(pcre2_match_data_free_)
+#define pcre2_mini_convert                    PCRE2_SUFFIX(pcre2_mini_convert_)
 #define pcre2_next_match                      PCRE2_SUFFIX(pcre2_next_match_)
 #define pcre2_pattern_convert                 PCRE2_SUFFIX(pcre2_pattern_convert_)
 #define pcre2_pattern_info                    PCRE2_SUFFIX(pcre2_pattern_info_)

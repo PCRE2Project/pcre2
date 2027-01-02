@@ -959,6 +959,7 @@ The distribution should contain the files listed below.
   src/pcre2_match.c          )   and some internal functions that they use
   src/pcre2_match_data.c     )
   src/pcre2_match_next.c     )
+  src/pcre2_mini_convert.c   )
   src/pcre2_newline.c        )
   src/pcre2_ord2utf.c        )
   src/pcre2_pattern_info.c   )
@@ -979,6 +980,7 @@ The distribution should contain the files listed below.
   src/pcre2.h.in           template for pcre2.h when built by "configure"
   src/pcre2posix.h         header for the external POSIX wrapper API
   src/pcre2_compile.h      header for internal use
+  src/pcre2_export.h       library export definitions
   src/pcre2_internal.h     header for internal use
   src/pcre2_intmodedep.h   a mode-specific internal header
   src/pcre2_jit_char_inc.h header used by JIT

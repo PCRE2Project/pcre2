@@ -14,7 +14,7 @@ because a character in the source changed.
 That distinction motivated the next experiment. The request was to
 concentrate on Rocq and Lean 4; try an existing C semantics and a small
 one of our own in each; reuse a parser; prefer a disciplined, portable C
-subset when practical. Keep [the same C](mini/pcre2_mini_convert.c)
+subset when practical. Keep [the same C](../../src/pcre2_mini_convert.c)
 as the input. No rewriting the algorithm in a verification language
 and then switching the project to maintain that instead. No need to
 prove anything about a compiler back end.
@@ -100,7 +100,7 @@ yield "pcre2_mini_convert", [63], 8, 3, 8, 1, [99] * 8
 
 Read it aloud. Question mark becomes `\A[^/]\z`, eight units. A
 capacity of eight is **too small**: we owe a terminator. Return
-`MINI_SHORT` (3), report eight units and input offset one, and leave
+`PCRE2_MINI_SHORT` (3), report eight units and input offset one, and leave
 all eight old values alone. This catches the difference between `<`
 and `<=` even when no test ever reads outside an allocated array.
 

@@ -15,7 +15,7 @@ from lower import import_program
 
 
 def generate(work, bits, width):
-    flags = ["-std=c99", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
+    flags = ["-std=c11", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
     p = import_program(bits, width, flags)
     pc, arity, slots = p.functions["pcre2_mini_convert"]
     if arity != 6 or slots != 8:

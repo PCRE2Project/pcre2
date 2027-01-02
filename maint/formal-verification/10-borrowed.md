@@ -89,11 +89,11 @@ The Rust exporter rejected our first `.i` file: `unsupported type
 'long double'`. There is no floating point in the converter. There
 *is* a system header brought in by `pcre2.h` with unrelated declarations.
 
-The runner preprocesses with GCC `-std=c99 -E -P`, the selected
+The runner preprocesses with GCC `-std=c11 -E -P -DPCRE2_STATIC`, the selected
 `-m32` or `-m64` and the real code-unit-width macro. It retains
 `size_t`, the unsigned fixed-width typedef chains and PCRE2 character
-and pointer aliases, then **everything** from the mini status enum
-onward, including the prototype and all four definitions. Finally
+and pointer aliases, then **everything** after the exact preprocessed
+public header prefix, including all four definitions. Finally
 it appends `main`. For example, inspect `mini64x8.i`:
 
 ```c

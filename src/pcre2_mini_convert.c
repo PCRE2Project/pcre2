@@ -14,7 +14,12 @@
    non-character values are data. Lengths always count units, never bytes.
    See the public entry point below for the caller's obligations. */
 
-#include "pcre2_mini_convert.h"
+#if defined HAVE_CONFIG_H && !defined PCRE2_CONFIG_H_IDEMPOTENT_GUARD
+#define PCRE2_CONFIG_H_IDEMPOTENT_GUARD
+#include "config.h"
+#endif
+#include "pcre2_export.h"
+#include "pcre2.h"
 
 enum kind { START, STOP, ONE, MANY, LITERAL };
 
@@ -97,7 +102,7 @@ scan(PCRE2_SPTR pattern, PCRE2_SIZE length, PCRE2_UCHAR *buffer, PCRE2_SIZE limi
   *used = 0;
   *offset = 0;
   if (!append(buffer, limit, used, text, n))
-    return MINI_OVERFLOW;
+    return PCRE2_MINI_OVERFLOW;
 
   PCRE2_SIZE i = 0;
   while (i < length)
@@ -108,7 +113,7 @@ scan(PCRE2_SPTR pattern, PCRE2_SIZE length, PCRE2_UCHAR *buffer, PCRE2_SIZE limi
     if (c == '\\')
     {
       if (i == length)
-        return MINI_ESCAPE;
+        return PCRE2_MINI_ESCAPE;
       c = pattern[i++];
     }
     else if (c == '?')
@@ -118,14 +123,14 @@ scan(PCRE2_SPTR pattern, PCRE2_SIZE length, PCRE2_UCHAR *buffer, PCRE2_SIZE limi
 
     n = fragment(k, c, text);
     if (!append(buffer, limit, used, text, n))
-      return MINI_OVERFLOW;
+      return PCRE2_MINI_OVERFLOW;
   }
 
   *offset = length;
   n = fragment(STOP, 0, text);
   if (!append(buffer, limit, used, text, n))
-    return MINI_OVERFLOW;
-  return MINI_OK;
+    return PCRE2_MINI_OVERFLOW;
+  return PCRE2_MINI_OK;
 }
 
 /* Preconditions:
@@ -136,35 +141,35 @@ scan(PCRE2_SPTR pattern, PCRE2_SIZE length, PCRE2_UCHAR *buffer, PCRE2_SIZE limi
      units, possibly zero. It need not be initialized.
    - All these regions are live, properly aligned and pairwise disjoint.
 
-   Return MINI_OK with the exact text length L, excluding the final zero,
+   Return PCRE2_MINI_OK with the exact text length L, excluding the final zero,
    and offset = length. In writing mode store L units and a zero, leaving
    the rest untouched. In sizing mode capacity is ignored.
 
-   Fail on the first dangling escape (MINI_ESCAPE) or fragment whose
+   Fail on the first dangling escape (PCRE2_MINI_ESCAPE) or fragment whose
    inclusion would make the terminated array too large for size_t in
-   bytes (MINI_OVERFLOW). Offset is the start of that token, or length
+   bytes (PCRE2_MINI_OVERFLOW). Offset is the start of that token, or length
    for the end anchor. Return length zero in either case. Only after a
-   successful scan, report MINI_SHORT for capacity <= L in writing mode,
+   successful scan, report PCRE2_MINI_SHORT for capacity <= L in writing mode,
    returning L and offset = length. No error modifies the caller's buffer.
    No allocation, recursion or external state. */
-int
+PCRE2_EXP_DEFN int PCRE2_CALL_CONVENTION
 pcre2_mini_convert(PCRE2_SPTR pattern, PCRE2_SIZE length, PCRE2_UCHAR *buffer,
                    PCRE2_SIZE capacity, PCRE2_SIZE *result_length, PCRE2_SIZE *error_offset)
 {
   PCRE2_SIZE limit = PCRE2_SIZE_MAX / sizeof(PCRE2_UCHAR) - 1;
   int rc = scan(pattern, length, NULL, limit, result_length, error_offset);
-  if (rc != MINI_OK)
+  if (rc != PCRE2_MINI_OK)
   {
     *result_length = 0;
     return rc;
   }
   if (buffer == NULL)
-    return MINI_OK;
+    return PCRE2_MINI_OK;
   if (capacity <= *result_length)
-    return MINI_SHORT;
+    return PCRE2_MINI_SHORT;
 
   rc = scan(pattern, length, buffer, capacity - 1, result_length, error_offset);
-  if (rc == MINI_OK)
+  if (rc == PCRE2_MINI_OK)
     buffer[*result_length] = 0;
   return rc;
 }

@@ -1,4 +1,4 @@
-#include "pcre2_mini_convert.h"
+#include <pcre2.h>
 
 #include <assert.h>
 #include <limits.h>
@@ -12,7 +12,7 @@ check(PCRE2_SPTR g, PCRE2_SIZE n, PCRE2_SPTR expected, PCRE2_SIZE len)
   PCRE2_UCHAR b[128];
   PCRE2_SIZE used, offset;
   assert(len + 2 <= sizeof(b) / sizeof(b[0]));
-  assert(pcre2_mini_convert(g, n, NULL, 0, &used, &offset) == MINI_OK);
+  assert(pcre2_mini_convert(g, n, NULL, 0, &used, &offset) == PCRE2_MINI_OK);
   assert(used == len && offset == n);
   for (PCRE2_SIZE cap = 0; cap <= len + 2; cap++)
   {
@@ -20,13 +20,13 @@ check(PCRE2_SPTR g, PCRE2_SIZE n, PCRE2_SPTR expected, PCRE2_SIZE len)
       b[i] = 123;
     int rc = pcre2_mini_convert(g, n, b, cap, &used, &offset);
     assert(used == len && offset == n);
-    assert(rc == (cap <= len ? MINI_SHORT : MINI_OK));
-    if (rc == MINI_OK)
+    assert(rc == (cap <= len ? PCRE2_MINI_SHORT : PCRE2_MINI_OK));
+    if (rc == PCRE2_MINI_OK)
     {
       assert(memcmp(b, expected, len * sizeof(*b)) == 0);
       assert(b[len] == 0);
     }
-    for (PCRE2_SIZE i = rc == MINI_OK ? len + 1 : 0; i < len + 2; i++)
+    for (PCRE2_SIZE i = rc == PCRE2_MINI_OK ? len + 1 : 0; i < len + 2; i++)
       assert(b[i] == 123);
   }
 }
@@ -38,7 +38,7 @@ match(PCRE2_SPTR g, PCRE2_SIZE n, PCRE2_SPTR subject, PCRE2_SIZE length, int wan
   PCRE2_UCHAR b[128];
   PCRE2_SIZE used, offset;
   int error;
-  assert(pcre2_mini_convert(g, n, b, 128, &used, &offset) == MINI_OK);
+  assert(pcre2_mini_convert(g, n, b, 128, &used, &offset) == PCRE2_MINI_OK);
   pcre2_code *re = pcre2_compile(b, used, 0, &error, &offset, NULL);
   assert(re != NULL);
   pcre2_match_data *md = pcre2_match_data_create_from_pattern(re, NULL);
@@ -72,7 +72,7 @@ main(void)
   const PCRE2_UCHAR bad[] = { 'a', '*', '\\' };
   PCRE2_SIZE used, offset;
   PCRE2_UCHAR sentinel = 99;
-  assert(pcre2_mini_convert(bad, 3, &sentinel, 1, &used, &offset) == MINI_ESCAPE);
+  assert(pcre2_mini_convert(bad, 3, &sentinel, 1, &used, &offset) == PCRE2_MINI_ESCAPE);
   assert(used == 0 && offset == 2 && sentinel == 99);
 #ifdef WITH_MATCHER
   PCRE2_UCHAR subject[] = { 'x', '\n', '*', '.', '[', ']', '\\' };

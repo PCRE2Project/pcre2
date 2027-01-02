@@ -531,6 +531,7 @@ drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/src
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_dfa_match.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_dftables.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_error.c
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_export.h
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_extuni.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_find_bracket.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_fuzzsupport.c
@@ -546,6 +547,7 @@ drwxr-xr-x tarball-dir/pcre2-SNAPSHOT/src
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_match.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_match_data.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_match_next.c
+-rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_mini_convert.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_newline.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_ord2utf.c
 -rw-r--r-- tarball-dir/pcre2-SNAPSHOT/src/pcre2_pattern_info.c

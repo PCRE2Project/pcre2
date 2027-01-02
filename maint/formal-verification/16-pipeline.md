@@ -3,7 +3,7 @@
 [Contents](README.md) · [Previous: Where does C enter Rocq?](15-compcert.md) · [Next: Discarded arithmetic](17-arithmetic.md)
 
 Imagine a patch that adds one expression statement at the beginning of
-[the converter](mini/pcre2_mini_convert.c):
+[the converter](../../src/pcre2_mini_convert.c):
 
 ```c
 2147483647 + 1;
@@ -37,8 +37,9 @@ python3 -B "$sem/check.py" compcert --source
 ```
 
 This is the combined command for chapters 16–20. It needs Python 3,
-GCC with both sets of headers, Clang for the scope check, and no Lean
-installation. It stops on a failed subprocess. To do just this chapter
+GCC with both sets of headers, Clang for the source and profile checks,
+and no Lean installation. It now also replays portable Rocq. It stops
+on a failed subprocess. To do just this chapter
 and the object proofs, and to keep one layout for inspection:
 
 ```sh

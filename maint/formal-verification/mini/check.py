@@ -90,12 +90,12 @@ def extract(source, bits, width):
     take("static int scan ( input pattern , size_t length , unit * buffer , size_t limit ,")
     take("size_t * used , size_t * offset ) { unit text [ 5 ] ;")
     take("size_t n = fragment ( START , 0 , text ) ; * used = 0 ; * offset = 0 ;")
-    guard = "if ( ! append ( buffer , limit , used , text , n ) ) return MINI_OVERFLOW ;"
+    guard = "if ( ! append ( buffer , limit , used , text , n ) ) return 2 ;"
     take(guard)
     take("size_t i = 0 ; while ( i < length ) { * offset = i ;")
     take("unit c = pattern [ i ++ ] ; enum kind k = LITERAL ; if ( c ==")
     fragments["ESC"] = value()
-    take(") { if ( i == length ) return MINI_ESCAPE ; c = pattern [ i ++ ] ; }")
+    take(") { if ( i == length ) return 1 ; c = pattern [ i ++ ] ; }")
     for k in ("ONE", "MANY"):
         take("else if ( c ==")
         fragments[k + "_TEST"] = value()
@@ -104,17 +104,17 @@ def extract(source, bits, width):
     take(guard)
     take("} * offset = length ; n = fragment ( STOP , 0 , text ) ;")
     take(guard)
-    take("return MINI_OK ; }")
-    take("int pcre2_mini_convert ( input pattern , size_t length , unit * buffer ,")
+    take("return 0 ; }")
+    take(f"extern int pcre2_mini_convert_{width} ( input pattern , size_t length , unit * buffer ,")
     take("size_t capacity , size_t * result_length , size_t * error_offset ) {")
     maximum = "4294967295U" if bits == 32 else "18446744073709551615UL"
     take(f"size_t limit = ( {maximum} ) / sizeof ( unit ) - 1 ;")
     take("int rc = scan ( pattern , length , ( ( void * ) 0 ) , limit , result_length , error_offset ) ;")
-    take("if ( rc != MINI_OK ) { * result_length = 0 ; return rc ; }")
-    take("if ( buffer == ( ( void * ) 0 ) ) return MINI_OK ;")
-    take("if ( capacity <= * result_length ) return MINI_SHORT ;")
+    take("if ( rc != 0 ) { * result_length = 0 ; return rc ; }")
+    take("if ( buffer == ( ( void * ) 0 ) ) return 0 ;")
+    take("if ( capacity <= * result_length ) return 3 ;")
     take("rc = scan ( pattern , length , buffer , capacity - 1 , result_length , error_offset ) ;")
-    take("if ( rc == MINI_OK ) buffer [ * result_length ] = 0 ; return rc ; }")
+    take("if ( rc == 0 ) buffer [ * result_length ] = 0 ; return rc ; }")
     if pos != len(tokens):
         raise ValueError("unrecognized helper code")
     return fragments
@@ -125,19 +125,19 @@ def native(work, build):
     common = None
     for bits in (32, 64):
         for width in (8, 16, 32):
-            flags = [os.getenv("CC", "gcc"), "-std=c99", "-Wall", "-Wextra", "-Werror",
+            flags = [os.getenv("CC", "gcc"), "-std=c11", "-DPCRE2_STATIC", "-Wall", "-Wextra", "-Werror",
                      "-pedantic", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}",
                      f"-DSIZE_BITS={bits}", "-I", work]
-            src = HERE / "pcre2_mini_convert.c"
+            src = HERE.parents[2] / "src/pcre2_mini_convert.c"
             code = run(*flags, "-E", "-P", src, cwd=work, capture=True)
             data = extract(code, bits, width)
             if common is not None and data != common:
                 raise ValueError("helper translation differs across targets")
             common = data
-            libs = []
+            libs = [src]
             if build and bits == 64:
                 libs = ["-DWITH_MATCHER", build / f"libpcre2-{width}.a"]
-            run(*flags, src, HERE / "test_mini_convert.c", *libs, "-o", "test", cwd=work)
+            run(*flags, HERE / "test_mini_convert.c", *libs, "-o", "test", cwd=work)
             runner = [os.environ["RUN32"]] if bits == 32 and "RUN32" in os.environ else []
             run(*runner, "./test", cwd=work)
             print(f"{bits}/{width}: C examples and helper import OK", flush=True)

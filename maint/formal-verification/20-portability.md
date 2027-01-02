@@ -98,9 +98,9 @@ the modular guarantee. See the [C99 draft with corrigenda](https://www.open-std.
 6.2.5p9, 6.5p2 and p5, 6.5.6p8 and 6.2.4p2. For the distinction between
 unsequenced operations and indeterminately sequenced function executions,
 see [C11 N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf),
-5.1.2.3, 6.5p2 and 6.5.2.2p10. The converter is compiled as C99;
-chapter 18 explicitly uses the later sequencing terminology for the
-call examples. We aren't importing an entire ISO edition as an axiom.
+5.1.2.3, 6.5p2 and 6.5.2.2p10. The original experiment used C99;
+[the live verification suite](../Verification.md) now targets C11.
+We aren't importing an entire ISO edition as an axiom.
 
 Try classifying these cases before looking at the last column:
 
@@ -211,7 +211,8 @@ In a disposable copy, add `2147483647 + 1;` immediately before
 `PCRE2_SIZE limit = ...` in the public converter. Don't run that C.
 Use the single-layout `--keep` command in chapter 16. On our 64/8
 run both `Mini.vo` and `Scan.vo` were produced. The first failure
-was `inventory` in `Sites.v`. Look at the new `Sdo` in `Source.v`
+was `inventory` in `Sites.v` (now run before the Clight proof).
+Look at the new `Sdo` in `Source.v`
 and at the proof of `append_failure` for comparison. No change to
 the caller's expected text could have detected the discarded addition.
 

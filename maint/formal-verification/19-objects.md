@@ -11,7 +11,7 @@ only at the allocation containing the structure isn't enough. Nor is
 checking the addresses of the loads and stores: the third example never
 loads through the bad pointer.
 
-There is a similar puzzle in the [mini converter](mini/pcre2_mini_convert.c):
+There is a similar puzzle in the [mini converter](../../src/pcre2_mini_convert.c):
 
 ```c
 PCRE2_UCHAR text[5];

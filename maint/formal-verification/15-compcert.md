@@ -5,7 +5,7 @@
 We have decided to concentrate on Rocq. Lean proved much the same things
 in the experiment; the attraction of Rocq is the body of work on C that
 we can reuse. But what exactly have we acquired? Suppose I show you
-this line of [our scanner](mini/pcre2_mini_convert.c):
+this line of [our scanner](../../src/pcre2_mini_convert.c):
 
 ```c
 PCRE2_UCHAR c = pattern[i++];
@@ -111,7 +111,7 @@ layouts are separate translations. A proof of one translation doesn't
 quantify over the branches removed by `#if`.
 
 Our [declarations function](mini/semantics/check.py) keeps the required
-typedef chains and the text from the mini status enum onwards. The
+typedef chains and all text after the public header prefix. The
 universal proof doesn't add a test `main`. We trust the selection not
 to discard anything relevant. A pragma can matter without introducing
 a name that appears in the function body.

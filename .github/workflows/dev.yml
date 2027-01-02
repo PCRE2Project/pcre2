@@ -11,6 +11,7 @@ on:
         - all
         - canary
         - dragon
+        - ibis
         - puffin
         - dodo
         - passenger
@@ -89,7 +90,7 @@ jobs:
 
       # Empty CMAKE_BUILD_TYPE to set -O options explicitly
       - name: Configure
-        run: cmake $CMAKE_FLAGS -DCMAKE_C_COMPILER=clang -DCMAKE_C_FLAGS="${{ matrix.opt }} $CFLAGS_GCC_STYLE -fsanitize=undefined,address,integer -fno-sanitize-recover=undefined,integer -fno-sanitize=unsigned-integer-overflow,unsigned-shift-base,function" -DCMAKE_BUILD_TYPE= -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2_DEBUG=ON -DPCRE2_SUPPORT_LIBREADLINE=OFF -DPCRE2_SUPPORT_LIBZ=OFF -DPCRE2_SUPPORT_LIBBZ2=OFF -DPCRE2_LINK_SIZE=3 -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -B build
+        run: cmake $CMAKE_FLAGS -DCMAKE_C_COMPILER=clang -DCMAKE_C_FLAGS="${{ matrix.opt }} $CFLAGS_GCC_STYLE -Wcast-function-type-strict -Wpointer-arith -fsanitize=undefined,address,integer -fno-sanitize-recover=undefined,integer -fno-sanitize=unsigned-integer-overflow,unsigned-shift-base,function" -DCMAKE_BUILD_TYPE= -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPCRE2_SUPPORT_JIT=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2_DEBUG=ON -DPCRE2_SUPPORT_LIBREADLINE=OFF -DPCRE2_SUPPORT_LIBZ=OFF -DPCRE2_SUPPORT_LIBBZ2=OFF -DPCRE2_LINK_SIZE=3 -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -B build
 
       - name: Build
         run: cmake --build build -j$(nproc)
@@ -98,6 +99,32 @@ jobs:
         run: |
           ulimit -S -s 49152 # Raise stack limit; ASAN with -O0 is very stack-hungry
           cd build && ctest -j$(nproc) --output-on-failure && (cat ./Testing/Temporary/LastTest.log || true)
+
+  ibis:
+    name: GCC pointer diagnostics and Frama-C Eva
+    runs-on: ubuntu-24.04
+    if: github.event_name != 'workflow_dispatch' || (inputs.job_id == 'all' || inputs.job_id == 'ibis')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y gcc-multilib clang frama-c-base qemu-user
+      - name: Build and test
+        run: |
+          cmake $CMAKE_FLAGS -B build -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE= \
+            -DCMAKE_C_FLAGS="-O2 $CFLAGS_GCC_STYLE -Wdangling-pointer=2 -Wuse-after-free=3 -Warray-bounds=2" \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPCRE2_SUPPORT_JIT=OFF \
+            -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON
+          cmake --build build -j$(nproc)
+          ctest --test-dir build --output-on-failure
+          RUN32=qemu-i386 python3 -B maint/formal-verification/mini/check.py native --build build
+      - name: Check the verification subset and analyze example calls
+        run: |
+          python3 -B maint/formal-verification/mini/semantics/scopes.py
+          python3 -B maint/formal-verification/mini/semantics/check.py eva
 
   puffin:
     # Tests with: GCC, -O3, very latest CMake, libedit

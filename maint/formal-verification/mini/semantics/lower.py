@@ -1,4 +1,4 @@
-"""Lower a small, deliberately strict Clang C99 subset to both stack machines."""
+"""Lower a small, deliberately strict Clang C11 subset to both stack machines."""
 
 import json
 import os
@@ -26,7 +26,7 @@ def pure(node):
 class Lower:
     """Slots are per invocation, assigned by declaration identity, not spelling."""
 
-    def __init__(self, tree, bits, width):
+    def __init__(self, tree, bits, width, *, llp64=False):
         self.code = []
         self.functions = {}
         self.has_scratch = {}
@@ -35,8 +35,10 @@ class Lower:
         self.pointer = f"PCRE2_SPTR{width}"
         self.bytes = width // 8
         self.maximum = 2**bits - 1
-        self.size_type = "unsigned long" if bits == 64 else "unsigned int"
+        self.size_type = "unsigned long long" if llp64 else (
+            "unsigned long" if bits == 64 else "unsigned int")
         self.unit_type = {8: "unsigned char", 16: "unsigned short", 32: "unsigned int"}[width]
+        self.entry = f"pcre2_mini_convert_{width}"
         for node in children(tree):
             body = children(node)
             if node["kind"] == "EnumDecl":
@@ -45,12 +47,15 @@ class Lower:
                     self.enums[member["id"]] = i
             if node["kind"] == "FunctionDecl" and body and body[-1]["kind"] == "CompoundStmt":
                 self.function(node, body[:-1], body[-1])
+        if self.entry not in self.functions:
+            raise ValueError(f"missing definition of {self.entry}")
+        self.functions["pcre2_mini_convert"] = self.functions.pop(self.entry)
 
     def function(self, node, params, body):
         start = len(self.code)
         signature = node["type"]["qualType"]
         demand(signature.startswith(("int (", "size_t (")) and not node.get("variadic"), node)
-        if node["name"] in ("pcre2_mini_convert", "scan"):
+        if node["name"] in (self.entry, "scan"):
             demand(signature == f"int ({self.pointer}, size_t, {self.unit} *, size_t, "
                    "size_t *, size_t *)", node)
         if node["name"] == "append":
@@ -72,6 +77,10 @@ class Lower:
         demand(ty in ("int", "size_t", "enum kind", self.unit, self.pointer,
                       self.unit + " *", "size_t *", self.unit + "[5]"), node)
         demand(not node.get("storageClass"), node)
+        # No local pointer cells. A scratch address can be borrowed by a
+        # direct callee, but cannot be saved across a scope boundary.
+        if node["kind"] == "VarDecl":
+            demand(ty not in (self.pointer, self.unit + " *", "size_t *"), node)
         if ty == "size_t":
             demand(node["type"]["desugaredQualType"] == self.size_type, node)
         if ty == self.unit:
@@ -131,7 +140,7 @@ class Lower:
             if cast == "IntegralCast":
                 ty = node["type"]["qualType"]
                 bound = {self.unit: 2 ** (8 * self.bytes) - 1, "int": 2**31 - 1,
-                         "unsigned int": 2**32 - 1, "unsigned long": self.maximum,
+                         "unsigned int": 2**32 - 1, self.size_type: self.maximum,
                          "size_t": self.maximum, "enum kind": 2**31 - 1}
                 self.emit("fits", bound[ty])
         elif k == "UnaryExprOrTypeTraitExpr":
@@ -232,6 +241,7 @@ class Lower:
         elif k in ("BinaryOperator", "CompoundAssignOperator"):
             lhs, rhs = args
             demand(node["opcode"] in ("=", "+="), node)
+            demand(lhs["type"]["qualType"] in ("size_t", self.unit, "int", "enum kind"), lhs)
             local = lhs["kind"] == "DeclRefExpr"
             if not local:
                 demand(pure(lhs) and pure(rhs), node)
@@ -255,11 +265,15 @@ class Lower:
             demand(False, node)
 
 
+def parse(path, flags):
+    return json.loads(subprocess.check_output(
+        [os.getenv("CLANG", "clang"), *flags, "-DPCRE2_STATIC", "-Werror", "-fsyntax-only",
+         "-Xclang", "-ast-dump=json", path]))
+
+
 def import_program(bits, width, flags):
-    tree = json.loads(subprocess.check_output(
-        [os.getenv("CLANG", "clang"), *flags, "-Werror", "-fsyntax-only", "-Xclang", "-ast-dump=json",
-         HERE.parent / "pcre2_mini_convert.c"]))
-    return Lower(tree, bits, width)
+    from check import SOURCE
+    return Lower(parse(SOURCE, flags), bits, width)
 
 
 def portable(work, system, bits, width, flags, examples):

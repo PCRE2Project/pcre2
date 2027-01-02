@@ -120,6 +120,7 @@ to compile in a 64-bit environment, for example.
     pcre2_match.c
     pcre2_match_data.c
     pcre2_match_next.c
+    pcre2_mini_convert.c
     pcre2_newline.c
     pcre2_ord2utf.c
     pcre2_pattern_info.c

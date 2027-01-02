@@ -31,7 +31,7 @@ We tried two independent ways of certifying order independence:
   the regions to check.
 
 Both pass **all four internal functions** in each export of the
-[mini converter](mini/pcre2_mini_convert.c), including their direct
+[mini converter](../../src/pcre2_mini_convert.c), including their direct
 calls. Both have soundness proofs for the same small **access
 semantics**. This isn't yet an all-orders theorem for `Csem.step`.
 The distinction matters even for `pattern[i++]`.

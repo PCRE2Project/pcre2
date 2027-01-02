@@ -106,8 +106,9 @@ that can pin older compatible releases may rationally choose differently.
 
 ## A specimen we can finish reading
 
-Read [the complete C file](mini/pcre2_mini_convert.c). This is a
-maintainer experiment, not a new public PCRE2 API. The earlier sketch
+Read [the complete C file](../../src/pcre2_mini_convert.c). Originally a
+standalone experiment, it now builds as an experimental public symbol
+in each width, using [the library header](../../src/pcre2.h.in). The earlier sketch
 included bracket classes, range diagnostics and possibly allocation.
 For the comparative pilot we chose the smaller escape-and-copy operation
 and made it into a usable whole converter. Brackets are literal. There
@@ -150,10 +151,10 @@ int pcre2_mini_convert(PCRE2_SPTR pattern, PCRE2_SIZE length,
 ```
 
 Take `*.c`. The output has 2 + 5 + 2 + 1 + 2 = 12 units. A query
-returns 12. A capacity of 12 returns `MINI_SHORT`, length 12 and offset
+returns 12. A capacity of 12 returns `PCRE2_MINI_SHORT`, length 12 and offset
 3, without changing any destination cell. Capacity 13 succeeds. Now
 try a lone final backslash with capacity zero: the sizing pass catches
-`MINI_ESCAPE` before capacity is considered. This differs intentionally
+`PCRE2_MINI_ESCAPE` before capacity is considered. This differs intentionally
 from the library converter's interface. In particular the two output
 cells have distinct jobs.
 

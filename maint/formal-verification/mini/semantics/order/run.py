@@ -11,7 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 MINI = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent))
-from check import declarations
+from check import declarations, export_csyntax
 
 
 def check(work, bits, width):
@@ -21,12 +21,11 @@ def check(work, bits, width):
     if "arch=x86" not in config or f"model={model}" not in config:
         raise ValueError(f"expected CompCert x86_{bits} in {root}")
     shutil.copyfile(MINI.parents[2] / "src/pcre2.h.generic", work / "pcre2.h")
-    flags = ["-std=c99", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
+    flags = ["-std=c11", f"-m{bits}", f"-DPCRE2_CODE_UNIT_WIDTH={width}", "-I", work]
     (work / "Mini.i").write_text(declarations(flags))
     shutil.copyfile(HERE / "canaries.c.in", work / "Canary.i")
-    for name in ("Mini", "Canary"):
-        subprocess.run([root / "clightgen", "-csyntax", name + ".i"],
-                       cwd=work, check=True)
+    export_csyntax(root, work, "Mini", width)
+    subprocess.run([root / "clightgen", "-csyntax", "Canary.i"], cwd=work, check=True)
     chunk = {8: "Mint8unsigned", 16: "Mint16unsigned", 32: "Mint32"}[width]
     with (work / "Mini.v").open("a") as out:
         out.write(f"\nDefinition unitChunk := {chunk}.\n")

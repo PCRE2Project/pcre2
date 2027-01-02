@@ -47,6 +47,7 @@ cc_library(
     name = "pcre2_internal_headers",
     hdrs = [
         "src/pcre2_compile.h",
+        "src/pcre2_export.h",
         "src/pcre2_internal.h",
         "src/pcre2_intmodedep.h",
         "src/pcre2_jit_match_inc.h",
@@ -82,6 +83,7 @@ cc_library(
         "src/pcre2_match.c",
         "src/pcre2_match_data.c",
         "src/pcre2_match_next.c",
+        "src/pcre2_mini_convert.c",
         "src/pcre2_newline.c",
         "src/pcre2_ord2utf.c",
         "src/pcre2_pattern_info.c",
