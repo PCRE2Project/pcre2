@@ -4465,6 +4465,15 @@
 \= Expect no match 
     X\n 
 
+# DOLLAR_ENDONLY is ignored in multiline mode
+
+/a$/multiline,dollar_endonly
+    a\nb
+
+/a$/dollar_endonly
+\= Expect no match
+    a\n
+
 /X$/
     X
     X\n 

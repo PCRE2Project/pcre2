@@ -1196,7 +1196,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             could_continue = TRUE;
           }
-          else if (clen == 0 || ((mb->poptions & PCRE2_DOLLAR_ENDONLY) == 0 && IS_NEWLINE(ptr)))
+          else if (clen == 0 || IS_NEWLINE(ptr))
           {
             ADD_ACTIVE(state_offset + 1, 0);
           }
