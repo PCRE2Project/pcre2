@@ -3943,20 +3943,10 @@ do_search_mark(sljit_sw *current, PCRE2_SPTR skip_arg)
 {
   while (current != NULL)
   {
-    switch (current[1])
-    {
-    case type_then_trap:
-      break;
+    SLJIT_ASSERT(current[1] == type_mark || (current[1] & type_then_trap) != 0);
 
-    case type_mark:
-      if (PRIV(strcmp)(skip_arg, (PCRE2_SPTR)current[2]) == 0)
-        return current[3];
-      break;
-
-    default:
-      SLJIT_UNREACHABLE();
-      break;
-    }
+    if (current[1] == type_mark && PRIV(strcmp)(skip_arg, (PCRE2_SPTR)current[2]) == 0)
+      return current[3];
 
     SLJIT_ASSERT(current[0] == 0 || current < (sljit_sw *)current[0]);
     current = (sljit_sw *)current[0];
@@ -12585,6 +12575,21 @@ compile_control_verb_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtr
 
 static PCRE2_UCHAR then_trap_opcode[1] = { OP_THEN_TRAP };
 
+/* Loads type_then_trap combined with the current recursion level. */
+static SLJIT_INLINE void
+get_then_trap_type(compiler_common *common, int reg)
+{
+  DEFINE_COMPILER;
+
+  SLJIT_COMPILE_ASSERT(type_then_trap < sizeof(sljit_sw), then_trap_type_must_fit_in_alignment);
+
+  if (common->recursive_head_ptr != 0)
+    OP2(SLJIT_OR, reg, 0, SLJIT_MEM1(SLJIT_SP), common->recursive_head_ptr, SLJIT_IMM,
+        type_then_trap);
+  else
+    OP1(SLJIT_MOV, reg, 0, SLJIT_IMM, type_then_trap);
+}
+
 static SLJIT_INLINE void
 compile_then_trap_matchingpath(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPTR ccend,
                                backtrack_common *parent)
@@ -12613,8 +12618,9 @@ compile_then_trap_matchingpath(compiler_common *common, PCRE2_SPTR cc, PCRE2_SPT
     OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr, STACK_TOP, 0);
   OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(size - 1), SLJIT_IMM,
       BACKTRACK_AS(then_trap_backtrack)->start);
-  OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(size - 2), SLJIT_IMM, type_then_trap);
   OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(size - 3), TMP2, 0);
+  get_then_trap_type(common, TMP2);
+  OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(size - 2), TMP2, 0);
 
   size = BACKTRACK_AS(then_trap_backtrack)->framesize;
   if (size >= 0)
@@ -14039,7 +14045,7 @@ compile_control_verb_backtrackingpath(compiler_common *common, struct backtrack_
       SLJIT_ASSERT(common->control_head_ptr != 0);
 
       OP1(SLJIT_MOV, STACK_TOP, 0, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr);
-      OP1(SLJIT_MOV, TMP1, 0, SLJIT_IMM, type_then_trap);
+      get_then_trap_type(common, TMP1);
       OP1(SLJIT_MOV, TMP2, 0, SLJIT_IMM, common->then_trap->start);
       jump = JUMP(SLJIT_JUMP);
 
@@ -14913,7 +14919,11 @@ jit_compile(pcre2_code *code, sljit_u32 mode)
   if (common->mark_ptr != 0)
     OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->mark_ptr, SLJIT_IMM, 0);
   if (common->control_head_ptr != 0)
+  {
     OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->control_head_ptr, SLJIT_IMM, 0);
+    if (common->recursive_head_ptr != 0)
+      OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), common->recursive_head_ptr, SLJIT_IMM, 0);
+  }
 
   /* Main part of the matching */
   if ((re->overall_options & PCRE2_ANCHORED) == 0)

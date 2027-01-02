@@ -7760,6 +7760,11 @@ No match
   a
 No match
 
+/(.(?1)(*THEN)|)(?1)b/
+    ba
+ 0: b
+ 1: 
+
 # COMMIT at the start of a pattern should act like an anchor. Again, however,
 # we need the complication for Perl.
 
