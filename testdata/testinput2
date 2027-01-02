@@ -5656,6 +5656,16 @@ a)"xI
 /a(*ACCEPT)x|aa/endanchored
     aaa
 
+/(?(DEFINE)(a(*ACCEPT)))(?1)?b*/endanchored
+    a
+    b
+    c
+
+/(?(DEFINE)(a(*ACCEPT)))(?1)b*/endanchored
+    ab
+\= Expect no match
+    ac
+
 /a+?(*THEN)/endanchored
     aa
     aaaa

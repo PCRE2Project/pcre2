@@ -350,6 +350,15 @@ Failed: error -46: JIT stack limit reached
 \= Expect JIT stack limit reached
     aaaabcde
 Failed: error -46: JIT stack limit reached
+
+#if unicode
+
+/|(?0)./endanchored,match_invalid_utf
+\= Expect JIT stack limit reached
+    ab\x{df00}c
+Failed: error -46: JIT stack limit reached
+
+#endif
     
 # Invalid options disable JIT when called via pcre2_match(), causing the
 # match to happen via the interpreter. pcre2_jit_match() does not support them,
@@ -361,6 +370,17 @@ Failed: error -46: JIT stack limit reached
 \= Expect no match
     fail abcd\=anchored 
 No match
+
+#if unicode
+
+/ab/match_invalid_utf
+    \x{df00}ab\=endanchored
+ 0: ab
+\= Expect no match
+    ab\x{df00}cde\=endanchored
+No match
+
+#endif
     
 /abcd/jitfast
 \= Expect error

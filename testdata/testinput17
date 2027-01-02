@@ -188,6 +188,14 @@
 /(?(R)a*(?1)|((?R))b)/
 \= Expect JIT stack limit reached
     aaaabcde
+
+#if unicode
+
+/|(?0)./endanchored,match_invalid_utf
+\= Expect JIT stack limit reached
+    ab\x{df00}c
+
+#endif
     
 # Invalid options disable JIT when called via pcre2_match(), causing the
 # match to happen via the interpreter. pcre2_jit_match() does not support them,
@@ -197,6 +205,15 @@
     abcd\=anchored
 \= Expect no match
     fail abcd\=anchored 
+
+#if unicode
+
+/ab/match_invalid_utf
+    \x{df00}ab\=endanchored
+\= Expect no match
+    ab\x{df00}cde\=endanchored
+
+#endif
     
 /abcd/jitfast
 \= Expect error

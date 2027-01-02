@@ -927,4 +927,26 @@
     x\x{e9}ab
     x\x{10428}ab
 
+# PCRE2_ENDANCHORED requires the match to end at the end of the whole subject,
+# not at the end of a valid UTF fragment.
+
+/ab/endanchored,match_invalid_utf,aftertext
+    ab\x80ab
+\= Expect no match
+    ab\x80cde
+
+/ab/match_invalid_utf
+    \x80ab\=endanchored
+\= Expect no match
+    ab\x80cde\=endanchored
+
+/ab|a(*ACCEPT)/endanchored,match_invalid_utf,aftertext
+    ab\x80a
+\= Expect no match
+    a\x80
+
+/|(?0)./match_invalid_utf
+    ab\x80c\=endanchored
+    ab\ncd\=endanchored
+
 # End of testinput10
