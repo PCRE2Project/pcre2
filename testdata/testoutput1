@@ -11296,6 +11296,32 @@ No match
   aaa
 No match
 
+/((aa)|a){2,}+/
+    aa
+ 0: aa
+ 1: a
+\= Expect no match
+    a
+No match
+
+/((aa)|a|(?=b)){2,}+/
+    ab
+ 0: a
+ 1: 
+    aa
+ 0: aa
+ 1: a
+
+/(aa(*MARK:first)|a){2,}+/
+    aa
+ 0: aa
+ 1: a
+
+/(?|(aa|a)|(a(x)?)*+b){2}/
+    aa
+ 0: aa
+ 1: a
+
 # --------------
 
 # End of testinput1 

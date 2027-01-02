@@ -11341,12 +11341,10 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
   }
   else
   {
-    stacksize = framesize + 1;
+    stacksize = framesize + 2;
     if (!zero)
       stacksize++;
     if (needs_control_head)
-      stacksize++;
-    if (offset == 0)
       stacksize++;
     BACKTRACK_AS(bracketpos_backtrack)->stacksize = stacksize;
 
@@ -11370,15 +11368,12 @@ compile_bracketpos_matchingpath(compiler_common *common, PCRE2_SPTR cc, backtrac
       stack++;
     }
 
-    if (offset == 0)
-    {
-      OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack), STR_PTR, 0);
-      stack++;
-    }
-
-    OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack), TMP1, 0);
+    if (offset != 0)
+      OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(SLJIT_SP), cbraprivptr);
+    OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack + 1), TMP1, 0);
+    OP1(SLJIT_MOV, SLJIT_MEM1(STACK_TOP), STACK(stack), (offset == 0) ? STR_PTR : TMP2, 0);
     init_frame(common, cc, NULL, stacksize - 1, stacksize - framesize);
-    stack -= 1 + (offset == 0);
+    stack--;
   }
 
   if (offset != 0)
@@ -13940,16 +13935,14 @@ compile_bracketpos_backtrackingpath(compiler_common *common, struct backtrack_co
   DEFINE_COMPILER;
   int offset = 0;
   struct sljit_jump *jump;
-  PCRE2_SPTR cc;
+  PCRE2_SPTR cc = current->cc;
+
+  if (*cc == OP_BRAPOSZERO)
+    cc++;
 
   /* No retry on backtrack, just drop everything. */
   if (CURRENT_AS(bracketpos_backtrack)->framesize < 0)
   {
-    cc = current->cc;
-
-    if (*cc == OP_BRAPOSZERO)
-      cc++;
-
     if (*cc == OP_CBRAPOS || *cc == OP_SCBRAPOS)
     {
       offset = (GET2(cc, 1 + LINK_SIZE)) << 1;
@@ -13987,8 +13980,18 @@ compile_bracketpos_backtrackingpath(compiler_common *common, struct backtrack_co
     JUMPHERE(jump);
   }
 
+  if (*cc == OP_CBRAPOS || *cc == OP_SCBRAPOS)
+  {
+    offset = GET2(cc, 1 + LINK_SIZE);
+    OP1(SLJIT_MOV, TMP1, 0, SLJIT_MEM1(STACK_TOP),
+        STACK(-CURRENT_AS(bracketpos_backtrack)->framesize - 2));
+  }
+  OP1(SLJIT_MOV, TMP2, 0, SLJIT_MEM1(STACK_TOP),
+      STACK(-CURRENT_AS(bracketpos_backtrack)->framesize - 1));
+  if (offset != 0)
+    OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), OVECTOR_PRIV(offset), TMP1, 0);
   OP1(SLJIT_MOV, SLJIT_MEM1(SLJIT_SP), CURRENT_AS(bracketpos_backtrack)->private_data_ptr,
-      SLJIT_MEM1(STACK_TOP), STACK(-CURRENT_AS(bracketpos_backtrack)->framesize - 1));
+      TMP2, 0);
 }
 
 static SLJIT_INLINE void

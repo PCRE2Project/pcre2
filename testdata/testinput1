@@ -7209,6 +7209,21 @@ $/x
   s
   aaa
 
+/((aa)|a){2,}+/
+    aa
+\= Expect no match
+    a
+
+/((aa)|a|(?=b)){2,}+/
+    ab
+    aa
+
+/(aa(*MARK:first)|a){2,}+/
+    aa
+
+/(?|(aa|a)|(a(x)?)*+b){2}/
+    aa
+
 # --------------
 
 # End of testinput1 
