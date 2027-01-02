@@ -5534,4 +5534,22 @@
     x\=ps
     x\=ph
 
+# \G in nested DFA matches must refer to the start of the whole match.
+
+/a(?=\G)/
+    a
+    a\=dfa
+
+/a(?!\G)/
+    a
+    a\=dfa
+
+/(?<=\G\d{3})\d/g
+    1234567890123
+    1234567890123\=dfa
+
+/(?=\G)a/
+    ba
+    ba\=offset=1
+
 # End of testinput6

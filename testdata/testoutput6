@@ -8703,4 +8703,34 @@ Partial match: x
     x\=ph
 Partial match: x
 
+# \G in nested DFA matches must refer to the start of the whole match.
+
+/a(?=\G)/
+    a
+No match
+    a\=dfa
+No match
+
+/a(?!\G)/
+    a
+ 0: a
+    a\=dfa
+ 0: a
+
+/(?<=\G\d{3})\d/g
+    1234567890123
+ 0: 4
+ 0: 8
+ 0: 2
+    1234567890123\=dfa
+ 0: 4
+ 0: 8
+ 0: 2
+
+/(?=\G)a/
+    ba
+No match
+    ba\=offset=1
+ 0: a
+
 # End of testinput6
