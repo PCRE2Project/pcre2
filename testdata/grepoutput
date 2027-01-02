@@ -1056,27 +1056,27 @@ end
 RC=0
 ---------------------------- Test 136 -----------------------------
 pcre2grep: Malformed number "1MK" after -m
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Malformed number "1MK" after --max-count
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Malformed number "" after -m
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Malformed number "K" after --max-count
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Malformed number "M" after --only-matching
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Malformed number " " after --buffer-size
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 ---------------------------- Test 137 -----------------------------
@@ -1217,7 +1217,7 @@ RC=0
 A123B
 fox jumps
 RC=0
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 ---------------------------- Test 147 -----------------------------
@@ -1234,19 +1234,19 @@ E123F
 RC=0
 ---------------------------- Test 148 -----------------------------
 pcre2grep: Unknown option --nonexist
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Unknown option letter '-' in "-n-n-bad"
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Data missing after --context
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Cannot mix --only-matching, --output, --file-offsets and/or --line-offsets
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Unknown colour setting "badvalue"
@@ -1271,7 +1271,7 @@ RC=2
 Binary file ./testdata/grepbinary matches
 RC=0
 pcre2grep: unknown value "wrong" for binary-files
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 ---------------------------- Test 150 -----------------------------
@@ -1368,31 +1368,31 @@ RC=0
 RC=0
 ---------------------------- Test 162 -----------------------------
 pcre2grep: Out-of-range number "3000000000" after --only-matching
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Out-of-range number "4294967295" after -o
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Out-of-range number "2147483648" after --max-count
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Out-of-range number "4294967296" after --om-capture
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Out-of-range number "18446744073709551617" after --buffer-size
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Out-of-range number "18446744073709551616M" after --max-buffer-size
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pcre2grep: Out-of-range number "18446744073709551615" after --buffer-size
-Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrstuUVvwxZ] [long options] [pattern] [files]
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
 Type "pcre2grep --help" for more information and the long options.
 RC=2
 pattern
@@ -1415,4 +1415,58 @@ RC=1
 pcre2grep: line 2 of file (standard input) is too long for the internal buffer
 pcre2grep: the maximum buffer size is 4
 pcre2grep: use the --max-buffer-size option to change it
+RC=2
+---------------------------- Test 164 -----------------------------
+      9:		match one
+     10:	  match two
+     14:	match three
+RC=0
+testtemp1grep-      8-	before
+testtemp1grep:      9:		match one
+testtemp1grep:     10:	  match two
+testtemp1grep-     11-	after
+--
+testtemp1grep-     13-	before again
+testtemp1grep:     14:	match three
+testtemp1grep-     15-	end
+RC=0
+	match one
+  match two
+match three
+RC=0
+testtemp1grep:	match
+testtemp1grep:	match
+testtemp1grep:	match
+RC=0
+      9:	match
+     10:	match
+     14:	match
+RC=0
+9:1,5
+10:2,5
+14:0,5
+RC=0
+testtemp1grep:3
+RC=0
+testtemp1grep
+RC=0
+testtemp1grep@      9:		match one
+testtemp1grep@     10:	  match two
+testtemp1grep@     14:	match three
+RC=0
+      1:	[1;31maa[0m
+RC=0
+testtemp1grep:1:0,2
+RC=0
+1:0,5
+RC=0
+aa
+bb
+RC=0
+1:aa
+bb
+RC=0
+pcre2grep: Cannot combine --initial-tab, --line-number and --multiline
+Usage: pcre2grep [-AaBCcDdEeFfHhIilLMmNnOoPqrsTtuUVvwxZ] [long options] [pattern] [files]
+Type "pcre2grep --help" for more information and the long options.
 RC=2

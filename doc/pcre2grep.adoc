@@ -775,6 +775,16 @@ Suppress error messages about non-existent or unreadable files. Such files are
 quietly skipped. However, the return code is still 2, even if matches were
 found in other files.
 
+`-T`, `--initial-tab`::
+When outputting text preceded by a file name or line number, insert a tab
+after the prefixes so that the text begins at a tab stop. If line numbers
+are output, right-align them in a field at least seven characters wide.
+Very long line numbers may move the text to a later tab stop. Alignment
+may differ between files with different length file names. There is no
+effect when no prefix is printed, or for output consisting only of file
+names, counts, or offsets. Combining `-T` with both `-n` and `-M` is an
+error: continuation lines in a multiline match have no line-number prefix.
+
 `-t`, `--total-count`::
 This option is useful when scanning more than one file. If used on its own,
 `-t` suppresses all output except for a grand total number of matching
@@ -886,6 +896,9 @@ for GNU `grep`, but in `pcre2grep` it is a regular expression to which
 the `-i` option applies. If both the `-c` and `-l` options are
 given, GNU grep lists only file names, without counts, but `pcre2grep`
 gives the counts as well.
+
+Unlike GNU `grep`'s `-T`, `pcre2grep`'s `-T` uses a fixed minimum width
+for line numbers instead of choosing a width based on the input.
 
 == Options with data
 

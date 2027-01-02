@@ -1031,6 +1031,40 @@ $valgrind $vjs "$pcre2grep" $pcre2grep_opts -t --buffer-size=4 --max-buffer-size
 echo "RC=$?" >>testtrygrep
 
 
+echo "---------------------------- Test 164 -----------------------------" >>testtrygrep
+printf 'zero\none\ntwo\nthree\nfour\nfive\nsix\nbefore\n\tmatch one\n  match two\nafter\ngap\nbefore again\nmatch three\nend' >testtemp1grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -Tn match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts --initial-tab -HnC1 match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -T match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -THo match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -Tn --output '$0' match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -Tn --line-offsets match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -TncH match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -Tnl match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+run_null_translated $valgrind $vjs "$pcre2grep" $pcre2grep_opts -THZn match testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+printf 'aa\nbb\n' >testtemp1grep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -Tn --colour=always aa testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -THn --file-offsets aa testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -TM --line-offsets 'aa\nbb' testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -TM 'aa\nbb' testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -Mn 'aa\nbb' testtemp1grep >>testtrygrep
+echo "RC=$?" >>testtrygrep
+$valgrind $vjs "$pcre2grep" $pcre2grep_opts -TnM 'aa\nbb' testtemp1grep >>testtrygrep 2>&1
+echo "RC=$?" >>testtrygrep
+
 # Now compare the results.
 
 $cf "$srcdir/testdata/grepoutput" testtrygrep
