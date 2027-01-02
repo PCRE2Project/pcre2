@@ -9914,6 +9914,54 @@ Arguments:
 Returns:     the fixed first code unit, or 0 with REQ_NONE in flags
 */
 
+
+/* Return the other case of a code unit, using the same rules as the
+first/required code unit handling below. */
+
+static uint32_t
+other_case_cu(uint32_t c, const uint8_t *fcc, BOOL utf, BOOL ucp)
+{
+  if (c < 128 || (!utf && !ucp && c < 255))
+    return fcc[c];
+
+#ifdef SUPPORT_UNICODE
+#if PCRE2_CODE_UNIT_WIDTH == 8
+  if (ucp && !utf && c < 256)
+    return UCD_OTHERCASE(c);
+#else
+  if ((utf || ucp) && c <= MAX_UTF_CODE_POINT)
+    return UCD_OTHERCASE(c);
+#endif
+#endif
+  return c;
+}
+
+
+/* Return TRUE if two code units can match the same character when matched
+caselessly. Characters with more than one other case are treated conservatively
+as matching, which at worst disables an optimization. */
+
+static BOOL
+caseless_equal_cu(uint32_t a, uint32_t b, const uint8_t *fcc, BOOL utf, BOOL ucp)
+{
+  if (a == b) return TRUE;
+  if (other_case_cu(a, fcc, utf, ucp) == b) return TRUE;
+  if (other_case_cu(b, fcc, utf, ucp) == a) return TRUE;
+
+#ifdef SUPPORT_UNICODE
+#if PCRE2_CODE_UNIT_WIDTH == 8
+  if (ucp && !utf && a < 256 && b < 256 &&
+      (UCD_CASESET(a) != 0 || UCD_CASESET(b) != 0))
+    return TRUE;
+#else
+  if ((utf || ucp) && a <= MAX_UTF_CODE_POINT && b <= MAX_UTF_CODE_POINT &&
+      (UCD_CASESET(a) != 0 || UCD_CASESET(b) != 0))
+    return TRUE;
+#endif
+#endif
+  return FALSE;
+}
+
 static uint32_t
 find_firstassertedcu(PCRE2_SPTR code, uint32_t *flags, uint32_t inassert)
 {
@@ -11957,7 +12005,10 @@ pcre2_compile(PCRE2_SPTR pattern, PCRE2_SIZE patlen, uint32_t options, int *erro
        * For that example, if we set both firstcu and reqcu to 'a', it would mean
        * the subject string needs to be at least 2 characters long, which is wrong.
        * With more analysis, we would be able to set firstcu in more cases. */
-      if (assertedcuflags < REQ_NONE && assertedcu != reqcu)
+      if (assertedcuflags < REQ_NONE && assertedcu != reqcu &&
+          !(reqcuflags < REQ_NONE &&
+            ((assertedcuflags | reqcuflags) & REQ_CASELESS) != 0 &&
+            caseless_equal_cu(assertedcu, reqcu, cb.fcc, utf, ucp)))
       {
         firstcu = assertedcu;
         firstcuflags = assertedcuflags;

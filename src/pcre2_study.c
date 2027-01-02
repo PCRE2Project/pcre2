@@ -59,6 +59,59 @@ collecting data (e.g. minimum matching length). */
 
 enum { SSB_FAIL, SSB_DONE, SSB_CONTINUE, SSB_UNKNOWN, SSB_TOODEEP };
 
+/* Return the other case of a code unit, using the same rules as the
+first/required code unit handling in pcre2_compile.c. */
+
+static uint32_t
+study_other_case_cu(uint32_t c, BOOL utf, BOOL ucp, const uint8_t *tables)
+{
+  if (c < 128 || (!utf && !ucp && c < 255))
+    return TABLE_GET(c, tables + fcc_offset, c);
+
+#ifdef SUPPORT_UNICODE
+#if PCRE2_CODE_UNIT_WIDTH == 8
+  if (ucp && !utf && c < 256)
+    return UCD_OTHERCASE(c);
+#else
+  if ((utf || ucp) && c <= MAX_UTF_CODE_POINT)
+    return UCD_OTHERCASE(c);
+#endif
+#endif
+  return c;
+}
+
+
+/* Return TRUE if a caseless code unit can match one of the start characters.
+Characters with more than one other case are treated conservatively, which at
+worst disables an optimization. */
+
+static BOOL
+study_caseless_overlap(uint32_t c, int a, int b, BOOL utf, BOOL ucp,
+  const uint8_t *tables)
+{
+  if (study_other_case_cu(c, utf, ucp, tables) == (uint32_t)a ||
+      (b >= 0 && study_other_case_cu(c, utf, ucp, tables) == (uint32_t)b))
+    return TRUE;
+
+#ifdef SUPPORT_UNICODE
+#if PCRE2_CODE_UNIT_WIDTH == 8
+  if (ucp && !utf && c < 256 && a < 256 && (b < 0 || b < 256) &&
+      (UCD_CASESET(c) != 0 || UCD_CASESET(a) != 0 ||
+       (b >= 0 && UCD_CASESET(b) != 0)))
+    return TRUE;
+#else
+  if ((utf || ucp) && c <= MAX_UTF_CODE_POINT && a <= (int)MAX_UTF_CODE_POINT &&
+      (b < 0 || b <= (int)MAX_UTF_CODE_POINT) &&
+      (UCD_CASESET(c) != 0 || UCD_CASESET(a) != 0 ||
+       (b >= 0 && UCD_CASESET(b) != 0)))
+    return TRUE;
+#endif
+#endif
+  return FALSE;
+}
+
+
+
 
 /*************************************************
 *   Find the minimum subject length for a group  *
@@ -2164,7 +2217,10 @@ PRIV(study)(pcre2_real_code *re)
       if (a >= 0)
       {
         if ((re->flags & PCRE2_LASTSET) &&
-            (re->last_codeunit == (uint32_t)a || (b >= 0 && re->last_codeunit == (uint32_t)b)))
+            (re->last_codeunit == (uint32_t)a ||
+             (b >= 0 && re->last_codeunit == (uint32_t)b) ||
+             (((re->flags & PCRE2_LASTCASELESS) != 0) &&
+              study_caseless_overlap(re->last_codeunit, a, b, utf, ucp, re->tables))))
         {
           re->flags &= ~(PCRE2_LASTSET | PCRE2_LASTCASELESS);
           re->last_codeunit = 0;
