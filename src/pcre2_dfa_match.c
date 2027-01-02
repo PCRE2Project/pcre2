@@ -3199,7 +3199,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           rc = internal_dfa_match(mb,                                // static match data
                                   code,                              // this subexpression's code
                                   ptr,                               // where we currently are
-                                  (PCRE2_SIZE)(ptr - start_subject), // start offset
+                                  start_offset,                       // start offset
                                   local_offsets,                     // offset vector
                                   RWS_OVEC_OSIZE / OVEC_UNIT,        // size of same
                                   local_workspace,                   // workspace vector
@@ -3314,7 +3314,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
             rc = internal_dfa_match(mb,                                // fixed match data
                                     asscode,                           // this subexpression's code
                                     ptr,                               // where we currently are
-                                    (PCRE2_SIZE)(ptr - start_subject), // start offset
+                                    start_offset,                       // start offset
                                     local_offsets,                     // offset vector
                                     RWS_OVEC_OSIZE / OVEC_UNIT,        // size of same
                                     local_workspace,                   // workspace vector
@@ -3389,7 +3389,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           rc = internal_dfa_match(mb,                                // fixed match data
                                   callpat,                           // this subexpression's code
                                   ptr,                               // where we currently are
-                                  (PCRE2_SIZE)(ptr - start_subject), // start offset
+                                  start_offset,                       // start offset
                                   local_offsets,                     // offset vector
                                   RWS_OVEC_RSIZE / OVEC_UNIT,        // size of same
                                   local_workspace,                   // workspace vector
@@ -3487,7 +3487,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
             rc = internal_dfa_match(mb,                                // fixed match data
                                     code,                              // this subexpression's code
                                     local_ptr,                         // where we currently are
-                                    (PCRE2_SIZE)(ptr - start_subject), // start offset
+                                    start_offset,                       // start offset
                                     local_offsets,                     // offset vector
                                     RWS_OVEC_OSIZE / OVEC_UNIT,        // size of same
                                     local_workspace,                   // workspace vector
@@ -3598,7 +3598,7 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           rc = internal_dfa_match(mb,                                // fixed match data
                                   code,                              // this subexpression's code
                                   ptr,                               // where we currently are
-                                  (PCRE2_SIZE)(ptr - start_subject), // start offset
+                                  start_offset,                       // start offset
                                   local_offsets,                     // offset vector
                                   RWS_OVEC_OSIZE / OVEC_UNIT,        // size of same
                                   local_workspace,                   // workspace vector
