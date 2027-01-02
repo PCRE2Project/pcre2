@@ -6838,6 +6838,18 @@ $/x
 /(?=a)b?a./
     ab
 
+/(?=a)b?A/i
+    A
+
+/(?=a)(?:the )?A/i
+    a
+
+/(?=a)b?a/i
+    A
+
+/(?=a*a)(?i)b?A/
+    a
+
 /\w(?R)*\w/
     grtgt
     abcdef

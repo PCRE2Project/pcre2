@@ -10744,6 +10744,22 @@ No match
     ab
  0: ab
 
+/(?=a)b?A/i
+    A
+ 0: A
+
+/(?=a)(?:the )?A/i
+    a
+ 0: a
+
+/(?=a)b?a/i
+    A
+ 0: A
+
+/(?=a*a)(?i)b?A/
+    a
+ 0: a
+
 /\w(?R)*\w/
     grtgt
  0: grtg
