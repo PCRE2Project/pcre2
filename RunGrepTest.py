@@ -970,6 +970,27 @@ output([*pcre2grep_args, "-qt", "the", "testdata/grepinputv"], cwd=srcdir)
 output([*pcre2grep_args, "-qt", "nomatch", "testdata/grepinputv"], cwd=srcdir)
 output_both([*pcre2grep_args, "-t", "--buffer-size=4", "--max-buffer-size=4", "hit"], stdin=b"hit\nabcdefghijklmnop\n")
 
+write_test_output(b"---------------------------- Test 164 -----------------------------\n")
+Path("testtemp1grep").write_bytes(
+    b"zero\none\ntwo\nthree\nfour\nfive\nsix\nbefore\n\tmatch one\n"
+    b"  match two\nafter\ngap\nbefore again\nmatch three\nend")
+output([*pcre2grep_args, "-Tn", "match", "testtemp1grep"])
+output([*pcre2grep_args, "--initial-tab", "-HnC1", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-T", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-THo", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-Tn", "--output", "$0", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-Tn", "--line-offsets", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-TncH", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-Tnl", "match", "testtemp1grep"])
+output([*pcre2grep_args, "-THZn", "match", "testtemp1grep"], transform=lambda text: text.replace(b"\0", b"@"))
+Path("testtemp1grep").write_bytes(b"aa\nbb\n")
+output([*pcre2grep_args, "-Tn", "--colour=always", "aa", "testtemp1grep"])
+output([*pcre2grep_args, "-THn", "--file-offsets", "aa", "testtemp1grep"])
+output([*pcre2grep_args, "-TM", "--line-offsets", r"aa\nbb", "testtemp1grep"])
+output([*pcre2grep_args, "-TM", r"aa\nbb", "testtemp1grep"])
+output([*pcre2grep_args, "-Mn", r"aa\nbb", "testtemp1grep"])
+output_both([*pcre2grep_args, "-TnM", r"aa\nbb", "testtemp1grep"])
+
 # Now compare the results.
 
 if not compare(srcdir / "testdata" / "grepoutput", "testtrygrep"):

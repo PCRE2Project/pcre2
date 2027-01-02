@@ -290,6 +290,7 @@ static BOOL do_ansi = FALSE;
 #endif
 static BOOL file_offsets = FALSE;
 static BOOL hyphenpending = FALSE;
+static BOOL initial_tab = FALSE;
 static BOOL invert = FALSE;
 static BOOL line_buffered = FALSE;
 static BOOL line_offsets = FALSE;
@@ -537,6 +538,7 @@ static option_item optionlist[] = {
   { OP_FILELIST, N_INCLUDE_FROM, &include_from_data, "include-from=path",
     "read include list from file" },
   { OP_NODATA, 's', NULL, "no-messages", "suppress error messages" },
+  { OP_NODATA, 'T', NULL, "initial-tab", "align line text on a tab stop after prefixes" },
   { OP_NODATA, 't', NULL, "total-count", "print total count of matching lines" },
   { OP_NODATA, 'u', NULL, "utf", "use UTF/Unicode" },
   { OP_NODATA, 'U', NULL, "utf-allow-invalid", "use UTF/Unicode, allow for invalid code units" },
@@ -1940,6 +1942,28 @@ write_final_newline(void)
 
 
 /*************************************************
+*                  Print line prefix             *
+*************************************************/
+
+/* Print the configured filename and line number prefixes. For text output,
+-T pads line numbers to at least seven characters wide and adds a tab after
+the last prefix. Numeric offset records are left unchanged. */
+
+static void
+print_line_prefix(const char *printname, unsigned long int linenumber, BOOL is_hyphen)
+{
+  BOOL align = initial_tab && !file_offsets && !line_offsets;
+  if (printname != NULL)
+    fprintf(stdout, "%s%c", printname, is_hyphen ? printname_hyphen : printname_colon);
+  if (number)
+    fprintf(stdout, "%*lu%c", align ? 7 : 0, linenumber, is_hyphen ? '-' : ':');
+  if (align && (number || printname != NULL))
+    fputc('\t', stdout);
+}
+
+
+
+/*************************************************
 *       Print the previous "after" lines         *
 *************************************************/
 
@@ -1969,10 +1993,9 @@ do_after_lines(unsigned long int lastmatchnumber, char *lastmatchrestart, char *
       char *pp = end_of_line(lastmatchrestart, endptr, &ellength);
       if (ellength == 0 && pp == main_buffer + bufsize)
         break;
-      if (printname != NULL)
-        fprintf(stdout, "%s%c", printname, printname_hyphen);
+      print_line_prefix(printname, lastmatchnumber, TRUE);
       if (number)
-        fprintf(stdout, "%lu-", lastmatchnumber++);
+        lastmatchnumber++;
       FWRITE_IGNORE(lastmatchrestart, 1, pp - lastmatchrestart, stdout);
       lastmatchrestart = pp;
       count++;
@@ -3165,10 +3188,7 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
         {
           PCRE2_SIZE oldstartoffset;
 
-          if (printname != NULL)
-            fprintf(stdout, "%s%c", printname, printname_colon);
-          if (number)
-            fprintf(stdout, "%lu:", linenumber);
+          print_line_prefix(printname, linenumber, FALSE);
 
           /* Handle --line-offsets and --file-offsets. The use of \K may make
           the end offset earlier than the start. In this situation, swap them
@@ -3317,10 +3337,9 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
           while (lastmatchrestart < p)
           {
             char *pp = lastmatchrestart;
-            if (printname != NULL)
-              fprintf(stdout, "%s%c", printname, printname_hyphen);
+            print_line_prefix(printname, lastmatchnumber, TRUE);
             if (number)
-              fprintf(stdout, "%lu-", lastmatchnumber++);
+              lastmatchnumber++;
             pp = end_of_line(pp, endptr, &ellength);
             FWRITE_IGNORE(lastmatchrestart, 1, pp - lastmatchrestart, stdout);
             lastmatchrestart = pp;
@@ -3366,10 +3385,9 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
           {
             int ellength;
             char *pp = p;
-            if (printname != NULL)
-              fprintf(stdout, "%s%c", printname, printname_hyphen);
+            print_line_prefix(printname, linenumber - linecount, TRUE);
             if (number)
-              fprintf(stdout, "%lu-", linenumber - linecount--);
+              linecount--;
             pp = end_of_line(pp, endptr, &ellength);
             FWRITE_IGNORE(p, 1, pp - p, stdout);
             p = pp;
@@ -3393,10 +3411,7 @@ pcre2grep(void *handle, int frtype, const char *filename, const char *printname)
           endhyphenpending = TRUE;
 
 
-        if (printname != NULL)
-          fprintf(stdout, "%s%c", printname, printname_colon);
-        if (number)
-          fprintf(stdout, "%lu:", linenumber);
+        print_line_prefix(printname, linenumber, FALSE);
 
         /* In multiline mode, or if colouring, we have to split the line(s) up
         and search for further matches, but not of course if the line is a
@@ -4064,7 +4079,7 @@ handle_option(int letter, int options)
     printname_nl = stdout_nl;
     break;
   case N_LOFFSETS:
-    line_offsets = number = TRUE;
+    line_offsets = TRUE;
     break;
   case N_NOJIT:
     use_jit = FALSE;
@@ -4137,6 +4152,9 @@ handle_option(int letter, int options)
     break;
   case 's':
     silent = TRUE;
+    break;
+  case 'T':
+    initial_tab = TRUE;
     break;
   case 't':
     show_total_count = TRUE;
@@ -4812,6 +4830,17 @@ main(int argc, char **argv)
                     "--file-offsets and/or --line-offsets\n");
     pcre2grep_exit(usage(2));
   }
+
+  /* Continuation lines of a multiline match do not have a line number. */
+  if (initial_tab && number && multiline)
+  {
+    fprintf(stderr, "pcre2grep: Cannot combine --initial-tab, --line-number and --multiline\n");
+    pcre2grep_exit(usage(2));
+  }
+
+  /* --line-offsets implies line numbers, but is not itself a use of -n. */
+  if (line_offsets)
+    number = TRUE;
 
   /* Check that there is a big enough ovector for all -o settings. */
 
