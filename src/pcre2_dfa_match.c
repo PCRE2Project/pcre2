@@ -1472,7 +1472,8 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             could_continue = partial_newline = TRUE;
           }
-          else if ((c >= 256 && d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
+          else if ((c >= 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
+                    d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
                    (c < 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
                     ((ctypes[c] & toptable1[d]) ^ toptable2[d]) != 0))
           {
@@ -1502,7 +1503,8 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             could_continue = partial_newline = TRUE;
           }
-          else if ((c >= 256 && d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
+          else if ((c >= 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
+                    d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
                    (c < 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
                     ((ctypes[c] & toptable1[d]) ^ toptable2[d]) != 0))
           {
@@ -1531,7 +1533,8 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             could_continue = partial_newline = TRUE;
           }
-          else if ((c >= 256 && d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
+          else if ((c >= 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
+                    d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
                    (c < 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
                     ((ctypes[c] & toptable1[d]) ^ toptable2[d]) != 0))
           {
@@ -1558,7 +1561,8 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             could_continue = partial_newline = TRUE;
           }
-          else if ((c >= 256 && d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
+          else if ((c >= 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
+                    d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
                    (c < 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
                     ((ctypes[c] & toptable1[d]) ^ toptable2[d]) != 0))
           {
@@ -1589,7 +1593,8 @@ internal_dfa_match(dfa_match_block *mb, PCRE2_SPTR this_start_code, PCRE2_SPTR c
           {
             could_continue = partial_newline = TRUE;
           }
-          else if ((c >= 256 && d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
+          else if ((c >= 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
+                    d != OP_DIGIT && d != OP_WHITESPACE && d != OP_WORDCHAR) ||
                    (c < 256 && (d != OP_ANY || !IS_NEWLINE(ptr)) &&
                     ((ctypes[c] & toptable1[d]) ^ toptable2[d]) != 0))
           {

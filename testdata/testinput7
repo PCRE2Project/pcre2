@@ -2759,6 +2759,36 @@
     A
     z
 
+# DFA: a repeated dot must not match U+2028 or U+2029 with newline=any
+
+/A.*Z/utf,newline=any
+    A\x{2027}Z
+\= Expect no match
+    A\x{2028}Z
+    A\x{2029}Z
+
+/A\N+Z/utf,newline=any
+\= Expect no match
+    A\x{2028}Z
+
+/A.?Z/utf,newline=any
+\= Expect no match
+    A\x{2028}Z
+
+/A.{2}Z/utf,newline=any
+\= Expect no match
+    Ab\x{2028}Z
+
+/A.{0,2}Z/utf,newline=any
+\= Expect no match
+    A\x{2028}Z
+
+/.+/utf,newline=any
+    ab\x{2029}cd
+    ab\x{2028}cd\=dfa
+    ab\x{2029}cd\=dfa
+    ab\x{2027}cd\=dfa
+
 # -------------------------------------------------------------------------- 
 
 # End of testinput7
