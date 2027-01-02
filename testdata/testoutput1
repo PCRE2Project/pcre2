@@ -7740,6 +7740,15 @@ No match, mark = A
  0: AC
 MK: B
 
+/^(?!(?=(*THEN)b)a|a)/
+    a
+No match
+
+/(c|(?=(*THEN)b)a|)(?1)/
+    aa
+ 0: 
+ 1: 
+
 /(?(DEFINE)(a..(*:A)))(?1)(*SKIP:A)c/
   aaaac
 No match

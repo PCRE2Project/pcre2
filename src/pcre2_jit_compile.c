@@ -9914,7 +9914,8 @@ compile_assert_matchingpath(compiler_common *common, PCRE2_SPTR cc, assert_backt
     common->quit = NULL;
   }
 
-  common->in_positive_assertion = (opcode == OP_ASSERT || opcode == OP_ASSERTBACK);
+  common->in_positive_assertion =
+      (opcode == OP_ASSERT || opcode == OP_ASSERTBACK) && !local_quit_available;
   common->positive_assertion_quit = NULL;
 
   while (1)
@@ -14051,7 +14052,7 @@ compile_control_verb_backtrackingpath(compiler_common *common, struct backtrack_
       add_jump(compiler, &common->then_trap->quit, JUMP(SLJIT_JUMP));
       return;
     }
-    else if (!common->local_quit_available && common->in_positive_assertion)
+    else if (common->in_positive_assertion)
     {
       add_jump(compiler, &common->positive_assertion_quit, JUMP(SLJIT_JUMP));
       return;
